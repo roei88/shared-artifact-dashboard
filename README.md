@@ -32,7 +32,7 @@ You can also [build the demo on your own computer](docs/details.md#build-the-dem
 - **Teamwork:** live updates, requests that wait for an answer, a change log.
 - **Safety:** a daily backup with restore. An edit that was not saved is kept and sent again.
 - **Your way:** language, light or dark, and look, for each viewer.
-- **Claude as a teammate:** it lists what is open, claims a task and updates it. It never deletes a task, and never overwrites a change someone made meanwhile.
+- **Claude as a teammate:** it lists what is open, claims a task and updates it. "Hand to Claude" on a task writes the request for you, and the owner can keep instructions for agents on the board. It never deletes a task, and never overwrites a change someone made meanwhile.
 
 ## What you need
 

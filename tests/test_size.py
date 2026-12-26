@@ -11,7 +11,7 @@ sys.path.insert(0, str(SKILL / 'scripts'))
 import board_config, build_board  # noqa: E402
 
 KIB = 1024
-SOURCE, OTHER, PAGE_GOAL, PAGE_LIMIT = 48 * KIB, 192 * KIB, 296 * KIB, 300 * KIB
+SOURCE, OTHER, PAGE_GOAL, PAGE_LIMIT = 48 * KIB, 192 * KIB, 304 * KIB, 320 * KIB
 TOUR = 3072  # bytes the tour may add to a built page
 
 

@@ -18,7 +18,7 @@ No side is fixed in the source: use `inset-inline-*`, `padding-inline`, `border-
 2. If a board can do without it, make it optional: a config field with a default in `DEFAULTS` that leaves it out, a line in `OPTIONAL`, and a `.off` file with the few empty functions the rest of the page calls.
 3. No text that people see stands in the source. It gets a key in every file of `assets/lang/`, and the source says `T('key')`, `T('key',{name:code})` or, in `page.html`, `{{t:key}}`. `{name}` in the text marks where the value goes. For a count, write `key.one` and `key.other` and call `T('key',{n:count})`. The key is always a fixed string: the build replaces each call with the text itself, so the page carries no dictionary.
 4. Create elements with `el(tag, class, text)`; it also sets `type="button"`.
-5. Run every test in `CONTRIBUTING.md` of the repository. `tests/test_size.py` prints the room left: 48 KiB for a source file, 300 KiB for a built page, with and without the optional parts.
+5. Run every test in `CONTRIBUTING.md` of the repository. `tests/test_size.py` prints the room left: 48 KiB for a source file, 320 KiB for a built page, with and without the optional parts.
 
 The look "fields" asks Google Fonts for Assistant and Secular One; "editor" uses the fonts of the computer. When that is blocked it falls back to system fonts, which are a little wider; the tests run that way, so check a tight layout with the fonts loaded too.
 
@@ -28,6 +28,7 @@ The look "fields" asks Google Fonts for Assistant and Secular One; "editor" uses
   Whether a task is blocked is never stored: `blockersOf()` works it out from the tasks it names. One that is closed, dropped, archived or deleted blocks nothing.
 - `releases`: project, name, status (planned, active, released, archived), prevStatus, order, targetDate, releasedAt, build, notes. The id is the name in the main project and `<project>~<name>` in others.
 - `log`: project, at, who, by, col, itemId, key, title, action, details.
+- `agent_notes`: one document for each project, `{text, updatedAt, by}`: the instructions for agents. Only the owner writes them (a database rule).
 - `projects`: name, symbol, icon. A document without `project` belongs to the main project, which is defined in the page (`PROJ0`).
 - `backups`, `backup_parts`, `board_state`: the board's own daily copies and the lease that lets only one open page make them.
 

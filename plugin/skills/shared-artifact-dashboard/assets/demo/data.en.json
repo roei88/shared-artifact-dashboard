@@ -885,6 +885,17 @@
    "title": "Checkout button stays grey after coupon",
    "action": "Project updated",
    "details": ""
+  },
+  "l26": {
+   "at": "@-1!",
+   "who": "Noa",
+   "by": "",
+   "col": "items",
+   "itemId": "d01",
+   "key": "KITE-1",
+   "title": "Checkout button stays grey after coupon",
+   "action": "Instructions for agents updated",
+   "details": ""
   }
  }
 }

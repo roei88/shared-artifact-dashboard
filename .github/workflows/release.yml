@@ -28,7 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - name: The skill follows the open specification
-        run: gh --version && gh skill publish --dry-run "$SKILL"
+        run: gh skill publish --dry-run plugin   # the folder that holds skills/
       - name: The tag is the version in every place that names it
         if: startsWith(github.ref, 'refs/tags/')
         run: |

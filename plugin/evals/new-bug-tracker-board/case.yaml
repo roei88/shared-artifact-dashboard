@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: new-bug-tracker-board
+expected_outcome: |
+  board.config.json with the project and the three people, and board.html built from it with build_board.py; no task data inside the page; test_board.js passes on a build of the example config, and the layout of board.html is measured at desktop and phone widths.

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: update-tickets
+expected_outcome: |
+  request.json and a plan.json made by board_write.py plan: PRJ-1 moves to review with its branch and an added note, a new bug gets PRJ-6, each with a log entry and real times. The answer says plainly that nothing was written to a database yet.
+context:
+  scaffold_script: place-files.sh

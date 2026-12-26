@@ -1,0 +1,75 @@
+  /* ---------- local copy: field by field ----------
+     Three writers share the database: people in this page, automation (Claude sessions, scripts) and other open copies of the page.
+     So this device keeps only the FIELDS it changed, with what they were before:
+       {{LS}}_local3 = {items:{id:{t,n,s:{field:ackTime},d:{field:new},b:{field:[known values]}}}, releases, log, projects, deleted, deletedRel}
+     A change by someone else to another field is always shown and never overwritten. */
+  var LKEY='{{LS}}_local3',LTEXT={note:1,desc:1,answer:1},ACK_MS=15000;
+  /* storage that is full or blocked: the saved copy of the data makes room, and if that is not enough the edits stay in memory */
+  var lsMem=null;
+  function lsGet(){try{return JSON.parse(lsMem||localStorage.getItem(LKEY)||'{}')}catch(e){return {}}}
+  function lsSet(v){var j=JSON.stringify(v);function put(){localStorage.setItem(LKEY,j);lsMem=null}try{put()}catch(e){try{localStorage.removeItem(CACHE_KEY);put()}catch(x){lsMem=j}}}
+  function same(a,b){return canon(a)===canon(b)}
+  function known(e,k,v){return (e.b[k]||[]).some(function(x){return same(x,v)})}
+  /* free text and lists (files, labels) can hold the work of two people; in any other field the later change wins.
+     b[k][0] is the last value the database was seen to have: what both sides started from */
+  function mergeable(k,v){return !!LTEXT[k]||Array.isArray(v)}
+  function mergeList(base,mine,theirs){function has(l,x){return l.some(function(y){return same(y,x)})}if(!Array.isArray(base))base=[];if(!Array.isArray(theirs))theirs=[];return theirs.filter(function(x){return !has(base,x)||has(mine,x)}).concat(mine.filter(function(x){return !has(base,x)&&!has(theirs,x)}))}
+  function mergeField(e,k,theirs){var b=(e.b[k]||[])[0];return LTEXT[k]?merge3(String(b||''),String(e.d[k]||''),String(theirs||'')).text:mergeList(b,e.d[k],theirs)}
+  /* real time, but never earlier than what the document already carries (another writer's clock may run ahead) */
+  function stampAfter(cur){var n=now(),u=cur&&cur.updatedAt?Date.parse(cur.updatedAt):NaN;return !isNaN(u)&&u>=Date.parse(n)?new Date(u+1).toISOString():n}
+  function remember(col,id,data,cur){var l=lsGet(),m=l[col]=l[col]||{},e=m[id]||{d:{},b:{},s:{}};
+    Object.keys(data).forEach(function(k){if(k==='id'||k.charAt(0)==='_')return;var was=[];if(k in e.d)was.push(e.d[k]);was.push(cur&&cur[k]!==undefined?cur[k]:null);if(k!=='updatedAt')e.b[k]=(e.b[k]||[]).concat(was);e.d[k]=data[k];delete e.s[k]});
+    e.t=Date.now();delete stuck[col+'/'+id];if(!cur)e.n=1;m[id]=e;lsSet(l)}
+  function acked(col,id,data){var l=lsGet(),e=(l[col]||{})[id];if(!e)return;Object.keys(data).forEach(function(k){if(k in e.d&&same(e.d[k],data[k]))e.s[k]=Date.now()});if(e.n)e.s['*']=Date.now();lsSet(l)}
+  function forget(col,id){var l=lsGet();if(l[col])delete l[col][id];if(col==='items'&&l.deleted)delete l.deleted[id];if(col==='releases'&&l.deletedRel)delete l.deletedRel[id];lsSet(l)}
+  function tombstoneRel(id){var l=lsGet();l.deletedRel=l.deletedRel||{};l.deletedRel[id]=now();if(l.releases)delete l.releases[id];lsSet(l)}
+  function tombstone(id){var l=lsGet();l.deleted=l.deleted||{};l.deleted[id]=now();if(l.items)delete l.items[id];lsSet(l)}
+  function merged(col){
+    var map={},all=lsGet(),dead=all.deleted||{},l=all[col]||{},fresh=!!liveFresh[col],changed=false,t=Date.now();
+    /* a deletion that is still not in the database after a minute did not get there: show the document again */
+    function over(at){return fresh&&t-Date.parse(at)>60000}
+    baseOf(col).forEach(function(d){map[d.id]=Object.assign({},d)});
+    Object.keys(l).forEach(function(id){var e=l[id],cur=map[id];
+      if(!cur){if(e.n&&!(fresh&&e.s['*']&&t-e.s['*']>ACK_MS))map[id]=Object.assign({id:id},e.d);else if(fresh){delete l[id];changed=true}return}
+      var shown=false;
+      Object.keys(e.d).forEach(function(k){if(k==='updatedAt')return;var drop=false,v=cur[k];
+        if(fresh){if(same(v,e.d[k]))drop=!!e.s[k]||!(livePending[col]||busyDocs[col+'/'+id]);   /* this page's own write shows before it is confirmed, and can still fail */
+          else if(e.s[k]&&(t-e.s[k]>ACK_MS||!known(e,k,v)))drop=true;                /* it was saved, and later someone changed it again */
+          else if(known(e,k,v)){if(!same(e.b[k][0],v)){e.b[k].unshift(v);changed=true}}
+          else if(!e.s[k]&&mergeable(k,e.d[k])){var m=mergeField(e,k,v);e.b[k]=[v===undefined?null:v,e.d[k]];e.d[k]=m;changed=true}
+          else if(!e.s[k]&&!busyDocs[col+'/'+id]){drop=true;step('not kept: '+col+' '+id+'.'+k+' was changed by someone else');if(FIELD[k])toast(T('msg.not_kept',{field:FIELD[k][0],name:cur.title||cur.name}),9000)}}
+        if(drop){delete e.d[k];delete e.b[k];delete e.s[k];changed=true;return}
+        cur[k]=e.d[k];shown=true});
+      if(!Object.keys(e.d).some(function(k){return k!=='updatedAt'})){delete l[id];changed=true}
+      else if(shown&&String(e.d.updatedAt||'')>String(cur.updatedAt||''))cur.updatedAt=e.d.updatedAt});
+    if(col==='items')Object.keys(dead).forEach(function(id){if((fresh&&!map[id])||over(dead[id])){delete dead[id];changed=true}else delete map[id]});
+    var deadR=all.deletedRel||{};if(col==='releases')Object.keys(deadR).forEach(function(id){var cur=map[id];if((fresh&&!cur)||over(deadR[id])||(cur&&String(cur.createdAt||'')>String(deadR[id]||''))){delete deadR[id];changed=true}else delete map[id]});
+    if(changed){all[col]=l;all.deleted=dead;all.deletedRel=deadR;lsSet(all)}
+    return Object.keys(map).map(function(k){return map[k]});
+  }
+  /* edits left behind by the previous version of this page (whole documents in {{LS}}_local2) become field edits once, then the old key goes away */
+  function migrateLocal(){var raw=null;try{raw=localStorage.getItem('{{LS}}_local2')}catch(e){}if(!raw||!liveFresh.items||!liveFresh.releases||!liveFresh.log)return;var o={},n=0;try{o=JSON.parse(raw)||{}}catch(e){}
+    ['items','releases'].forEach(function(col){var base={};(live[col]||[]).forEach(function(d){base[d.id]=d});Object.keys(o[col]||{}).forEach(function(id){var mine=o[col][id],cur=base[id];
+      if(!cur||String(cur.updatedAt||'')!==String(mine._base||'')||!(String(mine.updatedAt||'')>String(cur.updatedAt||'')))return;var d={};Object.keys(mine).forEach(function(k){if(k!=='id'&&k.charAt(0)!=='_'&&!same(mine[k],cur[k]))d[k]=mine[k]});
+      if(Object.keys(d).length){remember(col,id,d,cur);n++}})});
+    var have={};(live.log||[]).forEach(function(d){have[d.id]=1});Object.keys(o.log||{}).forEach(function(id){if(!have[id]){remember('log',id,strip(o.log[id]),null);n++}});
+    try{localStorage.removeItem('{{LS}}_local2')}catch(e){}step('local copy moved to field level ('+n+' unsaved)')}
+  /* line merge of two edits of one text. Different places: both are kept. Same lines: conflict:true, and a person decides */
+  function hunk(a,b){var p=0,s=0;while(p<a.length&&p<b.length&&a[p]===b[p])p++;while(s<a.length-p&&s<b.length-p&&a[a.length-1-s]===b[b.length-1-s])s++;return {from:p,to:a.length-s,put:b.slice(p,b.length-s)}}
+  function lines(t){t=String(t==null?'':t);return t===''?[]:t.split('\n')}
+  function merge3(base,mine,theirs){var B=lines(base),x=hunk(B,lines(mine)),y=hunk(B,lines(theirs));mine=String(mine);theirs=String(theirs);
+    if(mine===theirs)return {text:mine};if(mine===String(base))return {text:theirs};if(theirs===String(base))return {text:mine};
+    /* one side was written on top of the other: it already holds the lines the other one added */
+    function holds(t,put){var j='\n'+t.join('\n')+'\n',p='\n'+put.join('\n')+'\n';return put.join('').trim()!==''&&j.indexOf(p)>=0&&('\n'+B.join('\n')+'\n').indexOf(p)<0}
+    if(holds(lines(theirs),x.put))return {text:theirs};if(holds(lines(mine),y.put))return {text:mine};
+    if(!(x.to<=y.from||y.to<=x.from))return {conflict:true,text:theirs+'\n\n'+mine};
+    var yFirst=y.from<x.from||(y.from===x.from&&y.to<=x.from),a=yFirst?y:x,b=yFirst?x:y;
+    return {text:B.slice(0,a.from).concat(a.put,B.slice(a.to,b.from),b.put,B.slice(b.to)).join('\n')}}
+  /* a refresh draws everything again, so on a big board a burst of changes from others must leave room between two of them: three times what the last one took */
+  var refT=null,refMs=0;function scheduleRefresh(){if(refT)return;refT=setTimeout(function(){refT=null;var t=performance.now();refresh();afterFirst();refMs=performance.now()-t},Math.max(40,Math.min(2000,refMs*3)))}
+  function refresh(){allItems=merged('items').filter(function(i){return !i.migrated});allReleases=merged('releases');allLogs=merged('log');projects=merged('projects');
+    if(!projList().some(function(q){return q.id===curProj})&&(live.projects||noDb)){curProj=PROJ0.id;selRel=''}
+    var inP=function(x){return projOf(x)===curProj};items=allItems.filter(inP);releases=allReleases.filter(inP);logs=allLogs.filter(inP);
+    if(!selRel||selRel===selAuto||(selRel!==NOREL&&!releases.some(function(r){return r.id===selRel}))){var a=activeRel();selRel=selAuto=a?a.id:NOREL}
+    renderAll()}
+

@@ -1,0 +1,48 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+        python: ['3.9', '3.12']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHON: python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      # no packages to install; the browser is the runner's own Chrome. File sizes are part of the Python tests.
+      - name: Python tests
+        run: python -m unittest discover -s tests -v
+      - name: Script and page in both languages
+        run: node tests/test_writer_on_page.js
+      - name: Every text from the language file
+        run: node tests/test_lang_on_page.js
+      - name: Live demo
+        run: node tests/test_live_demo.js
+      - name: Board tests, English
+        run: |
+          python plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.json board.html
+          node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board.html
+      - name: Board tests, Hebrew
+        if: ${{ !cancelled() }}
+        run: |
+          python plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.he.json board-he.html
+          node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board-he.html

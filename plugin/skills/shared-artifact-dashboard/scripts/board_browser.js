@@ -1,0 +1,124 @@
+// Opens a built board in Chrome with a pretend database, for test_board.js and measure_layout.js. No packages to install:
+// Node 22+ and an installed Chrome, Edge or Chromium (set CHROME=<path> if it is not found). Nothing leaves this computer.
+const { spawn } = require('child_process');
+const fs = require('fs'), os = require('os'), path = require('path');
+const { pathToFileURL } = require('url');
+
+// A missing tool is one line that says what to do, not a stack trace.
+const need = msg => { console.error(msg); process.exit(1); };
+if (typeof WebSocket !== 'function') need('Node 22 or newer is needed, this is ' + process.version + ': install a newer Node and run again');
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const wrap = h => '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style></head><body>' + h + '</body></html>';
+
+function loadData(dir) {
+  const out = {};
+  for (const col of ['items', 'releases', 'log', 'projects']) {
+    out[col] = {};
+    const d = path.join(dir, col);
+    if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f.endsWith('.json')) out[col][f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'));
+  }
+  return out;
+}
+
+// Runs in the page before its own code. window.__m is the test's handle on the pretend platform.
+function mock(data, opt) {
+  // the tour opens by itself on a first visit and would lie over what a test clicks; open({ tour: true }) lets it
+  if (!opt.tour && opt.tourKey) try { localStorage.setItem(opt.tourKey, 'test'); } catch (e) {}
+  const m = window.__m = { store: {}, writes: [], subs: {}, subCount: 0, failWrites: false, mute: !!opt.mute };
+  const col = c => m.store[c] || (m.store[c] = {});
+  for (const c in data) for (const id in data[c]) col(c)[id] = { v: 1, d: data[c][id] };
+  const freeze = o => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
+  const copy = o => freeze(JSON.parse(JSON.stringify(o)));   // like the platform: data() is frozen
+  const snap = (c, fromCache) => { const docs = Object.keys(col(c)).map(id => { const d = copy(col(c)[id].d); return { id, exists: true, data: () => d }; }); return { docs, size: docs.length, metadata: { fromCache: !!fromCache, hasPendingWrites: false } }; };
+  m.emit = (c, fromCache, s) => { if (m.mute) return; (m.subs[c] || []).slice().forEach(x => x.fn(s || snap(c, fromCache))); };
+  m.snapOf = (docs, fromCache) => ({ docs: docs.map(x => { const d = copy(x.d); return { id: x.id, exists: true, data: () => d }; }), size: docs.length, metadata: { fromCache: !!fromCache } });
+  m.drop = c => { const l = m.subs[c] || []; m.subs[c] = []; l.forEach(x => x.err && x.err({ code: 'unavailable' })); };
+  m.apply = ops => { ops.forEach(o => { const [c, id] = o.path.split('/'), cur = col(c)[id];   // the rules of db_write
+    if (cur ? o.ifVersion !== cur.v : o.op === 'update' || o.ifVersion) throw new Error('conflict ' + o.path); });
+    ops.forEach(o => { const [c, id] = o.path.split('/'), cur = col(c)[id]; col(c)[id] = { v: (cur ? cur.v : 0) + 1, d: o.op === 'set' ? o.data : Object.assign({}, cur.d, o.data) }; });
+    new Set(ops.map(o => o.path.split('/')[0])).forEach(c => m.emit(c)); };
+  const write = (op, c, id, d, fn) => new Promise((ok, no) => setTimeout(() => {
+    if (m.failWrites) { m.writes.push(['failed', c, id]); return no(Object.assign(new Error('mock failure'), { code: 'unavailable' })); }
+    if (op === 'update' && !col(c)[id]) return no(Object.assign(new Error('missing'), { code: 'not-found' }));
+    m.writes.push([op, c, id, d ? JSON.parse(JSON.stringify(d)) : null]); fn(); ok(); setTimeout(() => m.emit(c), 5); }, 5));
+  const ref = (c, id) => ({ id,
+    get: async () => { const x = col(c)[id], d = x && copy(x.d); return { id, exists: !!x, data: () => d }; },
+    set: d => write('set', c, id, d, () => { col(c)[id] = { v: ((col(c)[id] || {}).v || 0) + 1, d: JSON.parse(JSON.stringify(d)) }; }),
+    update: d => write('update', c, id, d, () => { const x = col(c)[id]; col(c)[id] = { v: x.v + 1, d: Object.assign({}, x.d, JSON.parse(JSON.stringify(d))) }; }),
+    delete: () => write('delete', c, id, null, () => { delete col(c)[id]; }),
+    acquire: async () => ({ acquired: true }) });
+  let n = 0;
+  const db = { collection: c => ({ doc: id => ref(c, id),
+    add: async d => { const id = 'new' + (++n); await ref(c, id).set(d); return { id }; },
+    get: () => m.mute ? new Promise(() => {}) : Promise.resolve(snap(c)),
+    onSnapshot: (fn, err) => { const x = { fn, err }; m.subCount++; (m.subs[c] = m.subs[c] || []).push(x); setTimeout(() => { if (!m.mute) fn(snap(c)); }, 5); return () => { m.subs[c] = m.subs[c].filter(y => y !== x); }; } }) };
+  window.claude = { use: async k => k === 'db' ? (opt.noDb ? null : db)
+    : k === 'permissions' ? { state: async () => 'granted' }
+    : k === 'user' ? { id: async () => 'u_test', isOwner: async () => opt.owner !== false, can: async () => opt.canWrite !== false } : null };
+}
+
+function findChrome() {
+  const env = process.env, c = [env.CHROME];
+  for (const r of [env['ProgramFiles'], env['ProgramFiles(x86)'], env.LOCALAPPDATA]) if (r) c.push(path.join(r, 'Google/Chrome/Application/chrome.exe'), path.join(r, 'Microsoft/Edge/Application/msedge.exe'));
+  c.push('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser');
+  const hit = c.find(p => p && fs.existsSync(p));
+  if (!hit) need('Chrome, Edge or Chromium was not found: install one, or set CHROME=<path to it>');
+  return hit;
+}
+
+async function launch(builtFile, data) {
+  const chrome = findChrome();
+  const tourKey = (/\.(\w+_tour)=1/.exec(fs.readFileSync(builtFile, 'utf8')) || [])[1];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
+  const file = path.join(dir, 'page.html');
+  fs.writeFileSync(file, wrap(fs.readFileSync(builtFile, 'utf8')));
+  const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + path.join(dir, 'profile'), '--no-first-run', '--no-default-browser-check',
+    '--disable-extensions', '--disable-background-networking', '--hide-scrollbars', '--force-device-scale-factor=1', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const url = await new Promise((ok, no) => { let s = ''; const t = setTimeout(() => no(new Error('Chrome did not start: ' + s.slice(0, 300))), 20000);
+    proc.stderr.on('data', d => { s += d; const m = /ws:\/\/\S+/.exec(s); if (m) { clearTimeout(t); ok(m[0]); } }); proc.on('error', no); });
+  const ws = new WebSocket(url); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  let n = 0; const wait = new Map(), on = new Map();
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { const w = wait.get(m.id); wait.delete(m.id); m.error ? w.no(new Error(m.error.message)) : w.ok(m.result); } else { const f = on.get(m.sessionId); if (f) f(m); } };
+  const send = (method, params = {}, sessionId) => new Promise((ok, no) => { wait.set(++n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+
+  async function open({ width = 1440, height = 900, dark = false, ctx, ...opt } = {}) {
+    const own = !ctx; if (own) ctx = (await send('Target.createBrowserContext')).browserContextId;
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId: ctx });
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+    const S = (m, p) => send(m, p, sessionId), errors = [];
+    on.set(sessionId, m => { if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
+    await S('Page.enable'); await S('Runtime.enable');
+    await S('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await S('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await S('Page.addScriptToEvaluateOnNewDocument', { source: '(' + mock + ')(' + JSON.stringify(opt.data || data) + ',' + JSON.stringify({ tourKey, ...opt }) + ')' });
+    await S('Page.navigate', { url: pathToFileURL(file).href });
+    const p = { errors, ctx, send: S };
+    p.run = async (fn, ...a) => { const r = await S('Runtime.evaluate', { expression: '(' + fn + ')(...' + JSON.stringify(a) + ')', awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text); return r.result.value; };
+    p.until = async (fn, a = [], ms = 5000) => { const end = Date.now() + ms; for (;;) { const v = await p.run(fn, ...a).catch(() => null); if (v) return v; if (Date.now() > end) return v; await sleep(40); } };
+    // a real mouse click: fails when the element is hidden or covered, as it would for a person
+    p.click = async (sel, i = 0) => {
+      const r = await p.run((s, i) => { const e = document.querySelectorAll(s)[i]; if (!e) return { why: 'missing' }; e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); const b = e.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2, t = document.elementFromPoint(x, y); return b.width && t && (e.contains(t) || t.contains(e)) ? { x, y } : { why: 'hidden or covered by ' + (t ? t.tagName + '.' + t.className : 'nothing') }; }, sel, i);
+      if (r.why) throw new Error('click ' + sel + ': ' + r.why);
+      await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x, y: r.y });
+      for (const type of ['mousePressed', 'mouseReleased']) await S('Input.dispatchMouseEvent', { type, x: r.x, y: r.y, button: 'left', clickCount: 1 });
+      await sleep(80);
+    };
+    p.move = (x, y) => S('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    p.type = async (sel, text) => { await p.click(sel); await S('Input.insertText', { text }); };
+    p.key = async (key, code) => { for (const type of ['keyDown', 'keyUp']) await S('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }); await sleep(80); };
+    p.select = async (sel, v) => { await p.run((s, v) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v); await sleep(120); };
+    p.shot = async f => { fs.mkdirSync(path.dirname(path.resolve(f)), { recursive: true }); fs.writeFileSync(f, Buffer.from((await S('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
+    p.close = async () => { await send('Target.closeTarget', { targetId }); if (own) await send('Target.disposeBrowserContext', { browserContextId: ctx }); };
+    await p.until(() => document.readyState === 'complete' && !!document.querySelector('#items'), [], 10000); await sleep(400);
+    return p;
+  }
+  async function close() {
+    const gone = new Promise(r => proc.on('exit', r)); await send('Browser.close').catch(() => {}); await Promise.race([gone, sleep(5000)]);
+    if (proc.exitCode === null) proc.kill();
+    for (let k = 0; k < 10; k++) { try { fs.rmSync(dir, { recursive: true, force: true }); break; } catch (e) { await sleep(300); } }
+  }
+  return { open, close };
+}
+module.exports = { launch, loadData, sleep };

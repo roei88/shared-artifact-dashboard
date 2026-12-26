@@ -1,0 +1,29 @@
+{
+  "lang": "en",
+  "project": { "id": "demo", "name": "Paper Kite (demo)", "symbol": "KITE" },
+  "board_url": "",
+  "members": [
+    { "key": "noa", "name": "Noa", "owner": true },
+    { "key": "ari", "name": "Ari" },
+    { "key": "tal", "name": "Tal" }
+  ],
+  "packages": { "general": "General", "web": "Website", "mobile": "Mobile app" },
+  "sources": { "email": "Email", "chat": "Chat", "self": "Found it ourselves", "other": "Other" },
+  "release_template": [
+    ["request", "What goes into release {v}", "Decide the scope of the release.", "noa"],
+    ["task", "Change the version number to {v}", "", "ari"],
+    ["task", "Check everything before the release", "", "tal"]
+  ],
+  "eggs": {
+    "label": "Animations (on this device)",
+    "rules": [
+      { "id": "done", "on": { "change": "status", "to": "closed" }, "scene": "burst", "at": "card", "seconds": 3 },
+      { "id": "new", "on": { "create": "items" }, "scene": "rain", "actors": ["🪁"], "seconds": 4 },
+      { "id": "shipped", "on": { "complete": "release" }, "scene": "parade", "at": "bottom", "actors": ["🚀", "🎉"] },
+      { "id": "mine", "on": { "change": "owner" }, "scene": "stamp", "text": "TAKEN", "at": "card" },
+      { "id": "title", "on": { "click": "h1", "times": 3 }, "scene": "chase", "actors": ["🐢", "🐌"] },
+      { "id": "hello", "on": { "type": "hello" }, "scene": "peek", "from": "bottom", "actors": ["👀"], "seconds": 4 },
+      { "id": "up", "on": { "type": "balloon" }, "scene": "rise", "actors": ["🎈"] }
+    ]
+  }
+}

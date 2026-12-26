@@ -1,0 +1,38 @@
+  /* ---------- backups ----------
+     1. every edit is in the database the moment it is saved; 2. once a day the first open page stores a full compressed copy next to the data
+     (collection "backups" + "backup_parts"); 3. a readable copy goes to a Google Doc outside this board; 4. a JSON file on request.
+     Copies are compared with the live data and restored item by item. The page itself never carries data. */
+  var BK={daily:14,weekly:8,manual:10,before:5},BK_PART=200000,tabId='t'+uid(),bkBusy=false,bkList=null,bkOpen=null;
+  function hash(s){var a=0xdeadbeef,b=0x41c6ce57;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (4294967296*(2097151&b)+(a>>>0)).toString(36)}
+  function allFresh(){return ['items','releases','log','projects'].every(function(c){return liveFresh[c]&&live[c]})}
+  function rawData(){return {items:live.items,releases:live.releases,log:live.log,projects:live.projects}}
+  function dataSig(d){return hash(canon(['items','releases','projects','log'].map(function(c){return (d[c]||[]).slice().sort(byId)})))}
+  async function zip(t){if(!window.CompressionStream)return {z:'',t:t.replace(/[\u0080-\uffff]/g,function(c){return '\\u'+('000'+c.charCodeAt(0).toString(16)).slice(-4)})};var b=new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()),s='';for(var i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return {z:'gzip',t:btoa(s)}}
+  async function unzip(z,t){if(!z)return t;var s=atob(t),b=new Uint8Array(s.length);for(var i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+  async function makeBackup(kind){if(!db||!canWrite)throw new Error(T('msg.no_permission'));if(!allFresh())throw new Error(T('load.not_confirmed'));
+    var d=rawData(),sig=dataSig(d),at=now(),id='b'+at.replace(/[^0-9]/g,'').slice(0,14)+Math.random().toString(36).slice(2,5),q=await zip(JSON.stringify(Object.assign({format:'board-backup/2',at:at},d))),n=Math.ceil(q.t.length/BK_PART);
+    /* parts first, the index entry last: a copy that was cut in the middle is never listed */
+    var ref=db.collection('backups').doc(id),part=function(j){return db.collection('backup_parts').doc(id+'.'+j)},k=0;
+    var meta={at:at,day:today(),kind:kind,by:kind==='auto'?T('person.auto'):meName(),sig:sig,z:q.z,parts:n,size:q.t.length,counts:{items:d.items.length,releases:d.releases.length,log:d.log.length,projects:d.projects.length}};
+    try{for(;k<n;k++)await retry(function(){return part(k).set({b:id,n:k,d:q.t.slice(k*BK_PART,(k+1)*BK_PART)})});await retry(function(){return ref.set(meta)})}
+    /* no parts stay behind that no copy names: nothing would ever remove them */
+    catch(e){try{await ref.delete();for(;k>=0;k--)await part(k).delete()}catch(x){}throw e}
+    step('backup '+kind+' '+id+' ('+Math.round(q.t.length/1024)+' KB)');return Object.assign({id:id},meta)}
+  function week(at){var t=new Date(at);t.setHours(0,0,0,0);t.setDate(t.getDate()-t.getDay());return t.getTime()}
+  function toPrune(list){var L=list.slice().sort(function(a,b){return String(b.at).localeCompare(String(a.at))}),keep={},auto=L.filter(function(m){return m.kind==='auto'}),wk={},w=0;
+    auto.slice(0,BK.daily).forEach(function(m){keep[m.id]=1});auto.forEach(function(m){var k=week(m.at);if(!wk[k]&&w<BK.weekly){wk[k]=1;w++;keep[m.id]=1}});
+    L.filter(function(m){return m.kind==='manual'}).slice(0,BK.manual).forEach(function(m){keep[m.id]=1});L.filter(function(m){return m.kind==='before'}).slice(0,BK.before).forEach(function(m){keep[m.id]=1});
+    return L.filter(function(m){return !keep[m.id]})}
+  async function listBackups(){var s=await withTimeout(db.collection('backups').get(),15000);bkList=s.docs.map(function(d){return Object.assign({id:d.id},d.data())}).sort(function(a,b){return String(b.at).localeCompare(String(a.at))});return bkList}
+  async function pruneBackups(){var out=toPrune(await listBackups());for(var k=0;k<out.length;k++){var m=out[k];await db.collection('backups').doc(m.id).delete();for(var j=0;j<(m.parts||0);j++)await db.collection('backup_parts').doc(m.id+'.'+j).delete()}
+    if(out.length){step('old backups removed: '+out.length);await listBackups()}}
+  /* once a day, by whichever page is open first: a short lease makes sure only one of them does it; nothing is stored when nothing changed */
+  async function dailyBackup(){if(bkBusy||!db||!canWrite||!allFresh())return;var day=today();try{if(localStorage.getItem('{{LS}}_bk_day')===day)return}catch(e){}bkBusy=true;
+    try{var ref=db.collection('board_state').doc('backup'),got=await ref.acquire({holder:tabId,ttlMs:60000});if(got&&got.acquired){
+        var s=await ref.get(),st=(s.exists&&s.data())||{};if(st.day!==day){var sig=dataSig(rawData());if(st.sig!==sig)await makeBackup('auto');else step('backup skipped - nothing changed since '+st.day);
+          await ref.set({day:day,sig:sig,at:now()});await pruneBackups()}
+        try{localStorage.setItem('{{LS}}_bk_day',day)}catch(e){}if(bkList)renderBackups()}}
+    catch(e){step('daily backup failed: '+((e&&e.code)||(e&&e.message)||'error'))}bkBusy=false}
+  async function loadBackup(m){var t='';for(var k=0;k<(m.parts||0);k++){var s=await withTimeout(db.collection('backup_parts').doc(m.id+'.'+k).get(),15000);if(!s.exists)throw new Error(T('backup.part_missing',{n:k+1}));t+=s.data().d}return cleanBackup(JSON.parse(await unzip(m.z,t)))}
+  function cleanBackup(d){if(!d||!Array.isArray(d.items)||!Array.isArray(d.releases))throw new Error(T('backup.not_ours'));var ok=function(x){return x&&typeof x==='object'&&typeof x.id==='string'&&/^[A-Za-z0-9_.~:@+-]{1,190}$/.test(x.id)};
+    return {at:d.at||d.exportedAt||'',items:d.items.filter(ok).map(function(x){var c=strip(x);delete c.key;return c}),releases:d.releases.filter(ok).map(strip),projects:(d.projects||[]).filter(ok).map(strip),log:(d.log||[]).filter(ok).map(strip)}}

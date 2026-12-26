@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.1.0 - not released yet
+
+First version.
+
+- Shared task board in one claude.ai Artifact: tasks, bugs, versions with a task template, requests, change log, files, several projects.
+- English (default) and Hebrew from right to left.
+- Daily and manual backups with comparison and restore.
+- Line merge of concurrent edits; unsent edits are sent again. An edit that cannot be saved, or that gave way to someone else's, is reported.
+- "Blocked by" links between tasks.
+- `board_write.py`: list open tasks, claim one, plan and verify ticket changes.
+- `.claude/board.json` connects a repository to its board.
+- A short tour of the board on the first visit.
+- Two looks, each light and dark: "fields" (a flat colour for each stage; charcoal and green in dark) and "editor" (after a code editor). The board has a default and each viewer can choose.
+- A settings page: language, light or dark, look, who is using the page, the copy in the browser, and the project. Every board holds English and Hebrew.
+- Libraries from the internet run only if they match a fixed SHA-512 fingerprint, JPEG photos are uploaded without hidden place and device details, and the copy of the board in the browser can be turned off.
+- Demo project, also as a live demo on GitHub Pages, and optional easter eggs.

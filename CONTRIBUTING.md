@@ -1,0 +1,39 @@
+# Contributing
+
+Bug reports and pull requests are welcome. For a security problem do not open an issue; see [SECURITY.md](SECURITY.md).
+
+## Reporting a bug
+
+Say what you did, what you expected and what happened, with the language of the board, the browser and the screen width. Use made-up data: no names, links, ids, images or ticket text of a real board. Read the diagnostics text before you paste it, because it holds the page address.
+
+## Setting up
+
+Python 3.9+, Node 22+ and Chrome, Edge or Chromium. No packages to install. On Mac and Linux use `python3` for `py`.
+
+## Before a pull request, run all of these
+
+```
+py -m unittest discover -s tests
+node tests/test_writer_on_page.js
+node tests/test_lang_on_page.js
+node tests/test_live_demo.js
+py plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.json board.html
+node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board.html
+py plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.he.json board-he.html
+node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board-he.html
+```
+
+## Rules
+
+- The plugin is generic. No real board's data in any file; `tests/test_repo_clean.py` checks part of this, so look yourself too.
+- What differs between boards goes into the config, not the template.
+- No text that people see stands in the source. Give it a key in every file of `assets/lang/`.
+- A change of behaviour comes with a test that you saw fail without it. Do not loosen a test to make it pass.
+- Size limits (`tests/test_size.py`): 48 KiB for a source file of the page, 192 KiB for any other file, 300 KiB for the built page.
+- Layout changes: run `measure_layout.js`, look at 1280 to 1920 and at 390 px, light and dark, in both languages, and give the numbers before and after.
+- No new dependency and no new outside host without saying why. A new outside host also goes under "Your data" in the README.
+- Read `references/pitfalls.md` before you touch data code, menus, forms or layout.
+
+## License
+
+Contributions are under the MIT license of this repository. Do not copy code that has no clear license.

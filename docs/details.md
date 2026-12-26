@@ -1,0 +1,69 @@
+# Details
+
+What the [README](../README.md) leaves out.
+
+## Build the demo yourself
+
+From the root of a local copy of this repository. Nothing is published.
+
+```
+py plugin/skills/shared-artifact-dashboard/scripts/make_demo.py --lang en --out ../board-demo
+node plugin/skills/shared-artifact-dashboard/scripts/measure_layout.js ../board-demo/index.html --data ../board-demo --widths 1280 --shots ../board-demo/shot
+py plugin/skills/shared-artifact-dashboard/scripts/board_write.py list --config ../board-demo/board.config.json --items ../board-demo/items
+```
+
+The first command builds a made-up board, the second saves a picture of it to `../board-demo/shot-1280-light.png`, the third prints its open tasks. On Mac and Linux write `python3` for `py`.
+
+The [live demo](https://roei88.github.io/shared-artifact-dashboard/) is the same page with a small database that lives in your tab (`demo/database.js`). It takes no uploaded files. `demo/build.py` builds it, and a workflow puts it on GitHub Pages after every change.
+
+## How Claude updates tickets
+
+- Claude updates tickets through one script. It checks every value against the board's lists and the version that was read, writes the log entry, and reads the result again before it reports it as done. A change to a task that someone edited meanwhile is refused, and Claude starts over.
+- Text that people wrote is added to, not replaced. There is no delete, and moving to the archive needs your explicit request.
+- Claude can `list` what is open or free, and `claim` a task before starting on it. A claim on a task someone already works on is refused. A claim does not expire.
+- A repository can name its board in `.claude/board.json`, so that a new session finds it. Claude writes it only if you agree. In a public repository the link is visible to everyone, so add the file to `.gitignore` there.
+
+The plugin has no hooks and no MCP server.
+
+## Limits
+
+- Claude writes to the main project of the config only. Projects added from the board itself are edited on the board.
+- If two people change the same single-value field, such as status or owner, the later change stays. An unsent change to such a field is dropped, with a message, when someone else changed it meanwhile.
+- A save that can never succeed, for example because the database is full, is not sent again by itself. The page says so, and the change stays only in that browser.
+- If a task is deleted while you type in it, you are told that it was not saved. The text waits as a draft in your browser for two weeks and shows again only if the task is restored from a backup.
+- The status, type and severity lists are fixed in the page. People, packages and sources are yours to set.
+- The board translates its own words only. Tasks stay as they were written, and a log entry stays in the language of the person who made the change.
+- The log gets one document per change and is never trimmed. By default an artifact holds up to 25,000 documents and 100 MB ([help page](https://support.claude.com/en/articles/17153992-create-and-use-artifacts)). The log view shows the latest 300 entries.
+- Tried with 500 tasks and 2,000 log entries: about 1 second to load on a desktop.
+- Two tasks created at the same moment can share a number for up to half a minute. An open board then gives the later one the next number.
+- The daily backup is made by an open board. On a day when nobody opens it there is none.
+- The PDF is a picture: its text cannot be searched, and a very long board comes out less sharp.
+- Not tried on a published board: saving files (backup, CSV, PDF), restoring from a file, attaching a file, a lost network connection, a phone, and the Google Docs copy. The automatic tests cover most of these with a pretend database.
+
+## Troubleshooting
+
+The scripts and tests say in one line what is missing:
+
+- `py` is not found: try `python` or `python3`. If there is none, install Python 3.9 or newer.
+- "Python 3.9 or newer is needed", "Node 22 or newer is needed": install a newer version.
+- "Chrome, Edge or Chromium was not found": install one, or set `CHROME=<path to it>`.
+- The page tests cannot run Python: set `PYTHON=<its command>`.
+
+Reported by others about Claude itself, not seen in this project's trials:
+
+- After a new publish, people with a shared link may still see the old version until the owner moves the shared version forward in the share menu ([report](https://github.com/anthropics/claude-code/issues/82820)).
+- For someone who did not create the artifact, Claude may ask to approve every write, so unattended updates are not guaranteed ([report](https://github.com/anthropics/claude-code/issues/119849)).
+- On Windows, installing or updating a plugin may fail with `EPERM` ([report](https://github.com/anthropics/claude-code/issues/52435)).
+
+## What is in the repository
+
+`plugin/` is what gets installed: the skill, its evals, a short README and the license. The tests and the CI stay outside it. `plugin/evals/` holds example tasks with graders.
+
+The other paths are inside `plugin/skills/shared-artifact-dashboard/`.
+
+- `SKILL.md`: what Claude reads.
+- `assets/src/`: the board's page, styles and code, with placeholders.
+- `assets/board.config.example.json`: the one file you fill in per board; `assets/board.config.example.he.json` is the same in Hebrew.
+- `assets/demo/`: the made-up demo project. `scripts/make_demo.py` builds it.
+- `scripts/`: build, write, check and measure. To change the look or behaviour of one board, copy `assets/src/` and pass the copy with `--src`.
+- `references/`: how it works, sharing, publishing, pitfalls, UI patterns, testing, easter eggs.

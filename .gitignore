@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+node_modules/
+# a real board's data, config and builds stay out of this repository
+/boards/
+*.jsonl
+plan.json
+request.json
+/plugin/evals/results/
+/board.html
+/board-he.html
+# plan, status and research of the work on this repository
+/local/

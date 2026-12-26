@@ -1,0 +1,20 @@
+{
+  "lang": "en",
+  "project": { "id": "main", "name": "My project", "symbol": "PRJ" },
+  "board_url": "",
+  "members": [
+    { "key": "dana", "name": "Dana", "owner": true },
+    { "key": "omer", "name": "Omer" }
+  ],
+  "packages": { "general": "General", "web": "Website", "mobile": "Mobile app" },
+  "sources": { "email": "Email", "chat": "Chat", "self": "Found it ourselves", "other": "Other" },
+  "release_template": [
+    ["request", "What goes into release {v}", "Decide the scope of the release.", "dana"],
+    ["task", "Change the version number to {v}", "", "omer"],
+    ["task", "Check everything before the release", "", "omer"]
+  ],
+  "eggs": {
+    "label": "Confetti when a task is done (on this device)",
+    "rules": [{ "id": "done", "on": { "change": "status", "to": ["closed"] }, "scene": "burst", "at": "card", "seconds": 3 }]
+  }
+}

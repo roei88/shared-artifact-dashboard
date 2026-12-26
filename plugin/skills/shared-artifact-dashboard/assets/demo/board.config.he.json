@@ -1,0 +1,29 @@
+{
+  "lang": "he",
+  "project": { "id": "demo", "name": "עפיפון נייר (הדגמה)", "symbol": "KITE" },
+  "board_url": "",
+  "members": [
+    { "key": "noa", "name": "נועה", "owner": true },
+    { "key": "ari", "name": "ארי" },
+    { "key": "tal", "name": "טל" }
+  ],
+  "packages": { "general": "כללי", "web": "אתר", "mobile": "אפליקציה" },
+  "sources": { "email": "מייל", "chat": "צ'אט", "self": "מצאנו בעצמנו", "other": "אחר" },
+  "release_template": [
+    ["request", "מה נכנס לגרסה {v}", "החלטה על היקף הגרסה.", "noa"],
+    ["task", "העלאת מספר הגרסה ל-{v}", "", "ari"],
+    ["task", "בדיקה לפני שחרור", "", "tal"]
+  ],
+  "eggs": {
+    "label": "אנימציות (במכשיר הזה)",
+    "rules": [
+      { "id": "done", "on": { "change": "status", "to": "closed" }, "scene": "burst", "at": "card", "seconds": 3 },
+      { "id": "new", "on": { "create": "items" }, "scene": "rain", "actors": ["🪁"], "seconds": 4 },
+      { "id": "shipped", "on": { "complete": "release" }, "scene": "parade", "at": "bottom", "actors": ["🚀", "🎉"] },
+      { "id": "mine", "on": { "change": "owner" }, "scene": "stamp", "text": "נלקח", "at": "card" },
+      { "id": "title", "on": { "click": "h1", "times": 3 }, "scene": "chase", "actors": ["🐢", "🐌"] },
+      { "id": "hello", "on": { "type": "שלום" }, "scene": "peek", "from": "bottom", "actors": ["👀"], "seconds": 4 },
+      { "id": "up", "on": { "type": "בלון" }, "scene": "rise", "actors": ["🎈"] }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+/* the look "fields"; the other one is in 86-editor.css */
+:root:not(.ed){
+/* the stages: a flat field each, the same order as the columns */
+.col{border:0;background:var(--c1)}.col:nth-child(2){background:var(--c2)}.col:nth-child(3){background:var(--c3)}.col:nth-child(4){background:var(--c4)}
+.col-h{color:var(--ink);font-size:1.02rem;padding:2px 6px 0}.empty-col{color:var(--ink)}
+/* a card is paper on the field: no frame, no coloured edge; the details are words, and only what needs attention is filled */
+.pane.tasks .card.item{border:0;box-shadow:none!important;padding:8px 10px 9px}
+/* in the list the card itself carries the colour of its stage */
+#items:not(.is-board) .card.item{background:var(--c1)!important}#items:not(.is-board) .card.item:has(.st-doing){background:var(--c2)!important}#items:not(.is-board) .card.item:has(.st-fixed){background:var(--c3)!important}#items:not(.is-board) .card.item:is(:has(.st-closed),:has(.st-wont)){background:var(--c4)!important}
+.pane.tasks .card.item .key{font-family:var(--text);font-weight:600;color:var(--ink-soft)}
+.pane.tasks .card.item h3{font-family:var(--text);font-size:.95rem;font-weight:700}
+.pane.tasks .card.item .row.tight{gap:2px 10px}.pane.tasks .card.item .row.tight .pill:not(.sev1,.sev2,.late,.branch,.blk){background:none;border:0;padding:0;color:var(--ink-soft)}
+.pane.tasks .card.item .pill.sev3::before,.pane.tasks .card.item .pill.sev4::before{content:"";display:inline-block;width:7px;height:7px;margin-inline-end:4px;border-radius:50%;background:var(--yolk);box-shadow:inset 0 0 0 1px rgb(0 0 0/.25)}.pane.tasks .card.item .pill.sev4::before{background:none;box-shadow:inset 0 0 0 1.5px currentColor}
+/* the few large words of the board have their own letter; everything small stays in the text font */
+.ovr-top .hero-txt h1,.col-h>:first-child,.verbar .vb-pick,.fl-head .fl-title,.cf-title,.pp-form h3{font-family:var(--head);font-weight:400;color:var(--ink)}
+@media (min-width:1441px){.ovr-top .hero-txt h1{font-size:1.16rem}}
+.pane.side .rel-panel>.verbar{border:1px solid var(--line);box-shadow:none}.verbar>*,.verbar .vb-ico{border-color:var(--line)}
+.ltab{font-weight:600}.ltab[aria-selected="true"]{color:var(--ink);font-weight:700;border-color:var(--brand)}
+.pane.tasks .card.item .title-row>.pill:not(.st-fixed){background:none;color:var(--ink-soft)}
+.pane.tasks .card.item>details>summary{font-weight:600}
+.tasks-head{border-bottom:0}
+/* dark: charcoal with a touch of green, panels one step lighter than the ground, and green for what can be pressed. No fields of colour: the stage is a line over its column.
+   A card has a thin frame, and the colour of its severity at its side */
+&.dk{
+--c1:var(--paper);--c2:var(--paper);--c3:var(--paper);--c4:var(--paper);--s1:#ff7a62;--s2:#ffcf5c;--s3:#4fb3b5;--s4:#79c95a;
+.pane,.tasks-head,.tasks-head .thead{background:var(--paper)}.pane{border:1px solid var(--line)!important}
+.col{background:#171b19!important;border:1px solid var(--line);border-top:2px solid var(--s1)}.col:nth-child(2){border-top-color:var(--s2)}.col:nth-child(3){border-top-color:var(--s3)}.col:nth-child(4){border-top-color:var(--s4)}
+.pane.tasks .card.item{background:var(--paper)!important;border:1px solid var(--line)!important;border-inline-start:4px solid #4a5650!important}.pane.tasks .card.item[data-sev="1"]{border-inline-start-color:var(--tomato)!important}.pane.tasks .card.item[data-sev="2"]{border-inline-start-color:var(--orange)!important}.pane.tasks .card.item[data-sev="3"]{border-inline-start-color:var(--yolk)!important}
+#items .card.item:is(:hover,.is-open){background:var(--chip)!important}
+.ovr-top .hero-txt h1,.ltab[aria-selected="true"]{color:var(--brand-deep)}.ltab[aria-selected="true"]{border-color:var(--orange)}
+button:not(.ltab),.btn{border-color:var(--line)}button.primary,.tasks-actions .create,button.opt[aria-pressed="true"]{background:var(--brand-deep)!important;border-color:var(--brand-deep)!important;color:#14210f!important}
+.pill.sev1,.pill.late,.pill.sev2{color:#2a0d07}.pill.st-fixed,.verbar .vb-pct{background:var(--chip);color:var(--brand-deep)}
+}
+.ltab .muted:not(:empty)::before{content:"("}.ltab .muted:not(:empty)::after{content:")"}
+}

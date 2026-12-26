@@ -1,0 +1,28 @@
+# Sharing a board
+
+The person shares the artifact from claude.ai; you cannot. Tell them what follows before they rely on it.
+
+## Who can change the tasks
+
+From https://support.claude.com/en/articles/9547008-share-artifacts (read 26.12.26; read it again before you promise anything):
+
+- **Contributor** changes the data but not the page. Team and Enterprise plans only.
+- **Email invitation** (beta, paid plans): Viewer, Commenter or Editor. An Editor can also change the page itself. The invited person needs a Claude account.
+- **Anyone with the link:** people outside the organization can read saved data once signed in and cannot change it. On Pro, Max and Ultra, "outside your organization" means anyone but the owner.
+
+Not tried: two real accounts writing to one board, including whether an invited Editor on Pro can change tasks. Say so; do not promise it.
+
+## Who can read what
+
+- Everyone who can open the board reads all of it: tasks, files, the log with the titles of deleted tasks. There is no private task.
+- A public link lets any signed-in person read the board. Say this before the person makes one.
+- Backups are readable only by people who may change tasks, if the board was published with the rules in `publish-protocol.md`. An older board: declare them before sharing it wider.
+- A `mirror_doc` copy is read by whoever that Google document is shared with.
+
+## After every publish
+
+It was reported that a shared link can stay on the version from the moment of sharing (https://github.com/anthropics/claude-code/issues/82820). Not seen in this project. If the board is shared, ask the person to check in the share menu that the shared version is the new one.
+
+## Writes by someone who did not create the artifact
+
+It was reported that Claude asks them to approve every write (https://github.com/anthropics/claude-code/issues/119849). Do not promise unattended or scheduled updates to anyone but the owner.

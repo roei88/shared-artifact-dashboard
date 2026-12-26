@@ -1,0 +1,20 @@
+{
+  "lang": "he",
+  "project": { "id": "main", "name": "הפרוייקט שלי", "symbol": "PRJ" },
+  "board_url": "",
+  "members": [
+    { "key": "dana", "name": "דנה", "owner": true },
+    { "key": "omer", "name": "עומר" }
+  ],
+  "packages": { "general": "כללי", "web": "אתר", "mobile": "אפליקציה" },
+  "sources": { "email": "מייל", "chat": "צ'אט", "self": "מצאנו בעצמנו", "other": "אחר" },
+  "release_template": [
+    ["request", "מה נכנס לגרסה {v}", "החלטה על היקף הגרסה.", "dana"],
+    ["task", "העלאת מספר הגרסה ל-{v}", "", "omer"],
+    ["task", "בדיקה לפני שחרור", "", "omer"]
+  ],
+  "eggs": {
+    "label": "קונפטי כשמשלימים משימה (במכשיר הזה)",
+    "rules": [{ "id": "done", "on": { "change": "status", "to": ["closed"] }, "scene": "burst", "at": "card", "seconds": 3 }]
+  }
+}

@@ -1,0 +1,123 @@
+/* one full-width version frame on top, all tabs in the tasks frame */
+#frames>[data-frame="side"]{grid-column:1!important;grid-row:1}
+#frames>[data-frame="tasks"]{grid-column:1!important;grid-row:2}
+#pane-tasks .tpanel{display:none;padding-top:8px}
+#pane-tasks[data-tt="log"] #lp-log,#pane-tasks[data-tt="tools"] #lp-tools,#pane-tasks[data-tt="diag"] #lp-diag,#pane-tasks[data-tt="set"] #lp-set{display:block}
+#pane-tasks:not([data-tt="items"]) #items,#pane-tasks:not([data-tt="items"]) #f-result,#pane-tasks:not([data-tt="items"]) #view{display:none}
+#pane-tasks[data-tt="log"] .tasks-actions,#pane-tasks[data-tt="tools"] .tasks-actions,#pane-tasks[data-tt="diag"] .tasks-actions{display:none}
+#lp-log #logwho{margin-bottom:6px;flex-wrap:wrap}
+#lp-log .log-row{padding-block:3px;font-size:.9rem}
+#lp-diag .diag{max-height:none}
+#lp-tools{max-width:900px}
+.thead .ltabs{overflow-x:auto;scrollbar-width:none;max-width:100%}
+details.mgr>summary.mgr-btn{display:inline-flex;align-items:center;gap:4px;font-family:var(--display);font-weight:600;font-size:.8rem;color:var(--brand-deep);border:1.5px solid var(--brand-deep);border-radius:999px;padding:1px 10px;background:color-mix(in srgb,var(--paper) 85%,transparent);white-space:nowrap}
+details.mgr>summary.mgr-btn:hover{background:var(--brand-deep);color:var(--paper)}
+details.mgr[open]>summary.mgr-btn{background:var(--brand-deep);color:var(--paper)}
+.pane.side .rel-panel>details.mgr{margin-inline-start:0;order:9}
+.pane.side .rel-panel>details.mgr[open]{flex-basis:100%;background:color-mix(in srgb,var(--paper) 88%,transparent);border:1.5px solid var(--brand-deep);border-radius:12px;padding:6px 10px;order:12;flex:1 1 100%}
+/* compact task cards and task header, use wide screens */
+.pane.tasks .card.item{padding:6px 10px;gap:3px;border-radius:10px;border-inline-start-width:4px;position:relative;box-shadow:0 1px 2px rgba(0,0,0,.06)!important}
+/* key and tags, status and the window button on one line; the title has the whole next line */
+.pane.tasks .card.item .title-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 6px}
+.pane.tasks .card.item .title-row .t{display:contents}
+.pane.tasks .card.item .fl-open{margin-block:-4px}
+.pane.tasks .card.item h3{font-size:.9rem;line-height:1.3;font-weight:600}
+.pane.tasks .card.item .key{font-size:.7rem}
+.pane.tasks .card.item .pill{font-size:.66rem;padding:0 6px;line-height:1.55}
+.pane.tasks .card.item .row.tight{gap:3px}
+/* closed card: the details link shares the last line with the tags, however long its text is */
+.pane.tasks .card.item:has(>details:not([open])){flex-flow:row wrap}
+.pane.tasks .card.item:has(>details:not([open]))>:is(.title-row,.answer){flex:0 0 100%;min-width:0;box-sizing:border-box}
+.pane.tasks .card.item>.row.tight.small{min-height:17px;min-width:0}
+.pane.tasks .card.item:has(>details:not([open]))>.row.tight.small{flex:1 1 0}
+/* an open card is a column: there the same sizes would be heights */
+.pane.tasks .card.item:has(>details[open])>:not(details){flex:none}
+.pane.tasks .card.item[class]>details[open]{flex:none}
+.pane.tasks .card.item>details>summary{font-size:.7rem}
+.pane.tasks .card.item>details:not([open]){margin-inline-start:auto;align-self:flex-end;line-height:1.55}
+.pane.tasks .card.item>details[open]{border-top:1px dashed var(--line);padding-top:4px;font-size:.9rem}
+.pane.tasks .card.item .answer{font-size:.74rem;padding:3px 7px;line-height:1.4}
+.pane.tasks .card.item .answer.clamp{max-height:4.3em}
+.pane.tasks .card.mini:not(.is-open) .answer{max-height:2.9em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 55%,transparent)}
+.pane.tasks .card.mini:not(.is-open)>button.link{display:none}
+.pane.tasks .card.item>button.link{font-size:.7rem}
+.pane.tasks .card.is-done{opacity:.8}
+.board{gap:8px;grid-template-columns:repeat(4,minmax(190px,1fr))}
+.col{padding:6px;gap:6px;border-radius:12px}
+.col-h{font-size:.92rem}
+.col-b{gap:6px;min-height:40px}
+.tasks-head{flex-direction:row!important;flex-wrap:wrap;align-items:center;gap:5px 10px;padding:6px 12px 7px!important}
+.tasks-head>.thead,.tasks-head>#createbox,.tasks-head>#f-result{flex:1 1 100%}
+.tasks-head>#f-result:empty{display:none}
+.tasks-head .opt{font-size:.78rem;padding:1px 10px}
+.thead .ltab{font-size:.9rem}
+/* list view in two columns on wide screens */
+.pane.tasks #items>.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:6px;align-items:start}
+/* card titles on one line, "..." when too long (full title on hover) */
+.pane.tasks .card.item h3.ttl{grid-area:2/1/auto/-1;text-align:var(--start);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* top frame in 3 lines - title | versions + version details | status cards + type counts */
+.pane.side{flex-direction:row!important;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.pane.side>.ovr-top,.pane.side>.rel-panel{display:contents}
+.pane.side::before,.pane.side::after{content:"";flex:0 0 100%;height:0;margin:-3px 0}
+.pane.side::before{order:5;display:none}
+.pane.side .rel-panel>*{order:7}
+.pane.side .rel-panel>h3{order:7;margin-inline-start:auto}
+.pane.side .rel-panel>div.row:not(.tight){order:8}
+.pane.side::after{order:9;display:none}
+@media (max-width:960px){.pane.side .rel-panel>.title-row{margin-inline-start:0}}
+/* one elongated version capsule - name, status, dates, build, progress fill and % */
+.pane.side .rel-panel>.verbar{display:flex;align-items:center;justify-content:flex-start;gap:0;flex:0 1 auto;min-width:340px;height:30px;border-radius:999px;border:2px solid var(--brand-deep);background:linear-gradient(to var(--end),color-mix(in srgb,var(--brand) 42%,var(--paper)) 0,color-mix(in srgb,var(--brand) 42%,var(--paper)) var(--p),color-mix(in srgb,var(--paper) 92%,transparent) var(--p));box-shadow:0 2px 6px rgba(0,0,0,.12);overflow:hidden;white-space:nowrap;margin-inline-start:0!important;padding:0 2px}
+.verbar>*{padding:0 9px;line-height:26px;border-inline-start:1px solid color-mix(in srgb,var(--brand-deep) 25%,transparent)}
+.verbar>*:first-child{border-inline-start:0}
+.verbar .vb-name{font-family:var(--display);font-size:1rem;color:var(--brand-deep)}
+.verbar .vb-st{font-size:.74rem;font-weight:700;border-radius:999px;line-height:20px;margin:0 6px;padding:0 9px;border:0;background:var(--yolk);color:var(--on-yolk);box-shadow:none}
+.verbar.st-planned .vb-st{background:var(--chip);color:var(--ink)}
+.verbar.st-released .vb-st,.verbar.st-archived .vb-st{background:var(--brand-deep);color:var(--paper)}
+.verbar .vb-st+*{border-inline-start:0}
+.verbar .vb-f{font-size:.78rem;color:var(--ink)}
+.verbar .vb-prog{font-weight:600}
+.verbar .vb-pct{margin-inline-start:auto;font-family:var(--display);font-size:.95rem;color:var(--paper);background:var(--brand-deep);border-radius:999px;line-height:22px;padding:0 10px;border:0}
+@media (max-width:960px){.pane.side .rel-panel>.verbar{min-width:0;flex:1 1 100%}.verbar .vb-prog{display:none}}
+/* versions dropdown, manage and add inside the version capsule; no separate version row */
+.verbar button{font:inherit;border:0;border-radius:0;background:none;cursor:pointer;color:var(--brand-deep)}
+.verbar .vb-pick{font-family:var(--display);font-weight:700;font-size:1rem;padding:0 10px;line-height:26px;border-start-start-radius:999px;border-end-start-radius:999px}
+.verbar .vb-pick:hover,.verbar .vb-pick[aria-expanded="true"]{background:color-mix(in srgb,var(--brand) 25%,transparent)}
+.verbar .vb-ico{font-size:1.05rem;font-weight:700;padding:0 9px;line-height:26px;border-inline-start:1px solid color-mix(in srgb,var(--brand-deep) 25%,transparent)}
+.verbar .vb-ico:hover,.verbar .vb-ico[aria-expanded="true"]{background:var(--brand-deep);color:var(--paper)}
+.verbar .vb-pct+.vb-ico{border-inline-start:0;margin-inline-start:4px}
+.verbar.st-none .vb-f{color:var(--ink-soft)}
+.verbar.st-none .vb-add{margin-inline-start:auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pane.side .rel-panel>details.mgr:not([open]){display:none}
+details.mgr>summary.mgr-sum{display:none}
+.mgr-h{display:block;font-family:var(--display);color:var(--brand-deep);margin-bottom:4px}
+.vb-menu{position:fixed;z-index:90;display:flex;flex-direction:column;gap:4px;padding:6px;min-width:240px;background:var(--paper);border:2px solid var(--brand-deep);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.28);font-family:var(--text)}
+.vb-menu .rel{flex-direction:row;align-items:center;gap:8px;width:100%;min-width:0;padding:6px 10px;border-radius:9px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);text-align:start}
+.vb-menu .rel b{font-family:var(--display);font-size:1rem;min-width:4.5em}
+.vb-menu .rel .rs{font-size:.78rem;color:var(--ink-soft)}
+.vb-menu .rel .rbar{width:46px;height:5px;margin-inline-start:auto;flex:none}
+.vb-menu .rel.on{border-color:var(--brand-deep);background:color-mix(in srgb,var(--brand) 18%,var(--paper))}
+.vb-menu .rel:hover,.vb-menu .rel:focus-visible{border-color:var(--brand-deep)}
+.vb-menu .rel.add{justify-content:center;border-style:dashed;color:var(--brand-deep);font-family:var(--display);font-weight:600}
+/* no "by" line; title + capsule + cards in one line, as the top panel of one full-window frame */
+.ovr-top .vline .vchip{font-size:.72rem;white-space:nowrap}
+@media (min-width:961px){
+  .shell{max-width:none;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px));padding-block:6px}
+  #frames>[data-frame="side"]>.pane{border-radius:var(--r) var(--r) 0 0;border-color:color-mix(in srgb,var(--brand-deep) 75%,transparent);background:color-mix(in srgb,var(--paper) 62%,transparent);padding:6px 12px;border-bottom:0!important;box-shadow:none!important;column-gap:10px!important}
+  #frames>[data-frame="tasks"]>.pane{border-radius:0 0 var(--r) var(--r);border-top:1px solid var(--line)!important}
+}
+/* the tasks header never gets wider than the frame (phone: tabs scroll sideways) */
+.tasks-head>.thead{min-width:0;max-width:100%;display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:10px;row-gap:6px;justify-content:flex-start!important}
+/* columns fill the frame height; each column scrolls inside; cards keep their size */
+#pane-tasks[data-tt="items"]:has(#items.is-board):not(:has(#createbox:not([hidden]))){overflow:hidden}
+#pane-tasks[data-tt="items"] #items.is-board{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding-bottom:2px}
+#items.is-board>.board{flex:1 1 auto;min-height:0;align-items:stretch;grid-template-rows:minmax(0,1fr);padding-bottom:0;overflow-y:hidden}
+#items.is-board .col{min-height:0;overflow:hidden}
+#items.is-board .col-b{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:1px 2px 4px}
+#items.is-board .col-b>.card{flex:none}
+/* type and status are two clearly separate, labeled groups */
+.tasks-head #filters{display:inline-flex;flex-wrap:nowrap;align-items:center;gap:2px;padding-block:2px;padding-inline:4px 3px;border:1.5px solid color-mix(in srgb,var(--brand-deep) 40%,transparent);border-radius:999px;background:var(--paper)!important;border-color:var(--cloth)}
+.tasks-head #filters .opt{border:0;padding:1px 9px;background:none}
+.tasks-head #filters .opt[aria-pressed="true"]{background:var(--cloth);color:#fff}
+.tasks-head #filters .opt:hover{background:color-mix(in srgb,var(--brand) 18%,transparent)}
+.tasks-head #filters .opt[aria-pressed="true"]:hover{background:var(--cloth)}

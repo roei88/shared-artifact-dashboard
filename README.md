@@ -21,6 +21,8 @@ Then ask:
 
 > Build me a shared task board for project X, with Dana and Omer.
 
+Claude asks for the few details it needs, builds the page and publishes it as your own private artifact. You decide whom to share it with.
+
 You can also [build the demo on your own computer](docs/details.md#build-the-demo-yourself).
 
 ## What you get

@@ -1,7 +1,10 @@
   /* This file is code only. The data lives in the shared database and reaches every open page live; the page never republishes itself. */
   /* the languages of this page, [code, name, direction]: first the board's own, then the others. LG is the number of the one this viewer reads.
      The build writes every text of the code in all of them; the markup of the other languages waits in PAGES */
-  var LANGS={{js:LANGS}},LG=0;try{var lang0=localStorage.getItem('{{LS}}_lang');LANGS.forEach(function(l,i){if(l[0]===lang0)LG=i})}catch(e){}
+  var LANGS={{js:LANGS}},LG=0,CAME=null;
+  /* a change of language loads the page again. A busy browser can load it before it has stored the choice, so the choice comes along in the name of the window */
+  try{if(window.name.indexOf('board:')===0){CAME=JSON.parse(window.name.slice(6));window.name=CAME.name;localStorage.setItem('{{LS}}_lang',CAME.lang)}}catch(e){}
+  try{var lang0=CAME?CAME.lang:localStorage.getItem('{{LS}}_lang');LANGS.forEach(function(l,i){if(l[0]===lang0)LG=i})}catch(e){}
   var RTL=LANGS[LG][2]==='rtl';
   if(LG)document.querySelector('.page').outerHTML={{js:PAGES}}[LG-1];
   document.documentElement.lang=LANGS[LG][0];document.documentElement.dir=LANGS[LG][2];

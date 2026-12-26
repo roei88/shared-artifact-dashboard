@@ -17,7 +17,7 @@
   try { store = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) {}
   if (!store) {
     store = dated(DATA);
-    // what an earlier visit left in this browser belongs to documents that are gone; the choices of the settings stay
+    // what an earlier visit left in this browser belongs to tasks that are gone; the choices made in the settings stay
     try { ['cache1', 'local3', 'drafts', 'bk_day', 'proj'].forEach(k => localStorage.removeItem('demo_' + k)); } catch (e) {}
   }
   const keep = () => { try { sessionStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
@@ -44,7 +44,7 @@
   }) };
   const assets = {
     list: async () => ({ assets: Object.entries(FILES).map(([id, url]) => ({ id, url })) }),
-    upload: async (file, o) => { throw Object.assign(new Error('the demo takes no files'), { code: 'demo' }); }
+    upload: async () => { throw Object.assign(new Error('the demo takes no files'), { code: 'demo' }); }
   };
   const downloads = { save: async o => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(o.data instanceof Blob ? o.data : new Blob([o.data])); a.download = o.filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);

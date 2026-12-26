@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.1.0 - not released yet
+## 0.1.0 - 2026-12-26
 
-First version.
+First public version.
 
 - Shared task board in one claude.ai Artifact: tasks, bugs, versions with a task template, requests, change log, files, several projects.
 - English (default) and Hebrew from right to left.

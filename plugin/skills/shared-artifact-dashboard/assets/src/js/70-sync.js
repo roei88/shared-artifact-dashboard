@@ -83,9 +83,8 @@
     if(d.float&&items.some(function(x){return x.id===d.float})){floatId=d.float;renderFloat(true)}
     /* last: the open form makes the columns shorter, and an earlier scroll is cut to the old height */
     Object.keys(d.cols||{}).forEach(function(k){var b=document.querySelector('#items .col-b[data-col="'+k+'"]');if(b)b.scrollTop=d.cols[k]});}
-  /* the same for the reload that a change of language makes. It goes before what claude.ai hands over, which can be empty or older */
-  function uiBack(){var d=null;try{d=JSON.parse(localStorage.getItem('{{LS}}_ui'));localStorage.removeItem('{{LS}}_ui')}catch(e){}return d&&Date.now()-d.at<60000?d:null}
-  async function start(d){if(started)return;started=true;restoreUi(uiBack()||d);
+  /* what came along with a change of language goes before what claude.ai hands over, which can be empty or older */
+  async function start(d){if(started)return;started=true;restoreUi(CAME?CAME.ui:d);
     if(CACHE.items.length){cacheShown=true;refresh();setSync(T('load.connecting',{at:cacheAtText()}))}
     step('device copy: '+CACHE.items.length+' items'+(CACHE.at?', at '+CACHE.at:''));
     if(!window.claude||!window.claude.use){step('no window.claude');if(!cacheShown)setStatus(T('load.no_database'),T('load.no_database_hint'));return}

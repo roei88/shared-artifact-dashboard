@@ -71,9 +71,14 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     const now = () => p.run(() => ({ lang: document.documentElement.lang, dir: getComputedStyle(document.body).direction, tab: document.getElementById('pane-tasks').dataset.tt, on: [...document.querySelectorAll('#set-lang [aria-pressed="true"]')].map(b => b.dataset.v).join(), type: document.getElementById('f-title').value }));
     await p.until(cards); await p.click('#btn-create'); await p.type('#f-title', 'half a title'); await p.click('#tt-set'); const a = await now(), codes = await p.run(() => [...document.querySelectorAll('#set-lang button')].map(b => b.dataset.v)), other = codes[1];
     await p.click(`#set-lang [data-v="${other}"]`); await p.until(o => document.documentElement.lang === o && document.querySelectorAll('#items .card.item').length, [other]); const b = await now();
-    await again(p); await p.until(cards); const c = await now(); if (c.tab !== 'set') await p.click('#tt-set');   // a busy Chrome can bring back the storage of a moment ago, and with it the open settings
-    await p.click(`#set-lang [data-v="${lang}"]`); await p.until(o => document.documentElement.lang === o && document.querySelectorAll('#items .card.item').length, [lang]); const d = await now();
+    await again(p); await p.until(cards); const c = await now(); await p.click('#tt-set'); await p.click(`#set-lang [data-v="${lang}"]`); await p.until(o => document.documentElement.lang === o && document.querySelectorAll('#items .card.item').length, [lang]); const d = await now();
     ok(codes[0] === lang && codes.length > 1 && a.lang === lang && b.lang === other && b.on === other && b.tab === 'set' && b.dir !== a.dir && b.type === 'half a title' && c.lang === other && d.lang === lang && d.dir === a.dir, '69 the settings: a viewer changes the language, the page turns with it, comes back to the same place with what was typed, and stays so after a reload ' + JSON.stringify({ a, b, c, d }));
+  });
+  t('69', {}, async p => {
+    await before(p, () => { window.name = window.name || 'frame'; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (!/_(lang|ui)$/.test(k)) set.call(this, k, v); }; });   // the choice is not stored yet when the page loads again
+    await p.until(cards); await p.click('#tt-set'); const other = await p.run(() => document.querySelectorAll('#set-lang button')[1].dataset.v); await p.click(`#set-lang [data-v="${other}"]`);
+    const r = await p.until(o => document.documentElement.lang === o && document.querySelectorAll('#items .card.item').length && { tab: document.getElementById('pane-tasks').dataset.tt, on: document.querySelector('#set-lang [aria-pressed="true"]').dataset.v, came: window.name }, [other]);
+    ok(r && r.tab === 'set' && r.on === other && r.came === 'frame', '69 the language changes also when the browser is slow to store the choice ' + JSON.stringify(r));
   });
   for (const dark of [false, true]) t('70', { dark }, async p => {
     await p.until(cards); await p.click('#tt-set'); await p.click('#set-look [data-v="fields"]'); await p.click('#set-done'); await p.click('#view .opt', 0); await p.until(cards);

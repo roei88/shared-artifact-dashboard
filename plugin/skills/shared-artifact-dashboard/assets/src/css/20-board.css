@@ -45,7 +45,7 @@ html,body{height:100%}
 .pane.tasks{grid-row:2;grid-column:2;gap:0;border-color:color-mix(in srgb,var(--brand) 55%,var(--line));padding-top:0;border-color:color-mix(in srgb,var(--brand-deep) 75%,transparent)}
 .tasks-head{position:sticky;top:0;z-index:3;display:flex;margin:0 -12px;border-bottom:1px solid var(--line)}
 .pane.tasks #items{display:flex;flex-direction:column;gap:6px}
-@media (max-width:960px){
+@media (max-width:1179px){
   .shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
   .shell>.tabs{display:flex;gap:6px}
   .shell>.tabs .opt{flex:1}
@@ -55,4 +55,4 @@ html,body{height:100%}
 .tasks-head .filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
 .tasks-head .filters::-webkit-scrollbar{display:none}
 .tasks-head .opt{white-space:nowrap;flex:none}
-@media (max-width:960px){.tasks-head{position:static;margin:0 -8px}}
+@media (max-width:1179px){.tasks-head{position:static;margin:0 -8px}}

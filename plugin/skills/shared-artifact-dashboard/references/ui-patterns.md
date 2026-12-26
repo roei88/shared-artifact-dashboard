@@ -21,7 +21,9 @@ Contents: 1. Principles - 2. Layout skeleton - 3. Uniform controls - 4. Filter r
 ```
 
 - The top line lives in a "side" frame whose children use `display:contents` and `order` so markup order can stay semantic.
-- On desktop the two frames join with no gap at full width; on the phone they become two tabs and the search/actions move back next to the task tabs (a `matchMedia('(min-width:961px)')` listener moves the DOM nodes; event listeners move with them).
+- On desktop the two frames join with no gap at full width; on the phone they become two tabs and the search/actions move back next to the task tabs (a `matchMedia('(min-width:1180px)')` listener moves the DOM nodes; event listeners move with them).
+- Sizes, all in `88-phone.css`: from 1180px the whole top line; 1000 to 1179px (half a screen, a large tablet) tabs and search in one row, filters in the next; below 1000px the filters, sorting and view open under one button; up to 600px one column of the board fills most of the screen, and Diagnostics moves into the settings. Tests 71 and 72 measure all of them in both looks.
+- For fingers: controls 40px high, fields with 16px letters (an iPhone zooms in on smaller ones).
 - Cards: one-line title with ellipsis, small pills (type, severity, owner, status), no progress bars.
 
 ## 3. Uniform controls

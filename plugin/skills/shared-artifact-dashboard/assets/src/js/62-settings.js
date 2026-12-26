@@ -15,4 +15,4 @@
     choice('set-mode',MODE,[['light',T('look.light')],['dark',T('look.dark')],['auto',T('look.same')]],function(v){MODE=v;keep('mode',v);relook()});
     choice('set-look',LOOK,[['fields',T('look.fields')],['editor',T('look.editor')],['auto',T('look.auto')]],function(v){LOOK=v;keep('look',v);relook()});
     tap($('set-proj'),function(){projForm(curP())});tap($('set-newproj'),function(){projForm(null)});
-    var t=document.querySelector('.tour'),b=$('set-tour');b.hidden=!t;tap(b,function(){leave();t.click()})})();
+    var t=document.querySelector('.tour'),b=$('set-tour');b.hidden=!t;tap(b,function(){leave();g.focus();t.click()});tap($('set-diag'),function(){$('tt-diag').click()})})();

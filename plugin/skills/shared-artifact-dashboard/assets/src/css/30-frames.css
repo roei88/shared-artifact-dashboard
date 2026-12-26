@@ -3,7 +3,7 @@
 .rel{min-width:104px;padding:5px 10px}
 .pane{border-radius:var(--r);padding:10px 12px 18px}
 .tasks-head .sec-head{flex-wrap:nowrap}
-@media (max-width:960px){
+@media (max-width:1179px){
   .brandblk{flex:1 1 100%}
   .pane{padding:8px 8px 14px}
 }
@@ -15,7 +15,7 @@
 .ltab{border:0;border-radius:0;background:none;padding:2px 8px;font-family:var(--display);font-weight:600;font-size:.95rem;border-bottom:3px solid transparent;white-space:nowrap;color:var(--ink-soft)}
 #lp-tools .list{gap:8px}
 #lp-tools .row button{padding:4px 12px;font-size:.9rem}
-@media (max-width:960px){
+@media (max-width:1179px){
   .pane.tasks,.pane.side{grid-column:1;grid-row:3}
 }
 /* two frames: the version on top, the tasks below */
@@ -23,7 +23,7 @@
 #frames{height:100%;min-height:0;display:grid;grid-template-rows:minmax(0,36fr) minmax(0,64fr);gap:12px;grid-template-columns:minmax(0,1fr)!important}
 .frame{display:flex;flex-direction:column;min-width:0;min-height:0}
 .frame>.pane{flex:1 1 auto!important;min-height:0}
-@media (max-width:960px){
+@media (max-width:1179px){
   .frames-wrap{grid-column:1;grid-row:3}
   #frames{display:block;height:100%}
   .frame{height:100%}
@@ -43,7 +43,7 @@
 .inbox-panel>.sec-head{display:none}
 .shell>.tabs .opt{white-space:nowrap;padding-inline:8px}
 /* compact top frames - top row sized to content, tasks get the rest */
-@media (min-width:961px){
+@media (min-width:1180px){
   #frames{grid-template-rows:auto minmax(0,1fr);gap:0!important}
   #frames>[data-frame="side"]{max-height:46vh}
 }

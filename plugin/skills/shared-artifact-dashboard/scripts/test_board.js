@@ -157,6 +157,24 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     });
     ok(r.n > 0 && !r.out && !r.over && !r.side && !r.noStart, '14 at ' + width + ': nothing sticks out of a card or sits under the details link of a card, a cut title keeps its first words and its side in both directions ' + JSON.stringify(r));
   });
+  // every other size, from half a screen to a very wide one: no control leaves the screen or is cut, and the tasks start high
+  for (const [width, height] of [[1000, 700], [1024, 768], [1100, 800], [1179, 820], [1180, 820], [1280, 600], [1366, 768], [1536, 864], [2560, 1440], [3440, 1440]]) for (const look of ['fields', 'editor']) t('72', { width, height, dark: look === 'editor' }, async p => {
+    await p.until(cards); await p.click('#tt-set'); await p.click(`#set-look [data-v="${look}"]`); await p.click('#set-done'); await p.select('#flt-type', 'bug');   // with "clear" in the row too
+    const r = await p.run(() => { const R = e => e.getBoundingClientRect(), all = [...document.querySelectorAll('.tasks-actions>*, #view .opt, #fbar .fdd, #flt-clear, .thead .ltab, .verbar button, .pp-btn, .ovr-top h1')].filter(e => e.offsetWidth);
+      return { over: document.documentElement.scrollWidth > innerWidth, out: all.filter(e => R(e).left < -1 || R(e).right > innerWidth + 1).map(e => e.id || e.className), hit: all.filter(e => { const b = R(e), t = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !t || !(e.contains(t) || t.contains(e)); }).map(e => e.id || e.className), top: Math.round(R(document.querySelector('#items .card.item')).top), view: !!document.querySelector('#view').offsetWidth }; });
+    ok(!r.over && !r.out.length && !r.hit.length && r.top <= 215 && r.view, '72 at ' + width + 'x' + height + ', ' + look + ': every control is whole and in reach, and the tasks start near the top ' + JSON.stringify(r));
+  });
+  // phones and tablets: little stands before the first task, everything is on the screen and big enough for a finger
+  for (const width of [320, 360, 393, 430, 600, 768, 960]) for (const look of ['fields', 'editor']) t('71', { width, height: 800, dark: look === 'fields', data: full }, async p => {
+    await p.until(cards); await p.click('#tt-set'); await p.click(`#set-look [data-v="${look}"]`); await p.click('#set-done'); const tasks = await p.run(cards), bad = [];
+    const see = () => p.run(() => { const all = [...document.querySelectorAll('.shell>.tabs .opt, .tasks-head button, .tasks-head select, .tasks-head input')].filter(e => e.offsetWidth && !e.closest('#createbox')), R = e => e.getBoundingClientRect();
+      return { over: document.documentElement.scrollWidth > innerWidth, out: all.filter(e => R(e).left < 0 || R(e).right > innerWidth + 1).map(e => e.id), small: all.filter(e => R(e).height < 36).map(e => e.id || e.className), zoom: all.filter(e => /INPUT|SELECT/.test(e.tagName) && parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id), top: Math.round(R(document.querySelector('#items .card.item')).top) }; });
+    const fine = (r, name, top) => { if (r.over || r.out.length || r.small.length || r.zoom.length || r.top > top) bad.push([name, r]); };
+    fine(await see(), 'list', 170); await p.click('#flt-btn'); fine(await see(), 'filters', 460); await p.select('#flt-type', 'bug'); await p.click('#flt-btn'); fine(await see(), 'filtered', 170);
+    const dot = await p.run(() => getComputedStyle(document.getElementById('flt-btn'), '::after').width), less = await p.run(cards);
+    for (const k of ['set', 'inbox']) { await p.click('#tt-' + k); const o = await p.run(() => { const P = document.getElementById('pane-tasks'); return P.scrollWidth - P.clientWidth; }); if (o > 1) bad.push([k, o]); }
+    ok(!bad.length && dot === '8px' && less > 0 && less < tasks, '71 at ' + width + ', ' + look + ': two rows of controls, all on the screen; the filters open under one button, which shows that one is on ' + JSON.stringify({ bad, dot, tasks, less }));
+  });
   for (const width of [390, 1280, 1440, 1600, 1920]) t('15', { width }, async p => {
     await p.until(cards);
     const r = await p.run(() => { const h = document.querySelector('.ovr-top h1'); return { title: h.offsetWidth ? h.scrollWidth - h.clientWidth : 0, tabsOut: [...document.querySelectorAll('.thead .ltab')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.left < 0 || b.right > innerWidth); }).map(e => e.id) }; });
@@ -583,11 +601,11 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
       ok(opened && !bad.length && !end.open && !end.marks && n === 0 && now === was, '44 the tour at ' + width + ': opens on a first visit, every stop points at one control in sight, by keyboard, and it writes and changes nothing ' + JSON.stringify({ opened, bad, end, n, was, now }));
     });
     for (const width of [1280, 390]) t('45', { width, height: 420 }, async p => {
-      await p.until(cards); const none = !(await isOpen(p, 1500)), bad = [];
+      await p.until(cards); const none = !(await isOpen(p, 1500)), bad = [], phone = width <= 960, open = async () => { if (!phone) return p.click('.tour'); await p.click('#tt-set'); await p.click('#set-tour'); };   // a phone has no "?", the settings open the tour
       for (let k = 0; k < STOPS.length; k++) {
-        await p.click('.tour'); await p.key('Escape', 27); await p.run(() => { document.getElementById('pane-tasks').scrollTop = 60; }); const was = await state(p);
-        await p.click('.tour'); for (let j = 0; j < k; j++) await press(p, 0); const x = await look(p); await p.key('Escape', 27); const end = await look(p), now = await state(p);
-        if (!x.open || !x.text.endsWith(words(STOPS[k])) || end.open || end.marks || now !== was || !was.includes('"tour"')) bad.push([k, x, end, was, now]);
+        await open(); await p.key('Escape', 27); await p.run(y => { document.getElementById('pane-tasks').scrollTop = y; }, phone ? 0 : 60); const was = await state(p);
+        await open(); for (let j = 0; j < k; j++) await press(p, 0); const x = await look(p); await p.key('Escape', 27); const end = await look(p), now = await state(p);
+        if (!x.open || !x.text.endsWith(words(STOPS[k])) || end.open || end.marks || now !== was || !was.includes(phone ? '"tt-set"' : '"tour"')) bad.push([k, x, end, was, now]);
       }
       ok(none && !bad.length, '45 at ' + width + ': a later visit opens no tour, "?" does, and Escape at any stop gives back the page and the focus ' + JSON.stringify({ none, bad }));
     });
@@ -607,7 +625,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     t('47', { tour: true }, async p => {
       await isOpen(p); await press(p, 0); const id = Object.keys(data.items)[0]; await other(p, id, { title: 'changed meanwhile' }); await p.until(() => document.querySelector('#items').textContent.includes('changed meanwhile')); await sleep(500); const live = await look(p);
       await p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 700, deviceScaleFactor: 1, mobile: false }); await sleep(500); const small = await look(p);
-      await press(p, 0); await p.run(() => { document.getElementById('fbar').style.display = 'none'; }); await sleep(500); const moved = await look(p);
+      await press(p, 0); await p.run(() => { for (const i of ['fbar', 'flt-btn']) document.getElementById(i).style.setProperty('display', 'none', 'important'); }); await sleep(500); const moved = await look(p);
       ok(good(live, 'card') && good(small, 'card') && good(moved, 'release'), '47 the tour follows its control when the board is drawn again or resized, and moves on when it is gone ' + JSON.stringify({ live, small, moved }));
     });
     if (page.includes('function makeEggs(')) for (const less of [false, true]) t('48', {}, async p => {

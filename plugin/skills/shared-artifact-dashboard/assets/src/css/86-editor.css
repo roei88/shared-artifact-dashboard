@@ -30,7 +30,7 @@ input[type=text],input[type=number],input[type=search],input[type=date],select,t
 .tasks-head,.tasks-head .thead{background:var(--col)}.tasks-head{border:0}.fdd,.pp-btn,#view{border-radius:4px!important}.fdd{background:var(--paper-warm);height:26px!important;font-size:.82rem}.fdd select{font-weight:400;height:24px}.fdd.on{background:var(--sel);border-color:var(--brand)}.fdd.on :is(.fdd-k,select){color:var(--ink)}
 #view .opt[aria-pressed="true"]{background:var(--sel)!important;color:var(--ink)!important}
 /* wide screens: title bar with the search in its middle, the areas at the side, the version in the bar at the bottom */
-@media (min-width:961px){
+@media (min-width:1180px){
 .shell{padding:0!important;gap:0}#frames>[data-frame="side"]>.pane{background:var(--title);padding:0 12px!important;height:40px;gap:12px!important;overflow:visible;border-radius:0!important}.ovr-top .brandblk .logo{width:22px;height:22px;border-radius:4px}
 .ovr-top .hero-txt h1{font-size:.92rem!important;font-weight:400;color:var(--ink);max-width:26vw}.tsp,.vline,.thead>.glbl{display:none!important}
 .topacts,.topacts .tasks-actions{display:contents!important}.topacts .tasks-actions input[type=search]{order:26;flex:0 1 min(560px,36vw)!important;width:auto;margin-inline:auto;height:26px;background-color:color-mix(in srgb,var(--app-bg) 25%,var(--title));border:1px solid color-mix(in srgb,var(--ink) 25%,transparent)!important;border-radius:6px;text-align:center}
@@ -49,5 +49,5 @@ input[type=text],input[type=number],input[type=search],input[type=date],select,t
 .ovr-top .hero-txt .by{display:flex!important;position:fixed;z-index:22;bottom:0;inset-inline-end:12px;height:24px;margin:0;font-size:.75rem;color:#fff}
 .shell>.banner:not([hidden]){position:fixed;z-index:65;bottom:34px;inset-inline-end:12px;width:min(420px,60vw);border:1px solid var(--line);border-inline-start:3px solid var(--yolk);border-radius:6px;box-shadow:0 4px 16px rgb(0 0 0/.36)}
 }
-@media (max-width:960px){.shell>.tabs .opt{height:36px;border-radius:4px}.pane{background:none}.ltab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--brand)}.fdd{height:32px!important}.thead .ltab .muted{display:inline-block}}
+@media (max-width:1179px){.shell>.tabs .opt{height:36px;border-radius:4px}.pane{background:none}.ltab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--brand)}.fdd{height:32px!important}.thead .ltab .muted{display:inline-block}}
 }

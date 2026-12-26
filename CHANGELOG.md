@@ -13,6 +13,7 @@ First public version.
 - `.claude/board.json` connects a repository to its board.
 - A short tour of the board on the first visit.
 - Two looks, each light and dark: "fields" (a flat colour for each stage; charcoal and green in dark) and "editor" (after a code editor). The board has a default and each viewer can choose.
+- Fits a phone, a tablet, half a screen and a very wide one.
 - A settings page: language, light or dark, look, who is using the page, the copy in the browser, and the project. Every board holds English and Hebrew.
 - Libraries from the internet run only if they match a fixed SHA-512 fingerprint, JPEG photos are uploaded without hidden place and device details, and the copy of the board in the browser can be turned off.
 - Demo project, also as a live demo on GitHub Pages, and optional easter eggs.

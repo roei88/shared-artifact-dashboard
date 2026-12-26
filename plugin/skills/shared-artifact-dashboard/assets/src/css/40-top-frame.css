@@ -64,7 +64,7 @@ details.mgr[open]>summary.mgr-btn{background:var(--brand-deep);color:var(--paper
 .pane.side .rel-panel>h3{order:7;margin-inline-start:auto}
 .pane.side .rel-panel>div.row:not(.tight){order:8}
 .pane.side::after{order:9;display:none}
-@media (max-width:960px){.pane.side .rel-panel>.title-row{margin-inline-start:0}}
+@media (max-width:1179px){.pane.side .rel-panel>.title-row{margin-inline-start:0}}
 /* one elongated version capsule - name, status, dates, build, progress fill and % */
 .pane.side .rel-panel>.verbar{display:flex;align-items:center;justify-content:flex-start;gap:0;flex:0 1 auto;min-width:340px;height:30px;border-radius:999px;border:2px solid var(--brand-deep);background:linear-gradient(to var(--end),color-mix(in srgb,var(--brand) 42%,var(--paper)) 0,color-mix(in srgb,var(--brand) 42%,var(--paper)) var(--p),color-mix(in srgb,var(--paper) 92%,transparent) var(--p));box-shadow:0 2px 6px rgba(0,0,0,.12);overflow:hidden;white-space:nowrap;margin-inline-start:0!important;padding:0 2px}
 .verbar>*{padding:0 9px;line-height:26px;border-inline-start:1px solid color-mix(in srgb,var(--brand-deep) 25%,transparent)}
@@ -77,7 +77,7 @@ details.mgr[open]>summary.mgr-btn{background:var(--brand-deep);color:var(--paper
 .verbar .vb-f{font-size:.78rem;color:var(--ink)}
 .verbar .vb-prog{font-weight:600}
 .verbar .vb-pct{margin-inline-start:auto;font-family:var(--display);font-size:.95rem;color:var(--paper);background:var(--brand-deep);border-radius:999px;line-height:22px;padding:0 10px;border:0}
-@media (max-width:960px){.pane.side .rel-panel>.verbar{min-width:0;flex:1 1 100%}.verbar .vb-prog{display:none}}
+@media (max-width:1179px){.pane.side .rel-panel>.verbar{min-width:0;flex:1 1 100%}.verbar .vb-prog{display:none}}
 /* versions dropdown, manage and add inside the version capsule; no separate version row */
 .verbar button{font:inherit;border:0;border-radius:0;background:none;cursor:pointer;color:var(--brand-deep)}
 .verbar .vb-pick{font-family:var(--display);font-weight:700;font-size:1rem;padding:0 10px;line-height:26px;border-start-start-radius:999px;border-end-start-radius:999px}
@@ -101,7 +101,7 @@ details.mgr>summary.mgr-sum{display:none}
 .vb-menu .rel.add{justify-content:center;border-style:dashed;color:var(--brand-deep);font-family:var(--display);font-weight:600}
 /* no "by" line; title + capsule + cards in one line, as the top panel of one full-window frame */
 .ovr-top .vline .vchip{font-size:.72rem;white-space:nowrap}
-@media (min-width:961px){
+@media (min-width:1180px){
   .shell{max-width:none;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px));padding-block:6px}
   #frames>[data-frame="side"]>.pane{border-radius:var(--r) var(--r) 0 0;border-color:color-mix(in srgb,var(--brand-deep) 75%,transparent);background:color-mix(in srgb,var(--paper) 62%,transparent);padding:6px 12px;border-bottom:0!important;box-shadow:none!important;column-gap:10px!important}
   #frames>[data-frame="tasks"]>.pane{border-radius:0 0 var(--r) var(--r);border-top:1px solid var(--line)!important}

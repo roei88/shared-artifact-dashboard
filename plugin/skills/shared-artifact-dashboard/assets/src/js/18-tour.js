@@ -5,7 +5,7 @@
      The last button plays the board's first egg. tests/test_size.py limits what all this adds to a page, so the names are short:
      b bubble, p its text, n the next button, c the control pointed at, k its place in S, t timer (set while the tour is open), f focus and y scroll of before. */
   (function(){
-    var D=document,S=[['#btn-create',T('tour.new')],['#items summary',T('tour.card')],['#fbar',T('tour.filter')],['#relpanel .vb-pick,#tab-side',T('tour.release')],['#tt-log',T('tour.log')]];
+    var D=document,S=[['#btn-create',T('tour.new')],['#items summary',T('tour.card')],['#fbar,#flt-btn',T('tour.filter')],['#relpanel .vb-pick,#tab-side',T('tour.release')],['#tt-log',T('tour.log')]];
     var pane=$('pane-tasks'),b=el('div','vb-menu'),p=el('p'),row=el('div','row'),c=b,k,f,y,t;
     function add(to,text,fn,cls){var x=el('button',cls,text);x.onclick=fn;to.append(x);return x}
     var n=add(row,'',function(){go(1)},'primary'),o=add(pane,'?',start,'tour');add(row,T('viewer.prev'),function(){go(-1)});add(row,T('common.close'),end);

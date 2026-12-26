@@ -19,8 +19,8 @@
 #view{flex:none;display:inline-flex;gap:0!important;padding:0!important;border:1px solid var(--line);background:var(--paper);overflow:hidden}
 #view .opt{font-size:.85rem;display:inline-flex;align-items:center;height:28px!important;border:0!important;border-radius:0!important;margin:0!important;padding:0 11px!important;font:inherit!important;background:transparent!important;color:var(--ink-soft)!important}
 #pane-tasks:not([data-tt="items"]) .fbar{display:none}
-@media (min-width:961px) and (max-width:1380px){.thead .ltab{font-size:.84rem;padding:2px 4px}.tasks-actions input[type=search]{flex-basis:190px!important}.fbar{padding-inline-start:8px}}
-@media (max-width:960px){.tasks-head>.thead{flex-wrap:wrap!important}.fbar{flex:1 1 100%;margin:0;padding:0;border:0;overflow-x:auto}.tasks-actions{min-width:0;flex:1 1 auto!important}}
+@media (min-width:1180px) and (max-width:1380px){.thead .ltab{font-size:.84rem;padding:2px 4px}.tasks-actions input[type=search]{flex-basis:190px!important}.fbar{padding-inline-start:8px}}
+@media (max-width:1179px){.tasks-head>.thead{flex-wrap:wrap!important}.fbar{flex:1 1 100%;margin:0;padding:0;border:0;overflow-x:auto}.tasks-actions{min-width:0;flex:1 1 auto!important}}
 /* uniform toolbar controls - dropdowns, search, new task and view toggle share height, corners and font */
 .tasks-actions input[type=search]{height:30px;border-radius:8px;flex:0 1 150px!important;width:150px;min-width:110px!important;font-size:.8rem!important;padding-block:0!important;padding-inline:10px 28px!important;background:var(--paper) no-repeat var(--end) 9px center/12px 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23889590' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l3.5 3.5'/%3E%3C/svg%3E")!important;border:1px solid var(--line)!important}
 .tasks-actions .create,#view{height:30px!important;border-radius:8px!important;font-family:var(--text)!important;font-size:.8rem!important;font-weight:700!important;line-height:1!important;box-shadow:none!important}
@@ -29,7 +29,7 @@
 #view .opt[aria-pressed="true"]{background:color-mix(in srgb,var(--brand) 16%,var(--paper))!important;color:var(--brand-deep)!important}
 #view .opt:hover:not([aria-pressed="true"]){background:var(--chip)!important;color:var(--ink)!important}
 .fdd,.fclear{font-family:var(--text)}
-@media (max-width:960px){.tasks-actions input[type=search]{flex:1 1 auto!important}}
+@media (max-width:1179px){.tasks-actions input[type=search]{flex:1 1 auto!important}}
 /* borders inside the 30px height everywhere; "more filters" opens one row of extra dropdowns */
 .fdd,#view,.tasks-actions .create,.tasks-actions input[type=search]{box-sizing:border-box!important}
 .fbar{position:relative;margin-inline-start:6px!important;gap:5px!important;flex-wrap:nowrap}
@@ -40,12 +40,12 @@
 .topacts{order:30;flex:0 0 auto;display:flex;align-items:center;gap:8px;margin-inline-start:auto}
 .topacts .tasks-actions{flex:0 0 auto!important;display:flex}
 .topacts .tasks-actions input[type=search]{flex:0 0 160px!important;width:160px}
-@media (min-width:961px) and (max-width:1400px){.ovr-top .vline .vchip.dev{display:none}.topacts .tasks-actions input[type=search]{flex-basis:130px!important;width:130px}}
+@media (min-width:1180px) and (max-width:1400px){.ovr-top .vline .vchip.dev{display:none}.topacts .tasks-actions input[type=search]{flex-basis:130px!important;width:130px}}
 /* second row packed from the start (label, tabs, filters); "more filters" arrow + tight padding; contrast-safe primary button */
-@media (max-width:960px){.thead .ltabs{flex:1 1 0!important;flex-wrap:wrap}.tasks-head>.thead>.glbl{margin:0}}
+@media (max-width:1179px){.thead .ltabs{flex:1 1 0!important;flex-wrap:wrap}.tasks-head>.thead>.glbl{margin:0}}
 /* all seven dropdowns in the filter row */
 .fdd-k{padding-inline-start:8px;padding-inline-end:3px}
-@media (min-width:961px) and (max-width:1500px){.tasks-head>.thead{flex-wrap:wrap!important}.fbar{flex-wrap:wrap}}
+@media (min-width:1180px) and (max-width:1500px){.tasks-head>.thead{flex-wrap:wrap!important}.fbar{flex-wrap:wrap}}
 /* archive and delete buttons in the version capsule; archived section in the versions menu */
 .verbar .vb-arc,.verbar .vb-del{display:inline-flex;align-items:center;justify-content:center;padding:0 8px;height:26px}
 .verbar .vb-del{border-start-end-radius:999px;border-end-end-radius:999px}
@@ -54,7 +54,7 @@
 .vb-menu .vb-sec{font-size:.72rem;font-weight:700;color:var(--ink-soft);padding:6px 10px 2px;border-top:1px solid var(--line);margin-top:4px}
 .vb-menu .rel.archived{opacity:.75}
 /* second row spreads across the width - spare room goes evenly into the gaps (controls keep their size) */
-@media (min-width:961px){
+@media (min-width:1180px){
   .tasks-head>.thead{gap:clamp(12px,1vw,20px)!important}
   .thead .ltabs{gap:clamp(4px,.5vw,10px)}
   .fbar{flex:0 1 auto!important;justify-content:flex-start}
@@ -80,17 +80,17 @@
 .pp-prev{width:44px;height:44px;border-radius:10px;object-fit:cover;border:1px solid var(--line)}
 .pp-msg{margin:0;color:var(--tomato);min-height:1em}
 /* phone - filter dropdowns wrap at full size (were squeezed); 1280-1400 - top line keeps everything on one line */
-@media (max-width:960px){.fbar{flex-wrap:wrap!important;gap:6px!important}.fbar>.fdd{flex:none}}
-@media (min-width:961px) and (max-width:1440px){
+@media (max-width:1179px){.fbar{flex-wrap:wrap!important;gap:6px!important}.fbar>.fdd{flex:none}}
+@media (min-width:1180px) and (max-width:1440px){
   .pp-btn .pp-k{display:none}
   .topacts .tasks-actions input[type=search]{flex-basis:112px!important;width:112px;min-width:96px!important}
   .ovr-top .hero-txt h1{font-size:1rem}
   .verbar .vb-f:not(.vb-prog){font-size:.72rem}
 }
-@media (min-width:961px) and (max-width:1320px){.ovr-top .vline .vchip.pub{display:none}}
+@media (min-width:1180px) and (max-width:1320px){.ovr-top .vline .vchip.pub{display:none}}
 /* gentle spacing - top line shares its spare room evenly (each gap 10-36px); second row: a bit more room after the separator and the filter label, +2px between dropdowns */
 .tsp{display:none}
-@media (min-width:961px){
+@media (min-width:1180px){
   .tsp{display:block;flex:1 1 0;min-width:0;max-width:26px;height:1px;margin-inline:-5px}
   .ovr-top .vline{order:4!important}
   .tsp-a{order:3}.tsp-b{order:5}.tsp-c{order:20}.tsp-d{order:27}
@@ -98,16 +98,16 @@
   .fbar>.glbl{margin-inline-end:4px}
 }
 @media (min-width:1700px){.topacts .tasks-actions input[type=search]{flex-basis:210px!important;width:210px}}
-@media (min-width:961px) and (max-width:1500px){.fbar{padding-inline-start:12px!important;gap:6px!important}.fbar>.glbl{margin-inline-end:1px}.tasks-head>.thead{gap:10px!important}}
+@media (min-width:1180px) and (max-width:1500px){.fbar{padding-inline-start:12px!important;gap:6px!important}.fbar>.glbl{margin-inline-end:1px}.tasks-head>.thead{gap:10px!important}}
 /* the words "show" and "filter" before the row give way first: with a wider fallback font (no web font, Linux) the row would break */
-@media (min-width:961px) and (max-width:1400px){.thead>.glbl,.fbar>.glbl{display:none}}
+@media (min-width:1180px) and (max-width:1400px){.thead>.glbl,.fbar>.glbl{display:none}}
 /* long project titles truncate (full name in the tooltip) instead of clipping the version capsule */
-@media (min-width:961px){.ovr-top .hero-txt h1{min-width:0;max-width:clamp(150px,17vw,340px);overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}}
+@media (min-width:1180px){.ovr-top .hero-txt h1{min-width:0;max-width:clamp(150px,26vw,480px);overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}}
 /* in the top line the version chips give way first (one that does not fit wraps out of sight), then the title; the version capsule never shrinks */
-@media (min-width:961px){.ovr-top .vline{flex:0 99999 auto!important;flex-wrap:wrap!important;min-width:0;max-height:1.3rem;overflow:hidden}}
-@media (min-width:961px){.pane.side .rel-panel>.verbar{flex-shrink:0!important}}
+@media (min-width:1180px){.ovr-top .vline{flex:0 99999 auto!important;flex-wrap:wrap!important;min-width:0;max-height:1.3rem;overflow:hidden}}
+@media (min-width:1180px){.pane.side .rel-panel>.verbar{flex-shrink:0!important}}
 /* with an active filter the row stays on one line at 1280-1340 ("clear" becomes an x icon, tabs 2px tighter) */
-@media (min-width:961px) and (max-width:1340px){.fclear{font-size:0!important;padding:0 6px!important}.fclear::before{content:"\2715";font-size:.85rem}.thead .ltab{padding:2px 3px!important}}
+@media (min-width:1180px) and (max-width:1340px){.fclear{font-size:0!important;padding:0 6px!important}.fclear::before{content:"\2715";font-size:.85rem}.thead .ltab{padding:2px 3px!important}}
 /* filter row - typical active filters fit on one line at 1280; extreme values wrap to a second line instead of being clipped */
-@media (min-width:961px){.tasks-head>.thead{flex-wrap:wrap!important}}
-@media (min-width:961px) and (max-width:1340px){.fdd-k{padding-inline-start:6px!important}.fdd select{padding-inline-end:19px!important}.fdd::after{inset-inline-end:7px}}
+@media (min-width:1180px){.tasks-head>.thead{flex-wrap:wrap!important}}
+@media (min-width:1180px) and (max-width:1340px){.fdd-k{padding-inline-start:6px!important}.fdd select{padding-inline-end:19px!important}.fdd::after{inset-inline-end:7px}}

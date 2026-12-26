@@ -65,6 +65,17 @@ class Docs(unittest.TestCase):
         for readme in READMES:
             self.assertIn(f'/plugin install {name}@{market}', (ROOT / readme).read_text('utf-8'))
 
+    def test_the_skill_can_be_listed(self):
+        """what catalogs of skills check: the description says when to use it, and the Hebrew text follows the English one part by part"""
+        en, he = ((SKILL / n).read_text('utf-8') for n in ('SKILL.md', 'SKILL_HE.md'))
+        description = re.search(r'(?m)^description: (.*)$', en).group(1)
+        self.assertIn('Use when', description)
+        self.assertLessEqual(len(description), 1000)
+        self.assertNotRegex(en.split('---')[1], r'[<>]|: .*: ')
+        self.assertLess(len(en.split()), 5000)
+        levels = [[len(m) for m in re.findall(r'(?m)^(#+) ', re.sub(r'(?ms)^ *```.*?^ *```', '', x))] for x in (en, he)]
+        self.assertEqual(*levels)
+
     def test_only_the_plugin_folder_is_installed(self):
         entry, = json.loads((ROOT / '.claude-plugin' / 'marketplace.json').read_text('utf-8'))['plugins']
         self.assertEqual((ROOT / entry['source']).resolve(), PLUGIN)

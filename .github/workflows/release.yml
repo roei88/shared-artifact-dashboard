@@ -1,0 +1,51 @@
+name: release
+
+# A tag v* makes a GitHub release and signs the files of the skill, so that anyone can check they came from this repository:
+#   gh attestation verify <file> --repo roei88/shared-artifact-dashboard
+# Run by hand it only checks the skill against the open specification, and releases nothing.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      SKILL: plugin/skills/shared-artifact-dashboard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The skill follows the open specification
+        run: gh --version && gh skill publish --dry-run "$SKILL"
+      - name: The tag is the version in every place that names it
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          grep -q "^version: ${TAG#v}$" "$SKILL/SKILL.md"
+          for f in "$SKILL/metadata.json" plugin/.claude-plugin/plugin.json; do test "v$(jq -r .version "$f")" = "$TAG"; done
+          grep -q "^## ${TAG#v} - " CHANGELOG.md
+      - name: Sign the files of the skill
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            plugin/skills/**/SKILL.md
+            plugin/skills/**/SKILL_HE.md
+            plugin/skills/**/metadata.json
+            plugin/skills/**/scripts/**
+      - name: Make the release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          awk -v v="## ${TAG#v} " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md

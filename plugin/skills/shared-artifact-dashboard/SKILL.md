@@ -1,6 +1,6 @@
 ---
 name: shared-artifact-dashboard
-description: Task board, kanban, bug and release tracker as one shared claude.ai Artifact with its own database. Use to make a new board, change it, fix publish issues, or list, claim and update its tickets. Also for requests in Hebrew, such as לוח משימות, מעקב באגים, גרסאות, טיקטים.
+description: Builds and runs a task board, kanban, bug and release tracker as one shared claude.ai Artifact with its own database, in English or right-to-left Hebrew. Use when someone asks to make a new shared board, to change one, to fix publish issues, or to list, claim and update its tickets. Also triggers on requests in Hebrew such as לוח משימות, לוח קנבן, מעקב באגים, ניהול גרסאות, טיקטים. Do NOT use for a team that already works in an issue tracker everyone can use, for people who must edit without a Claude account, or where per-task permissions, notifications or a public API are needed.
 license: MIT
 compatibility: Python 3.9+ (tested on 3.9 and 3.12) for the scripts; Node 22+ and Chrome, Edge or Chromium for the page tests. Needs tools that read and write an artifact's database and publish artifacts.
 version: 0.1.0
@@ -82,3 +82,18 @@ Read `references/pitfalls.md` before touching data code, menus, forms or layout,
 - `scripts/test_board.js`, `measure_layout.js`, `board_browser.js` (Chrome with a pretend database).
 - `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`.
 - `assets/`: `src/` (the page, styles and code), `lang/` (every text of the board, one file per language), the example configs, `sample-data/` (invented).
+
+## Examples
+
+- "Make a shared task board for project X, with Dana and Omer" -> "New board".
+- "What is still open on the board?" -> "Updating tickets": read, then `board_write.py list`.
+- "Take PRJ-5 and mark it done when the fix is in" -> claim first, work, then update and verify.
+- "Add a filter by package to our board" -> "Changing the board".
+
+## Troubleshooting
+
+- `py` is not found: try `python3` or `python`; without any, Python 3.9 or newer has to be installed.
+- "Chrome, Edge or Chromium was not found": install one, or set `CHROME=<path to it>`.
+- `REFUSED` from `board_write.py plan`: the line says why; fix the request.
+- A write was refused because a document changed: read again and plan again.
+- After a publish a person still sees the old page: `references/sharing.md`.

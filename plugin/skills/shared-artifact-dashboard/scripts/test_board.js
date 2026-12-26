@@ -213,11 +213,11 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
   // before(): runs in the page ahead of its code, after the pretend database; then the page is loaded again
   const before = async (p, fn, ...a) => { await p.send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + fn + ')(...' + JSON.stringify(a) + ')' }); await again(p); };
   // On a busy machine Chrome now and then empties the whole storage of a private test profile at a reload, also keys the page knows nothing of.
-  // run() leaves a mark of the test's own there. The mark is gone after the reload: the browser did it, so what was there is put back and the page loaded again.
+  // A mark of the test's own is left there before every reload (an earlier emptying can have taken the one of run()). The mark is gone after the reload: the browser did it, so what was there is put back and the page loaded again.
   // The mark is there: whatever is missing, the page lost it, and the test fails.
   const again = async p => {
     const loaded = () => p.until(() => !window.__old && document.readyState === 'complete' && !!document.querySelector('#items'), [], 10000);
-    const had = await p.run(() => { window.__old = 1; try { return { ...localStorage }; } catch (e) { return {}; } }); await p.send('Page.reload'); await loaded();
+    const had = await p.run(() => { window.__old = 1; try { localStorage.setItem('test_mark', '1'); return { ...localStorage }; } catch (e) { return {}; } }); await p.send('Page.reload'); await loaded();
     for (let k = 0; k < 3 && had.test_mark && await p.run(() => { try { return !localStorage.getItem('test_mark'); } catch (e) { return false; } }); k++) {
       console.log('NOTE the browser emptied its storage at a reload: put back, loaded again');
       await p.run(had => { window.__old = 1; localStorage.clear(); for (const k in had) localStorage.setItem(k, had[k]); location.reload(); }, had).catch(() => {}); await loaded();

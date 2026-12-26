@@ -10,7 +10,8 @@
       tap(b,function(){[].forEach.call(box.children,function(x){x.setAttribute('aria-pressed',x===b)});set(o[0])});box.append(b)})}
     function relook(){lookNow();window.dispatchEvent(new Event('resize'))}
     /* the texts are chosen while the page loads, so another language loads it again, at the same place */
-    choice('set-lang',LANGS[LG][0],LANGS.map(function(l){return [l[0],l[1],l[0]]}),function(v){if(v===LANGS[LG][0])return;keep('lang',v);window.name='board:'+JSON.stringify({lang:v,name:window.name,ui:uiState()});location.reload()});
+    choice('set-lang',LANGS[LG][0],LANGS.map(function(l){return [l[0],l[1],l[0]]}),function(v){if(v===LANGS[LG][0])return;keep('lang',v);var mine={};try{Object.keys(localStorage).forEach(function(k){if(k.indexOf('{{LS}}_')===0&&k!==CACHE_KEY)mine[k]=localStorage.getItem(k)})}catch(e){}
+      window.name='board:'+JSON.stringify({lang:v,name:window.name,ui:uiState(),keep:mine});location.reload()});
     choice('set-mode',MODE,[['light',T('look.light')],['dark',T('look.dark')],['auto',T('look.same')]],function(v){MODE=v;keep('mode',v);relook()});
     choice('set-look',LOOK,[['fields',T('look.fields')],['editor',T('look.editor')],['auto',T('look.auto')]],function(v){LOOK=v;keep('look',v);relook()});
     tap($('set-proj'),function(){projForm(curP())});tap($('set-newproj'),function(){projForm(null)});

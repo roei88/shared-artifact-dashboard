@@ -75,10 +75,14 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(codes[0] === lang && codes.length > 1 && a.lang === lang && b.lang === other && b.on === other && b.tab === 'set' && b.dir !== a.dir && b.type === 'half a title' && c.lang === other && d.lang === lang && d.dir === a.dir, '69 the settings: a viewer changes the language, the page turns with it, comes back to the same place with what was typed, and stays so after a reload ' + JSON.stringify({ a, b, c, d }));
   });
   t('69', {}, async p => {
-    await before(p, () => { window.name = window.name || 'frame'; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (!/_(lang|ui)$/.test(k)) set.call(this, k, v); }; });   // the choice is not stored yet when the page loads again
-    await p.until(cards); await p.click('#tt-set'); const other = await p.run(() => document.querySelectorAll('#set-lang button')[1].dataset.v); await p.click(`#set-lang [data-v="${other}"]`);
-    const r = await p.until(o => document.documentElement.lang === o && document.querySelectorAll('#items .card.item').length && { tab: document.getElementById('pane-tasks').dataset.tt, on: document.querySelector('#set-lang [aria-pressed="true"]').dataset.v, came: window.name }, [other]);
-    ok(r && r.tab === 'set' && r.on === other && r.came === 'frame', '69 the language changes also when the browser is slow to store the choice ' + JSON.stringify(r));
+    // the page loads again and finds the storage as it was a moment ago: no choice, no draft, no unsent edit
+    await before(p, () => { if (window.name.startsWith('board:')) Object.keys(localStorage).forEach(k => { if (/_(lang|drafts|local3)$/.test(k)) localStorage.removeItem(k); }); else window.name = 'frame'; });
+    await p.until(cards); await p.run(() => { window.__m.failWrites = true; }); await p.click('#btn-create'); await p.type('#f-title', 'half a title');
+    await p.click('#items [data-id="s2"] .fl-open'); await p.select('#fl-e-status-s2', 'approved'); await p.key('Escape', 27); const unsent = () => Object.keys(localStorage).some(k => /_local3$/.test(k) && localStorage.getItem(k).includes('"approved"')), had = await p.until(unsent);
+    await p.click('#tt-set'); const other = await p.run(() => document.querySelectorAll('#set-lang button')[1].dataset.v); await p.click(`#set-lang [data-v="${other}"]`);
+    const r = await p.until(o => document.documentElement.lang === o && document.querySelectorAll('#items .card.item').length && { tab: document.getElementById('pane-tasks').dataset.tt, on: document.querySelector('#set-lang [aria-pressed="true"]').dataset.v, name: window.name, title: document.getElementById('f-title').value }, [other]);
+    const kept = await p.run(unsent), shown = await p.run(() => !!document.querySelector('#items [data-id="s2"] .pill.st-approved'));
+    ok(had && r && r.tab === 'set' && r.on === other && r.name === 'frame' && r.title === 'half a title' && kept && shown, '69 a change of language in a browser that is slow to store: the language, a draft and an unsent edit all come along ' + JSON.stringify({ r, had, kept, shown }));
   });
   for (const dark of [false, true]) t('70', { dark }, async p => {
     await p.until(cards); await p.click('#tt-set'); await p.click('#set-look [data-v="fields"]'); await p.click('#set-done'); await p.click('#view .opt', 0); await p.until(cards);

@@ -4,7 +4,7 @@
 
 .github/workflows/pages.yml runs this and puts the result online. Nothing that is built is kept in the repository.
 """
-import base64, hashlib, json, re, sys
+import base64, hashlib, json, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +24,7 @@ def build():
             'steps.txt': ('text/plain', b'1. Add a coupon\n2. Press pay\n')}
     files = {}
     for name, (kind, body) in made.items():
-        i = hashlib.md5(name.encode()).hexdigest()
+        i = hashlib.sha256(name.encode()).hexdigest()[:32]
         data = data.replace('@asset:' + name, i)
         files[i] = f'data:{kind};base64,' + base64.b64encode(body).decode()
     if '@asset:' in data:

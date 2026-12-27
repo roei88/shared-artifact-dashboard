@@ -435,7 +435,7 @@
 "project.name": "Project {name}",
 "project.label": "Project",
 "project.pick_tip": "Selected project: {name} ({symbol}). Click to switch, add or edit",
-"project.pick_label": "Project: {name}. Switch project",
+"project.pick_label": "Project {symbol}: {name}. Switch project",
 "project.all": "Projects",
 "project.add": "+ New project",
 "project.edit_name": "Edit project \"{name}\"",

@@ -10,9 +10,9 @@
 
 <main class="shell" id="shell" data-tab="tasks">
   <div class="banner" id="status" role="status" hidden=""></div>
-  <nav class="tabs" role="tablist" aria-label="{{t:page.areas}}"><button type="button" class="opt" id="tab-side" role="tab">{{t:rel.all}} <span id="tab-side-n"></span></button><button type="button" class="opt" id="tab-tasks" role="tab">{{t:tab.items}} <span id="tab-tasks-n"></span></button></nav>
+  <nav class="tabs" aria-label="{{t:page.areas}}"><button type="button" class="opt" id="tab-side">{{t:rel.all}} <span id="tab-side-n"></span></button><button type="button" class="opt" id="tab-tasks">{{t:tab.items}} <span id="tab-tasks-n"></span></button></nav>
   <div class="frames-wrap" id="frames-wrap"><div id="frames">
-<div class="frame" data-frame="side" aria-label="{{t:rel.all}}">
+<div class="frame" data-frame="side" role="region" aria-label="{{t:rel.all}}">
   <aside class="pane side" aria-label="{{t:page.overview}}">
   <div class="ovr-top">
       <div class="brandblk">
@@ -27,7 +27,7 @@
   <section class="card rel-panel" id="relpanel" aria-label="{{t:page.release}}"></section>
   </aside>
 </div>
-<div class="frame" data-frame="tasks" aria-label="{{t:tab.items}}">
+<div class="frame" data-frame="tasks" role="region" aria-label="{{t:tab.items}}">
   <section class="pane tasks" id="pane-tasks" aria-labelledby="h-items">
    <div class="tasks-head">
     <div class="sec-head thead"><span class="glbl" aria-hidden="true">{{t:page.show}}</span><div class="ltabs" role="tablist" aria-label="{{t:page.lists}}"><button type="button" class="ltab" id="tt-items" role="tab" aria-selected="true">{{t:tab.items}} <span class="muted small" id="tt-items-n"></span></button><button type="button" class="ltab" id="tt-inbox" role="tab" aria-selected="false">{{t:tab.inbox}} <span class="muted small" id="tt-inbox-n"></span></button><button type="button" class="ltab" id="tt-log" role="tab" aria-selected="false">{{t:tab.log}} <span class="muted small" id="log-count"></span></button><button type="button" class="ltab" id="tt-tools" role="tab" aria-selected="false">{{t:tab.tools}}</button><button type="button" class="ltab" id="tt-diag" role="tab" aria-selected="false">{{t:tab.diag}}</button></div><div class="fbar" id="fbar" role="group" aria-label="{{t:page.filter_sort}}"><span class="glbl" aria-hidden="true"><span class="ficon"></span>{{t:page.filter}}</span><label class="fdd" for="flt-type" title="{{t:page.filter_type}}"><span class="fdd-k">{{t:field.type}}</span><select id="flt-type"></select></label><label class="fdd" for="flt-st" title="{{t:page.filter_status}}"><span class="fdd-k">{{t:field.status}}</span><select id="flt-st"></select></label><label class="fdd" for="flt-own"><span class="fdd-k">{{t:field.owner}}</span><select id="flt-own"></select></label><label class="fdd" for="flt-sev"><span class="fdd-k">{{t:field.sev}}</span><select id="flt-sev"></select></label><label class="fdd" for="flt-pkg"><span class="fdd-k">{{t:field.pkg}}</span><select id="flt-pkg"></select></label><label class="fdd" for="flt-src"><span class="fdd-k">{{t:field.source}}</span><select id="flt-src"></select></label><button type="button" class="fclear" id="flt-clear" title="{{t:page.clear_tip}}" aria-label="{{t:page.clear_label}}" hidden="">✕ {{t:page.clear}}</button><span class="sgrp" role="group" aria-label="{{t:page.sort_label}}"><span class="glbl" aria-hidden="true"><span class="sicon">⇅</span>{{t:page.sort}}</span><label class="fdd" for="sort" title="{{t:page.sort_tip}}"><select id="sort" aria-label="{{t:page.sort_by}}"></select></label></span></div><div class="tasks-actions"><input type="search" id="q" placeholder="{{t:page.search}}" aria-label="{{t:page.search}}" title="{{t:page.search_tip|sym=h:SYM}}"><button type="button" class="create" id="btn-create" aria-controls="createbox">{{t:form.new}}</button></div><div class="seg" id="view" role="group" aria-label="{{t:page.view}}"></div></div>
@@ -54,7 +54,7 @@
           </div>
         </details>
         <div class="row">
-          <span class="btn upl">{{t:form.attach}}<input type="file" id="f-files" multiple="" accept="image/*,video/*,.txt,.pdf"></span>
+          <span class="btn upl">{{t:form.attach}}<input type="file" id="f-files" aria-label="{{t:form.attach}}" multiple="" accept="image/*,video/*,.txt,.pdf"></span>
           <span class="muted small" id="f-files-n"></span>
         </div>
         <div class="row"><button class="primary" type="submit" id="f-submit">{{t:common.save}}</button><button type="button" id="f-cancel">{{t:common.close}}</button></div>

@@ -435,7 +435,7 @@
 "project.name": "פרוייקט {name}",
 "project.label": "פרוייקט",
 "project.pick_tip": "הפרוייקט הנבחר: {name} ({symbol}). לחיצה להחלפה, להוספה או לעריכה",
-"project.pick_label": "פרוייקט: {name}. החלפת פרוייקט",
+"project.pick_label": "פרוייקט {symbol}: {name}. החלפת פרוייקט",
 "project.all": "פרוייקטים",
 "project.add": "+ פרוייקט חדש",
 "project.edit_name": "עריכת הפרוייקט \"{name}\"",

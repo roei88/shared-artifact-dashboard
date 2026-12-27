@@ -1,7 +1,5 @@
 """The demo project and its documents keep up with the code: names are read from the source, not typed here."""
-import contextlib
 import datetime as dt
-import json
 import os
 import pathlib
 import re

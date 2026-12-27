@@ -227,11 +227,14 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     const entry = (at, id, more) => ({ at, who: 'Omer', by: 'u_omer', col: 'items', itemId: id, key: id, title: 'old title', action: 'Updated', details: 'Status: New', ...more });
     const news = { ...data, log: { ...data.log, n1: entry(ago(1), 's1'), n2: entry(ago(.5), 's1', { details: '<img src=x onerror=alert(1)>' }), n3: entry(ago(1), 's3', { who: 'Me', by: 'u_test' }), n4: entry(ago(3), 's4'), n5: entry(ago(1), 'gone', { key: 'PRJ-9', title: 'A deleted task', action: 'Deleted' }) } };
     const since = p => p.run(() => { const b = document.querySelector('#since'); return { on: !b.hidden && b.offsetHeight > 0, text: b.textContent, rows: [...b.querySelectorAll('.since-row')].map(x => [x.tagName, x.textContent]), img: b.querySelectorAll('img').length, dots: [...document.querySelectorAll('#items .news')].map(x => x.closest('.card').dataset.id), writes: window.__m.writes.length }; });
-    const lastSeen = async (p, h, k = {}) => { await p.until(() => Object.keys(localStorage).some(k => /_seen$/.test(k))); await before(p, (at, k) => { if (sessionStorage.once) return; sessionStorage.once = 1; const s = Object.keys(localStorage).find(k => /_seen$/.test(k)), o = JSON.parse(localStorage[s]); for (const id in o) o[id] = at; localStorage[s] = JSON.stringify(o); Object.assign(localStorage, k); }, ago(h), k); await p.until(cards); await sleep(300); };
+    // set in the open page, which must not move the mark on as it is left, so that again() can put it back when the browser loses it
+    const shows = p => p.until(() => !document.querySelector('#since').hidden, [], 3000);
+    const lastSeen = async (p, h) => { const had = await p.until(() => { const s = Object.keys(localStorage).find(k => /_seen$/.test(k)); return s && Object.keys(JSON.parse(localStorage[s])).length > 0; });
+      await p.run(at => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); const s = Object.keys(localStorage).find(k => /_seen$/.test(k)), o = JSON.parse(localStorage[s]); for (const id in o) if (id !== ' due') o[id] = at; localStorage[s] = JSON.stringify(o); }, ago(h)); await again(p); await p.until(cards); await shows(p); return had; };
     for (const width of [1280, 390]) t('90', { width, data: news }, async p => {
       await p.until(cards); await sleep(300); const first = await since(p); await lastSeen(p, 2); const a = await since(p);
       await p.click('.since-t'); const b = await since(p), wide = await p.run(() => document.documentElement.scrollWidth > innerWidth); await p.click('.since-row'); const card = await p.until(() => !!document.querySelector('#fl-back')); await p.key('Escape', 27);
-      await again(p); await p.until(cards); await sleep(300); const stays = await since(p); await p.click('.since-h>button', 1); const c = await since(p); await again(p); await p.until(cards); await sleep(300); const d = await since(p);
+      await again(p); await p.until(cards); await shows(p); const stays = await since(p); await p.click('.since-h>button', 1); const c = await since(p); await again(p); await p.until(cards); await sleep(300); const d = await since(p);
       ok(!first.on && !first.dots.length, '90 at ' + width + ': a first visit has nothing to catch up on');
       ok(a.on && a.dots.join() === 's1' && !a.rows.length && b.rows.length === 2 && b.rows.some(x => x[0] === 'BUTTON' && x[1].includes(T['since.more'].replace('{n}', 1)) && x[1].includes('<img')) && b.rows.some(x => x[0] === 'DIV' && x[1].includes('A deleted task')) && !b.img && !wide && card,
         '90 at ' + width + ': what others changed since the last visit, one line for a task, not my own changes and not older ones; a line opens its task ' + JSON.stringify([a, b, wide, card]));
@@ -247,7 +250,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     });
     const due = (id, n, more) => ({ ...data.items[id], due: day(n), status: 'new', owner: 'dana', ...more });
     t('92', { data: { ...data, items: { ...data.items, s1: due('s1', 1), s2: due('s2', -1), s3: due('s3', 5), s4: due('s4', 1, { status: 'closed' }), s5: due('s5', 1, { owner: 'none' }) } } }, async p => {
-      await p.until(cards); await p.click('#tt-set'); await p.select('#me', 'dana'); await p.click('#set-done'); await again(p); await p.until(cards); await sleep(300);
+      await p.until(cards); await p.click('#tt-set'); await p.select('#me', 'dana'); await p.click('#set-done'); await again(p); await p.until(cards); await shows(p);
       const a = await since(p); await p.click('.since-t'); const b = await since(p); await p.click('.since-h>button', 1); const c = await since(p); await p.click('#tt-set'); await p.click('#set-since'); await p.click('#set-done'); await lastSeen(p, 500); const off = await since(p);
       ok(a.on && b.rows.length === 2 && b.rows[0][1].includes(T['card.overdue']) && !a.dots.length && !c.on, '92 my own open tasks that are late or due within two days are named, once a day ' + JSON.stringify([a, b.rows, c.on]));
       ok(!off.on && !off.dots.length, '92 turned off in the settings, it shows nothing');
@@ -370,7 +373,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     const had = await p.run(() => { window.__old = 1; try { localStorage.setItem('test_mark', '1'); return { ...localStorage }; } catch (e) { return {}; } }); await p.send('Page.reload'); await loaded();
     for (let k = 0; k < 3 && had.test_mark && await p.run(() => { try { return !localStorage.getItem('test_mark'); } catch (e) { return false; } }); k++) {
       console.log('NOTE the browser emptied its storage at a reload: put back, loaded again');
-      await p.run(had => { window.__old = 1; localStorage.clear(); for (const k in had) localStorage.setItem(k, had[k]); location.reload(); }, had).catch(() => {}); await loaded();
+      await p.run(had => { window.__old = 1; Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); localStorage.clear(); for (const k in had) localStorage.setItem(k, had[k]); location.reload(); }, had).catch(() => {}); await loaded();
     }
     await sleep(300);
   };

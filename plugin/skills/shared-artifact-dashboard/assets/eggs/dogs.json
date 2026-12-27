@@ -1,0 +1,8 @@
+{
+  "rules": [
+    {"id": "dogs-done", "on": {"change": "status", "to": ["closed"]}, "scene": "chase", "seconds": 6,
+     "actors": [{"img": "dog-black.webp", "w": 120}, {"img": "dog-tan.webp", "w": 116}]},
+    {"id": "dogs-click", "on": {"click": ".ovr-top .logo", "times": 5, "within": 600}, "scene": "chase", "seconds": 10,
+     "actors": [{"img": "dog-black.webp", "w": 120}, {"img": "dog-tan.webp", "w": 116}]}
+  ]
+}

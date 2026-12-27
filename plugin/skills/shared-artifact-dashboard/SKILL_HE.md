@@ -15,6 +15,7 @@
 - שינוי משימות בלוח קיים -> "עדכון משימות".
 - לוח חדש -> "לוח חדש".
 - שינוי במראה או בהתנהגות של הלוח -> "שינוי הלוח".
+- להעביר לוח, או לנסות את הקוד החדש ליד לוח פעיל -> `references/moving.md`.
 
 ## עדכון משימות
 
@@ -35,7 +36,7 @@
 
 ## לוח חדש
 
-1. להעתיק את `assets/board.config.example.json` לתיקייה של האדם ולמלא יחד: שפה (`lang`: `en`, או `he` - ואז להתחיל מ-`board.config.example.he.json`), שם, קידומת למפתחות (`symbol`), אנשים, חבילות. בכניסה הראשונה של כל אדם, ומכפתור "?", נפתח סיור קצר; `"tour": false` מבטל אותו. `theme` הוא המראה: `fields` (ברירת המחדל), `editor` או `auto`; כל צופה יכול לבחור אחר, בהיר או כהה, ואת השפה השנייה, בהגדרות (כפתור גלגל השיניים). `lang` קובע רק באיזו שפה הלוח נפתח. לשמור את הקובץ מחוץ לכל ריפו ציבורי.
+1. להעתיק את `assets/board.config.example.json` לתיקייה של האדם ולמלא יחד: שפה (`lang`: `en`, או `he` - ואז להתחיל מ-`board.config.example.he.json`), שם, קידומת למפתחות (`symbol`), אנשים, חבילות. בכניסה הראשונה של כל אדם, ומכפתור "?", נפתח סיור קצר; `"tour": false` מבטל אותו. `theme` הוא המראה: `fields` (ברירת המחדל), `green`, `editor` או `auto`; `mode` הוא בהיר או כהה: `auto` (כמו ב-Claude), `device` (כמו המכשיר), `light` או `dark`; כל צופה יכול לבחור אחר, בהיר או כהה, ואת השפה השנייה, בהגדרות (כפתור גלגל השיניים). `lang` קובע רק באיזו שפה הלוח נפתח. להציע את האיסטר אג המוכן, `"eggs": {"preset": "dogs"}`: שני כלבים רצים כשמשלימים משימה. לשמור את הקובץ מחוץ לכל ריפו ציבורי.
 2. `py build_board.py board.config.json board.html`
 3. להסתכל עליו: `node measure_layout.js board.html --shots shots/a --dark`. `test_board.js` נכתב להגדרות הדוגמה: מריצים אותו על בנייה של אחת מהן (בשפת הלוח), לא על הלוח של האדם, ששם חלק מהבדיקות נכשלות רק כי הקידומת או השמות שונים.
 4. לפרסם את `board.html` כ-Artifact עם יכולת מאגר (ו-`downloads`, `assets`, `user`; `mcp` רק בשביל העותק ב-Google Docs; לעולם לא `permissions`, שהוא חלק מסביבת הריצה ונדחה אם מצהירים עליו). כשהפרסום לא מקבל יכולות, לפרסם ואז להצהיר עליהן. המאגר מקבל את הכללים שב-`references/publish-protocol.md`, ששומרים את הגיבויים מפני מי שיכול רק לצפות. לפעול לפי הקובץ הזה.
@@ -70,9 +71,9 @@
 
 ## קבצים
 
-- `scripts/board_write.py` (list, plan, verify), `board_config.py` (משותף), `build_board.py`, `validate_data.py` (כל הנתונים של לוח מול הכללים שלו), `verify_live.py` (הדף שפורסם = הבנייה שלך), `patch_util.py`.
+- `scripts/board_write.py` (list, plan, verify), `board_config.py` (משותף), `build_board.py`, `validate_data.py` (כל הנתונים של לוח מול הכללים שלו), `verify_live.py` (הדף שפורסם = הבנייה שלך), `import_board.py` (מעתיק את הנתונים של לוח אחד ללוח חדש), `patch_util.py`.
 - `scripts/test_board.js`, `measure_layout.js`, `board_browser.js` (Chrome עם מאגר מדומה).
-- `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`.
+- `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`, `moving.md`, `easter-eggs.md`.
 - `assets/`: `src/` (הדף, העיצוב והקוד), `lang/` (כל טקסט של הלוח, קובץ לכל שפה), הגדרות הדוגמה, `sample-data/` (מומצא).
 
 ## דוגמאות

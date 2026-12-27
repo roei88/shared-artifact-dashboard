@@ -11,7 +11,7 @@ DOCS = ([ROOT / n for n in READMES + ['CONTRIBUTING.md', 'SECURITY.md', 'CHANGEL
 BASES = [ROOT, SKILL, SKILL / 'scripts', SKILL / 'assets', SKILL / 'assets' / 'src', SKILL / 'assets' / 'src' / 'js', SKILL / 'assets' / 'src' / 'css', SKILL / 'references', ROOT / 'tests']
 # files that a person or a script makes while working; the repository does not hold them
 MADE = {'board.html', 'board-he.html', 'board.config.json', 'request.json', 'plan.json', 'index.html', '.claude/board.json',
-        'items.jsonl', 'items2.jsonl', 'log.jsonl', 'log2.jsonl', 'releases.jsonl', '../boards/board.config.json', 'src/', 'shots/',
+        'items.jsonl', 'projects.jsonl', 'import.json', 'map.json', 'items2.jsonl', 'log.jsonl', 'log2.jsonl', 'releases.jsonl', '../boards/board.config.json', 'src/', 'shots/',
         'js/NN-name.js', 'css/NN-name.css'}   # NN: a number to choose
 PATH = re.compile(r'(?<![\w./<>{}*-])((?:\.{0,2}[\w.-]*/)*[\w.-]+\.(?:py|js|json|md|css|html|png|yaml)\b|(?:\.?[\w-]+/)+(?![\w<{*.-]))')
 

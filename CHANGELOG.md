@@ -4,6 +4,11 @@
 
 - A link that opens Claude Code with the request already written, on a phone or a computer, and steps to install without a terminal.
 - A one-line install command, and what to do when Windows answers `EPERM`.
+- A ready easter egg: `"eggs": {"preset": "dogs"}`, two dogs that run when a task is done.
+- A third look, "green": white panels on a drawn background.
+- Light or dark can follow the device, not only claude.ai (`mode` in the config, and in the settings).
+- `import_board.py` and `references/moving.md`: copy a live board into a new one without touching it, and check that every document arrived.
+- The built page may now grow to 512 KiB.
 - What is known about sharing a board, said more exactly. The limits moved from the README to `docs/details.md`.
 
 ## 0.1.0 - 2026-12-26

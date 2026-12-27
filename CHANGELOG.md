@@ -8,6 +8,7 @@
 - A third look, "green": white panels on a drawn background.
 - Light or dark can follow the device, not only claude.ai (`mode` in the config, and in the settings).
 - `import_board.py` and `references/moving.md`: copy a live board into a new one without touching it, and check that every document arrived.
+- The Hebrew texts write Claude in Hebrew letters, also in the change log.
 - The built page may now grow to 512 KiB.
 - What is known about sharing a board, said more exactly. The limits moved from the README to `docs/details.md`.
 

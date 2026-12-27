@@ -72,6 +72,10 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     const a = await see(); await p.click('#tt-set'); await p.click('#set-mode [data-v="dark"]'); await p.click('#set-done'); const b = await see();
     ok([a, b].every(r => r.cls === 'true,false' && r.cols === 4 && r.drawn) && a.fields === 4 && b.lines === 4, '78 the green look: a drawing behind everything, and every column keeps the colour of its stage, light and dark ' + JSON.stringify({ a, b }));
   });
+  t('85', { data: { ...data, items: { ...data.items, s1: { ...data.items.s1, createdBy: 'Claude' } } } }, async p => {
+    await p.until(cards); const by = await p.run(() => document.querySelector('#items [data-id="s1"] .opener').textContent);
+    ok(by === T['card.opened_by'].replace('{name}', T['person.claude']), '85 what Claude wrote is signed in the language of the viewer ' + by);
+  });
   t('79', { dark: true }, async p => {
     const dk = () => p.run(() => document.documentElement.classList.contains('dk'));
     await p.until(cards); await p.run(() => { document.documentElement.dataset.theme = 'light'; }); await sleep(50); const a = await dk(); await p.click('#tt-set'); await p.click('#set-mode [data-v="device"]'); const b = await dk();

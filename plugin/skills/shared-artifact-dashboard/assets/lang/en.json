@@ -141,6 +141,7 @@
 "msg.deleted": "Deleted: {key}. You can restore it from \"Backup\"",
 "msg.delete_failed": "Could not delete from the database - {key} is back on the board",
 "branch.tip": "The work on this ticket is in branch {name}{pr} - built and pushed",
+"person.claude": "Claude",
 "person.unknown": "Not specified",
 "person.auto": "Automatic",
 "rel.none": "No release",

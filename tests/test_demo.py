@@ -84,11 +84,12 @@ const fs = require('fs'), path = require('path');
 const [skill, out] = process.argv.slice(2), { launch, loadData, sleep } = require(path.join(skill, 'scripts/board_browser.js'));
 (async () => {
   let fails = 0;
-  for (const lang of ['en', 'he']) {
+  await Promise.all(['en', 'he'].map(async lang => {
     const dir = path.join(out, lang), rules = JSON.parse(fs.readFileSync(path.join(dir, 'board.config.json'), 'utf8')).eggs.rules;
     const b = await launch(path.join(dir, 'index.html'), loadData(dir));
     try {
-      for (const rule of rules) for (const less of [false, true]) {
+      const queue = rules.flatMap(rule => [[rule, false], [rule, true]]);   // each has its own page and storage, so four play at a time
+      await Promise.all([1, 2, 3, 4].map(async () => { while (queue.length) { const [rule, less] = queue.shift();
         const p = await b.open({}), on = rule.on, id = 'e-' + rule.id;
         await p.until(() => document.querySelectorAll('#items .card.item').length);
         if (!less) await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });
@@ -111,9 +112,9 @@ const [skill, out] = process.argv.slice(2), { launch, loadData, sleep } = requir
         console.log((good ? 'PASS ' : 'FAIL ') + lang + ' ' + rule.id + (less ? ' (less motion)' : '') + ': ' + got + ' ' + (p.errors[0] || ''));
         if (!good) fails++;
         await p.close();
-      }
+      } }));
     } finally { await b.close(); }
-  }
+  }));
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + e.message); process.exit(1); });
 """
@@ -125,7 +126,7 @@ class DemoEggsOnPage(unittest.TestCase):
         with tempfile.TemporaryDirectory() as out:
             for lang in ('en', 'he'):
                 make(lang, os.path.join(out, lang))
-            r = subprocess.run(['node', '-', str(SKILL), out], input=EGGS_ON_PAGE, capture_output=True, text=True, encoding='utf-8')
+            r = subprocess.run(['node', '-', str(SKILL), out], input=EGGS_ON_PAGE, capture_output=True, text=True, encoding='utf-8', timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(r.stdout.count('PASS '), 28, r.stdout)
 

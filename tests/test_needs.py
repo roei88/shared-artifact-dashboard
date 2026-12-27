@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -39,8 +40,34 @@ class Needs(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'needs Node')
     def test_no_python_for_the_page_tests(self):
         for name in ('test_writer_on_page.js', 'test_lang_on_page.js'):
-            with self.subTest(name):
-                self.one_line(run('node', str(ROOT / 'tests' / name), PYTHON='no-such-python'), 'no-such-python', 'PYTHON=')
+            with self.subTest(name), tempfile.TemporaryDirectory() as d:
+                self.one_line(run('node', str(ROOT / 'tests' / name), PYTHON='no-such-python', TEMP=d, TMP=d, TMPDIR=d), 'no-such-python', 'PYTHON=')
+                self.assertEqual(os.listdir(d), [], 'it left its folder behind')
+
+
+STUCK = r"""
+const [helper, page] = process.argv.slice(1), { launch } = require(helper);
+(async () => {
+  const b = await launch(page, {}, { limit: 8000 }), said = async f => { const start = Date.now(); try { await f(); return 'nothing'; } catch (e) { return e.message + (Date.now() - start > 20000 ? ' LATE' : ''); } };
+  const p = await b.open({}), q = await b.open({});
+  console.log(await said(() => p.run(() => new Promise(() => {}))));
+  console.log(await said(() => Promise.all([q.run(() => new Promise(() => {})), q.send('Page.crash').catch(() => {})])));
+  await b.close(); console.log(await said(() => p.run(() => 1)));
+})();
+"""
+
+
+@unittest.skipUnless(shutil.which('node'), 'needs Node and Chrome')
+class Stuck(unittest.TestCase):
+    def test_a_browser_that_does_not_answer_is_an_error_and_not_a_wait(self):
+        with tempfile.TemporaryDirectory() as d:
+            page = Path(d, 'page.html')
+            page.write_text('<div id="items"></div>', encoding='utf-8')
+            code, lines = run('node', '-e', STUCK, str(SCRIPTS / 'board_browser.js'), str(page))
+        self.assertEqual((code, len(lines)), (0, 3), lines)
+        for line, words in zip(lines, ('no answer from the browser in 8 s: Runtime.evaluate', 'the page crashed', 'closed')):
+            self.assertIn(words, line)
+            self.assertNotIn('LATE', line)
 
 
 if __name__ == '__main__':

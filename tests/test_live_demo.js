@@ -3,6 +3,7 @@
 const fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
 const root = path.join(__dirname, '..'), { launch, sleep } = require(path.join(root, 'plugin/skills/shared-artifact-dashboard/scripts/board_browser.js'));
 const py = process.env.PYTHON || (process.platform === 'win32' ? 'py' : 'python3'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-live-'));
+process.on('exit', () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {} });   // also when it stops half way
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const cards = () => document.querySelectorAll('#items .card.item').length;
 

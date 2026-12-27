@@ -1,6 +1,6 @@
 // Opens a built board in Chrome with a pretend database, for test_board.js and measure_layout.js. No packages to install:
 // Node 22+ and an installed Chrome, Edge or Chromium (set CHROME=<path> if it is not found). Nothing leaves this computer.
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -68,7 +68,9 @@ function findChrome() {
   return hit;
 }
 
-async function launch(builtFile, data) {
+// Nothing here waits without an end: a command the browser does not answer within `limit` fails and says which one it was, and so does
+// every command that waits when the browser or its page is gone. The browser is closed also when the tests are stopped in the middle.
+async function launch(builtFile, data, { limit = 60000 } = {}) {
   const chrome = findChrome();
   const tourKey = (/\.(\w+_tour2)=1/.exec(fs.readFileSync(builtFile, 'utf8')) || [])[1];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
@@ -76,12 +78,21 @@ async function launch(builtFile, data) {
   fs.writeFileSync(file, wrap(fs.readFileSync(builtFile, 'utf8')));
   const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + path.join(dir, 'profile'), '--no-first-run', '--no-default-browser-check',
     '--disable-extensions', '--disable-background-networking', '--hide-scrollbars', '--force-device-scale-factor=1', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const drop = () => { try { if (proc.exitCode === null) process.platform === 'win32' ? spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F']) : proc.kill('SIGKILL'); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); } catch (e) {} };
+  process.once('exit', drop); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(s, () => process.exit(1));
   const url = await new Promise((ok, no) => { let s = ''; const t = setTimeout(() => no(new Error('Chrome did not start: ' + s.slice(0, 300))), 20000);
     proc.stderr.on('data', d => { s += d; const m = /DevTools listening on (\S+)/.exec(s); if (m) { clearTimeout(t); ok(m[1]); } }); proc.on('error', no); });
-  const ws = new WebSocket(url); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
-  let n = 0; const wait = new Map(), on = new Map();
-  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { const w = wait.get(m.id); wait.delete(m.id); if (typeof w === 'function') w(m); } else { const f = on.get(m.sessionId); if (typeof f === 'function') f(m); } };
-  const send = (method, params = {}, sessionId) => new Promise((ok, no) => { wait.set(++n, m => m.error ? no(new Error(m.error.message)) : ok(m.result)); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+  const ws = new WebSocket(url); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('no connection to Chrome')); setTimeout(() => no(new Error('no connection to Chrome')), 20000).unref(); });
+  let n = 0, gone = ''; const wait = new Map(), on = new Map();
+  const fail = (why, sessionId) => { for (const [id, w] of [...wait]) if (!sessionId || w.sessionId === sessionId) { wait.delete(id); w({ error: { message: why } }); } };
+  proc.on('exit', () => { gone = 'the browser is closed'; fail(gone); }); ws.onclose = () => { gone = gone || 'the connection to the browser is closed'; fail(gone); };
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { const w = wait.get(m.id); wait.delete(m.id); if (typeof w === 'function') w(m); } else if (m.method === 'Inspector.targetCrashed') fail('the page crashed', m.sessionId); else { const f = on.get(m.sessionId); if (typeof f === 'function') f(m); } };
+  const send = (method, params = {}, sessionId) => new Promise((ok, no) => {
+    if (gone) return no(new Error(gone));
+    const id = ++n, late = setTimeout(() => { wait.delete(id); no(new Error('no answer from the browser in ' + limit / 1000 + ' s: ' + method + ' ' + String(params.expression || '').slice(0, 120))); }, limit);
+    const w = m => { clearTimeout(late); m.error ? no(new Error(m.error.message)) : ok(m.result); }; w.sessionId = sessionId; wait.set(id, w);
+    ws.send(JSON.stringify({ id, method, params, sessionId }));
+  });
 
   async function open({ width = 1440, height = 900, dark = false, ctx, ...opt } = {}) {
     const own = !ctx; if (own) ctx = (await send('Target.createBrowserContext')).browserContextId;
@@ -89,7 +100,7 @@ async function launch(builtFile, data) {
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     const S = (m, p) => send(m, p, sessionId), errors = [];
     on.set(sessionId, m => { if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text); });
-    await S('Page.enable'); await S('Runtime.enable');
+    await S('Page.enable'); await S('Runtime.enable'); await S('Inspector.enable');
     await S('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await S('Emulation.setFocusEmulationEnabled', { enabled: true });
     await S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -116,7 +127,7 @@ async function launch(builtFile, data) {
     return p;
   }
   async function close() {
-    const gone = new Promise(r => proc.on('exit', r)); await send('Browser.close').catch(() => {}); await Promise.race([gone, sleep(5000)]);
+    const ended = new Promise(r => proc.exitCode === null ? proc.on('exit', r) : r()); send('Browser.close').catch(() => {}); await Promise.race([ended, sleep(5000)]);
     if (proc.exitCode === null) proc.kill();
     for (let k = 0; k < 10; k++) { try { fs.rmSync(dir, { recursive: true, force: true }); break; } catch (e) { await sleep(300); } }
   }

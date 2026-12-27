@@ -16,7 +16,7 @@ Python 3.9+, Node 22+ and Chrome, Edge or Chromium. No packages to install. On M
 py tests/pick.py --run
 ```
 
-It looks at what you changed and runs the tests that depend on it, side by side. `--since main` counts a whole branch, `--all` runs everything, and without `--run` it only says what it would run. Which file needs which test stands in `RULES` at the top of `tests/pick.py`: a new test or script gets a line there, and a file without one runs everything.
+It looks at what you changed and runs the tests that depend on it, side by side. `--since main` counts a whole branch, `--all` runs everything, and without `--run` it only says what it would run. With little free memory it runs fewer at the same time (`--jobs` sets the number). What does not end within ten minutes is stopped, with every browser it opened, and counts as failed. Which file needs which test stands in `RULES` at the top of `tests/pick.py`: a new test or script gets a line there, and a file without one runs everything.
 
 GitHub makes the same choice for every push, counted from the last commit of the pull request that passed. A pull request can be merged into `main` only after the check "tests passed" is green.
 

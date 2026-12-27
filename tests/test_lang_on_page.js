@@ -4,6 +4,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), { spawnSyn
 const source = path.join(__dirname, '../plugin/skills/shared-artifact-dashboard'), { launch, loadData, sleep } = require(path.join(source, 'scripts/board_browser.js'));
 const py = process.env.PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-lang-')), f = n => path.join(dir, n), json = (n, v) => (fs.writeFileSync(f(n), JSON.stringify(v)), f(n)), read = n => JSON.parse(fs.readFileSync(n, 'utf8'));
+process.on('exit', () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {} });   // also when it stops half way
 for (const d of ['scripts', 'assets']) fs.cpSync(path.join(source, d), f(d), { recursive: true });
 const python = (...a) => { const r = spawnSync(py, a, { encoding: 'utf8' }); if (r.error) { console.error(py + ' could not be run: install Python 3.9 or newer, or set PYTHON=<its command>'); process.exit(1); } if (r.status !== 0) throw new Error(a[0] + ': ' + r.stdout + r.stderr); return r.stdout; };
 const texts = read(f('assets/lang/he.json')), fixed = { 'page.dir': 'ltr', 'format.date': '{y}-{m}-{d}', 'format.time': '{y}-{m}-{d} {h}:{min}' };

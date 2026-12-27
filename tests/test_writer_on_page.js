@@ -8,6 +8,7 @@ const python = (...a) => { const r = spawnSync(py, a, { encoding: 'utf8' }); if 
 async function check(lang, example) {
   const config = path.join(skill, 'assets', example), t = JSON.parse(fs.readFileSync(path.join(skill, 'assets/lang', lang + '.json'), 'utf8')), dana = JSON.parse(fs.readFileSync(config, 'utf8')).members[0].name;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-e2e-')), f = n => path.join(dir, n), data = loadData(path.join(skill, 'assets/sample-data'));
+  process.on('exit', () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {} });   // also when it stops half way
   let b, good = false;
   const dump = (store, tag) => ['items', 'log', 'releases'].forEach(c => fs.writeFileSync(f(c + tag), Object.entries(store[c]).map(([id, x]) => JSON.stringify({ id, data: x.d, version: x.v, updatedAt: x.v > 1 || !data[c][id] ? new Date().toISOString() : '' })).join('\n')));
   try {

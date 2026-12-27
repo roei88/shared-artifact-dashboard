@@ -7,7 +7,7 @@
 RULES says what each file can change. The first rule that fits counts, and a file without a rule needs every test.
 On GitHub (--ci) a change is counted from the last commit of the pull request that passed, not from its beginning.
 """
-import argparse, json, os, re, subprocess, sys, tempfile, time
+import argparse, json, os, re, signal, subprocess, sys, tempfile, time
 from urllib.parse import quote
 from pathlib import Path
 
@@ -129,7 +129,59 @@ def commands(tests, folder):
     return out
 
 
-def run(tests):
+LIMIT = 600  # seconds for one step: far more than any of them needs, so what reaches it is stuck
+
+
+def stop(p):
+    """ends a process and all it started: a browser left behind slows the computer and every later run"""
+    if os.name == 'nt':
+        subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True)
+    else:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    p.wait()
+
+
+def step_of(command, env, limit=LIMIT):
+    """(exit code, output); a step that does not end by itself is stopped, and what it said until then is kept"""
+    with tempfile.TemporaryFile() as out:
+        p = subprocess.Popen(command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=os.name != 'nt')
+        RUNNING.add(p)
+        try:
+            code, more = p.wait(limit), ''
+        except subprocess.TimeoutExpired:
+            stop(p)
+            code, more = 1, f'\nFAIL stopped: not finished in {limit} s'
+        finally:
+            RUNNING.discard(p)
+        out.seek(0)
+        return code, out.read().decode('utf-8', 'replace') + more
+
+
+RUNNING = set()
+
+
+def free_memory():
+    """in GiB; None when this system does not say"""
+    try:
+        if os.name == 'nt':
+            import ctypes
+            state = (ctypes.c_ulonglong * 8)()
+            ctypes.cast(state, ctypes.POINTER(ctypes.c_ulong))[0] = ctypes.sizeof(state)
+            return state[2] / 2 ** 30 if ctypes.windll.kernel32.GlobalMemoryStatusEx(state) else None
+        return int(re.search(r'MemAvailable:\s+(\d+)', Path('/proc/meminfo').read_text()).group(1)) / 2 ** 20
+    except (OSError, AttributeError):
+        return None
+
+
+def side_by_side(free):
+    """how many groups at once: each browser takes about 1 GiB, and without room for them everything together is slower than one after the other"""
+    return 4 if free is None or free >= 8 else 3 if free >= 5 else 2
+
+
+def run(tests, jobs=0):
     from concurrent.futures import ThreadPoolExecutor
     env, bad = {**os.environ, 'PYTHON': sys.executable, 'PYTHONUTF8': '1'}, []
 
@@ -137,17 +189,23 @@ def run(tests):
         name, steps = job
         start = time.time()
         for step in steps:
-            r = subprocess.run(step, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            if r.returncode:
+            code, text = step_of(step, env)
+            if code:
                 break
-        text = r.stdout.decode('utf-8', 'replace').splitlines()
-        print(f'{"FAILED" if r.returncode else "passed"}  {name}  {time.time() - start:.0f} s', flush=True)
-        if r.returncode:
+        text = text.splitlines()
+        print(f'{"FAILED" if code else "passed"}  {name}  {time.time() - start:.0f} s', flush=True)
+        if code:
             bad.append(name)
             print('\n'.join([x for x in text if x.startswith('FAIL')] or text[-30:]), flush=True)
 
-    with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(4) as pool:
-        list(pool.map(one, sorted(commands(tests, folder), key=lambda j: not j[0].startswith('page'))))   # the longest first
+    with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(jobs or side_by_side(free_memory())) as pool:
+        try:
+            list(pool.map(one, sorted(commands(tests, folder), key=lambda j: not j[0].startswith('page'))))   # the longest first
+        except KeyboardInterrupt:
+            pool.shutdown(wait=False, cancel_futures=True)
+            for p in list(RUNNING):
+                stop(p)
+            raise
     return 1 if bad else 0
 
 
@@ -156,6 +214,7 @@ def main():
     p.add_argument('--since', default='HEAD')
     p.add_argument('--run', action='store_true')
     p.add_argument('--all', action='store_true')
+    p.add_argument('--jobs', type=int, default=0, help='groups at the same time; without it, by the free memory')
     p.add_argument('--ci', action='store_true', help='on GitHub: write the choice for the other jobs')
     a = p.parse_args()
     sys.stdout.reconfigure(encoding='utf-8')
@@ -167,7 +226,7 @@ def main():
     if a.ci:
         with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
             f.write(f'python={" ".join(f"tests/test_{n}.py" for n in PYTHON if n in tests)}\nnode={" ".join(n for n in NODE if n in tests)}\npage={"yes" if "page" in tests else ""}\n')
-    return run(tests) if a.run else 0
+    return run(tests, a.jobs) if a.run else 0
 
 
 if __name__ == '__main__':

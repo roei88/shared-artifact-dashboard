@@ -1,5 +1,5 @@
 """The choice of tests for a change (tests/pick.py) leaves nothing out."""
-import contextlib, io, json, os, re, subprocess, sys, tempfile, unittest
+import contextlib, io, json, os, re, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -89,6 +89,30 @@ class Command(unittest.TestCase):
         r = subprocess.run([sys.executable, str(pick.ROOT / 'tests' / 'pick.py'), '--all'], capture_output=True, text=True, encoding='utf-8')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('page', r.stdout)
+
+
+class Stuck(unittest.TestCase):
+    def test_a_step_that_does_not_end_is_stopped_with_all_it_started(self):
+        child = "import subprocess, sys, time; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(90)']); print('child', p.pid, flush=True); time.sleep(90)"
+        start = time.time()
+        code, text = pick.step_of([sys.executable, '-c', child], dict(os.environ), limit=5)
+        self.assertEqual(code, 1)
+        self.assertIn('FAIL stopped: not finished in 5 s', text)
+        self.assertLess(time.time() - start, 40)
+        pid = int(re.search(r'child (\d+)', text).group(1))
+        if os.name == 'nt':
+            alive = str(pid) in subprocess.run(['tasklist', '/FI', f'PID eq {pid}'], capture_output=True, text=True).stdout
+        else:
+            alive = subprocess.run(['ps', '-o', 'stat=', '-p', str(pid)], capture_output=True, text=True).stdout.strip()[:1] not in ('', 'Z')
+        self.assertFalse(alive, 'the process it started is still there')
+
+    def test_fewer_side_by_side_when_memory_is_short(self):
+        self.assertEqual([pick.side_by_side(x) for x in (None, 16, 6, 2)], [4, 4, 3, 2])
+        free = pick.free_memory()
+        self.assertTrue(free is None or 0 < free < 4096, free)
+
+    def test_a_step_that_ends_keeps_its_answer(self):
+        self.assertEqual(pick.step_of([sys.executable, '-c', "print('hi'); raise SystemExit(3)"], dict(os.environ))[0], 3)
 
 
 if __name__ == '__main__':

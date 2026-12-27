@@ -2,7 +2,7 @@
 //   node test_board.js <built.html> [data folder] [--src <the folder the board was built from>] [--only 7,58]
 // Without them: the skill's sample data and source, and every test.
 // Add one numbered test per behaviour you change. A test must be able to fail: break the feature once and see it.
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), os = require('os'), path = require('path');
 const { launch, loadData, sleep } = require('./board_browser.js');
 const args = process.argv.slice(2), option = name => { const at = args.indexOf(name); return at < 0 ? '' : args.splice(at, 2)[1]; }, own = option('--src'), only = option('--only'), built = args[0];
 if (!built || own === undefined || only === undefined) { console.log('usage: node test_board.js <built.html> [data folder] [--src <folder>] [--only <numbers>]'); process.exit(2); }
@@ -18,9 +18,12 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
 
 (async () => {
   const b = await launch(built, data);
-  // every test has its own browser profile and data, so they run side by side (5 at a time, and those that only wait)
+  // every test has its own browser profile and data, so they run side by side (5 at a time, 3 when memory is short, and those that only wait)
   const queue = [], t = (...a) => queue.push(a);
-  const run = async ([name, opt, fn]) => { let p; try { p = await b.open(opt); await p.run(() => { try { localStorage.setItem('test_mark', '1'); } catch (e) {} }); await fn(p); if (p.errors.length) ok(false, name + ': page error ' + p.errors[0].slice(0, 300)); } catch (e) { ok(false, name + ': ' + e.message.slice(0, 300)); } if (p) await p.close().catch(() => {}); };
+  // a test that takes longer than any of them should is a failure with a name, not a wait without an end
+  const LIMIT = 180000, running = new Set(), tooLong = (ms, f) => { let t; return Promise.race([f(), new Promise((_, no) => { t = setTimeout(() => no(new Error('not finished in ' + ms / 1000 + ' s')), ms); })]).finally(() => clearTimeout(t)); };
+  setTimeout(() => { console.log('FAIL stopped after 10 minutes; still running: ' + [...running].join(', ')); process.exit(1); }, 600000).unref();
+  const run = async ([name, opt, fn]) => { let p; running.add(name); try { p = await b.open(opt); await p.run(() => { try { localStorage.setItem('test_mark', '1'); } catch (e) {} }); await tooLong(LIMIT, () => fn(p)); if (p.errors.length) ok(false, name + ': page error ' + p.errors[0].slice(0, 300)); } catch (e) { ok(false, name + ': ' + e.message.slice(0, 300)); } if (p) await p.close().catch(() => {}); running.delete(name); };
 
   t('1', {}, async p => {
     const n = await p.until(cards), r = await p.run(() => ({ h1: document.querySelector('.ovr-top h1').textContent, code: /\{\{|%(NAME|SYM|URL)%|undefined|\[object/.test(document.body.innerText) }));
@@ -617,8 +620,8 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(said === want && await val(p, 'items', 's1', 'status') === 'fixed' && await p.run(() => document.querySelector('#items [data-id="s1"] .title-row>.pill').textContent) === T['status.fixed'], '50 an unsaved status that someone else changed meanwhile: theirs stays, and the person is told ' + JSON.stringify(said));
   });
   t('50', {}, async p => {
-    await p.until(cards); await hook(p, 'items', async real => { await new Promise(r => setTimeout(r, 700)); return real(); });
-    await change(p, 'e-status-s1', 'doing'); await sleep(150); await other(p, 's1', { status: 'fixed' }); await sleep(300); const early = await toastText(p); await sleep(1000);
+    await p.until(cards); await hook(p, 'items', async real => { window.__asked = true; while (!window.__go) await new Promise(r => setTimeout(r, 20)); return real(); });   // on its way until the test lets it through
+    await change(p, 'e-status-s1', 'doing'); await p.until(() => window.__asked); await other(p, 's1', { status: 'fixed' }); await sleep(300); const early = await toastText(p); await p.run(() => { window.__go = true; }); await saved(p, 's1', 'status', 'doing', 10000); await sleep(300);
     ok(!early && await val(p, 'items', 's1', 'status') === 'doing' && !(await toastText(p)), '50 no such message while the save is still on its way and then succeeds ' + JSON.stringify(early));
   });
   t('51', {}, async p => {
@@ -815,9 +818,10 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
       ok(seen.join() === 'new,filter,release,inbox,kb', '47 the tour of an empty board passes over the card and ends ' + JSON.stringify(seen));
     });
     t('47', { tour: true }, async p => {
-      await isOpen(p); await press(p, 0); const id = Object.keys(data.items)[0]; await other(p, id, { title: 'changed meanwhile' }); await p.until(() => document.querySelector('#items').textContent.includes('changed meanwhile')); await sleep(500); const live = await look(p);
-      await p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 700, deviceScaleFactor: 1, mobile: false }); await sleep(500); const small = await look(p);
-      await press(p, 0); await p.run(() => { for (const i of ['fbar', 'flt-btn']) document.getElementById(i).style.setProperty('display', 'none', 'important'); }); await sleep(500); const moved = await look(p);
+      const follows = async s => { for (let k = 0; ; k++) { const x = await look(p); if (good(x, s) || k > 50) return x; await sleep(100); } };   // it moves after the page did
+      await isOpen(p); await press(p, 0); const id = Object.keys(data.items)[0]; await other(p, id, { title: 'changed meanwhile' }); await p.until(() => document.querySelector('#items').textContent.includes('changed meanwhile')); await sleep(500); const live = await follows('card');
+      await p.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 700, deviceScaleFactor: 1, mobile: false }); await sleep(500); const small = await follows('card');
+      await press(p, 0); await p.run(() => { for (const i of ['fbar', 'flt-btn']) document.getElementById(i).style.setProperty('display', 'none', 'important'); }); await sleep(500); const moved = await follows('release');
       ok(good(live, 'card') && good(small, 'card') && good(moved, 'release'), '47 the tour follows its control when the board is drawn again or resized, and moves on when it is gone ' + JSON.stringify({ live, small, moved }));
     });
     if (page.includes('function makeEggs(')) for (const less of [false, true]) t('48', {}, async p => {
@@ -830,7 +834,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
   if (only) { const want = only.split(','), none = want.filter(n => !queue.some(x => x[0] === n)); if (none.length) { console.log('there is no test ' + none.join(', ')); await b.close(); process.exit(2); } queue.splice(0, queue.length, ...queue.filter(x => want.includes(x[0]))); }
   // these mostly wait, for a minute without data or for a second try: they run beside the others and take nobody's place
   const WAITS = ['10', '13', '17', '18', '24', '26', '27', '41', '49'], slow = queue.filter(x => WAITS.includes(x[0])), rest = queue.filter(x => !WAITS.includes(x[0])).reverse();
-  await Promise.all([...slow.map(run), ...[1, 2, 3, 4, 5].map(async () => { while (rest.length) await run(rest.shift()); })]);
+  await Promise.all([...slow.map(run), ...[1, 2, 3, 4, 5].slice(os.freemem() < 5 * 2 ** 30 ? 2 : 0).map(async () => { while (rest.length) await run(rest.shift()); })]);
   await b.close();
   console.log(fails ? 'FAILED ' + fails + ', passed ' + passed : 'ALL PASSED (' + passed + ', ' + lang + ')'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

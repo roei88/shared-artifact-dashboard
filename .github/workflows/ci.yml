@@ -1,14 +1,52 @@
 name: tests
 
+# When only Markdown files changed, it runs just the tests that read documents, once. Anything else runs everything.
+# "tests passed" is the one check that main requires, so it always runs and always reports.
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.files.outputs.full }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Which files changed
+        id: files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha && 'HEAD^1' || github.event.before }}
+        run: |
+          full=true   # when in doubt, everything
+          if [ -n "$BASE" ] && changed=$(git diff --name-only --no-renames "$BASE" HEAD) && [ -n "$changed" ]; then
+            echo "$changed"
+            if ! grep -qv '\.md$' <<< "$changed"; then full=false; fi
+          fi
+          echo "full=$full" | tee -a "$GITHUB_OUTPUT"
+      - name: Tests that read documents, when nothing else changed
+        if: steps.files.outputs.full == 'false'
+        run: python -m unittest -v tests/test_docs.py tests/test_demo.py tests/test_repo_clean.py tests/test_size.py
+
   test:
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -46,3 +84,20 @@ jobs:
         run: |
           python plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.he.json board-he.html
           node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board-he.html
+
+  passed:
+    name: tests passed
+    needs: [scope, test]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every test that had to run has passed
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          FULL: ${{ needs.scope.outputs.full }}
+          TEST: ${{ needs.test.result }}
+        run: |
+          echo "scope: $SCOPE, full: $FULL, test: $TEST"
+          [ "$SCOPE" = success ]
+          if [ "$FULL" = false ]; then [ "$TEST" = skipped ]; else [ "$TEST" = success ]; fi

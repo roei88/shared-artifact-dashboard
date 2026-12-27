@@ -65,8 +65,11 @@ class Stuck(unittest.TestCase):
             page.write_text('<div id="items"></div>', encoding='utf-8')
             code, lines = run('node', '-e', STUCK, str(SCRIPTS / 'board_browser.js'), str(page))
         self.assertEqual((code, len(lines)), (0, 3), lines)
-        for line, words in zip(lines, ('no answer from the browser in 8 s: Runtime.evaluate', 'the page crashed', 'closed')):
-            self.assertIn(words, line)
+        late = 'no answer from the browser in 8 s: Runtime.evaluate'
+        # Chrome on Linux says nothing about a page that crashed (watched for 20 s, 28.12.26), so there the time limit is what ends the wait
+        crashed = 'the page crashed' if os.name == 'nt' else f'the page crashed|{late}'
+        for line, words in zip(lines, (late, crashed, 'closed')):
+            self.assertRegex(line, words)
             self.assertNotIn('LATE', line)
 
 

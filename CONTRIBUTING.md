@@ -23,6 +23,8 @@ py plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/
 node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board-he.html
 ```
 
+For a change of Markdown files only, it is enough to run `py -m unittest tests/test_docs.py tests/test_demo.py tests/test_repo_clean.py tests/test_size.py`. A pull request can be merged into `main` only after the check "tests passed" is green.
+
 ## Rules
 
 - The plugin is generic. No real board's data in any file; `tests/test_repo_clean.py` checks part of this, so look yourself too.

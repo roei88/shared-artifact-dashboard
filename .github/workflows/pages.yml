@@ -4,6 +4,7 @@ name: live demo
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md']   # the demo is not built from them
   workflow_dispatch:
 
 permissions:

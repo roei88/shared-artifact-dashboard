@@ -128,7 +128,7 @@
   }
 
   function syncViewToggle(){var v=$('view'),p=$('pane-tasks');if(!v||!p)return;var off=(p.dataset.tt||'items')!=='items';v.classList.toggle('is-off',off);v.title=off?T('view.only_tasks'):'';Array.prototype.forEach.call(v.querySelectorAll('button'),function(b){b.disabled=off;if(off)b.setAttribute('aria-disabled','true');else b.removeAttribute('aria-disabled')})}
-  function setTasksTab(t){var p=$('pane-tasks');if(!p)return;p.dataset.tt=t;['items','inbox','log','tools','diag','set'].forEach(function(k){var b=$('tt-'+k);if(b)b.setAttribute(k==='set'?'aria-pressed':'aria-selected',k===t?'true':'false')});p.scrollTop=0;syncViewToggle()}
+  function setTasksTab(t){var p=$('pane-tasks');if(!p)return;p.dataset.tt=t;['items','inbox','log','tools','diag','set'].forEach(function(k){var b=$('tt-'+k);if(b)b.setAttribute(k==='set'?'aria-pressed':'aria-selected',k===t?'true':'false')});p.scrollTop=0;syncViewToggle();if(t==='set')showNotes()}
   function setTab(t){var sh=$('shell');if(!sh)return;if(t!=='side')t='tasks';sh.dataset.tab=t;['side','tasks'].forEach(function(k){var b=$('tab-'+k);if(b)b.setAttribute('aria-pressed',k===t?'true':'false')});try{localStorage.setItem('{{LS}}_tab',t)}catch(e){}}
   function renderInbox(){
     if(editingIn('inbox')){pendingPanel.inbox=true;return}pendingPanel.inbox=false;

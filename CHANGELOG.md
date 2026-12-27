@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 - not released yet
+
+- A link that opens Claude Code with the request already written, on a phone or a computer, and steps to install without a terminal.
+- A one-line install command, and what to do when Windows answers `EPERM`.
+- What is known about sharing a board, said more exactly. The limits moved from the README to `docs/details.md`.
+
 ## 0.1.0 - 2026-12-26
 
 First public version.

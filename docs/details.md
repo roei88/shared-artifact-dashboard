@@ -27,6 +27,8 @@ The plugin has no hooks and no MCP server.
 
 ## Limits
 
+- There are no notifications, no permissions per task and no public API.
+- On Pro, Max and Ultra, whoever may edit tasks may also change the page: [more on sharing](../plugin/skills/shared-artifact-dashboard/references/sharing.md).
 - Claude writes to the main project of the config only. Projects added from the board itself are edited on the board.
 - If two people change the same single-value field, such as status or owner, the later change stays. An unsent change to such a field is dropped, with a message, when someone else changed it meanwhile.
 - A save that can never succeed, for example because the database is full, is not sent again by itself. The page says so, and the change stays only in that browser.
@@ -52,7 +54,7 @@ Reported by others about Claude itself:
 
 - After a new publish, people with a shared link may still see the old version until the owner moves the shared version forward in the share menu ([report](https://github.com/anthropics/claude-code/issues/82820)).
 - For someone who did not create the artifact, Claude may ask to approve every write, so unattended updates are not guaranteed ([report](https://github.com/anthropics/claude-code/issues/119849)).
-- On Windows, installing or updating a plugin may fail with `EPERM` ([report](https://github.com/anthropics/claude-code/issues/52435)).
+- On Windows, installing or updating a plugin may fail with `EPERM`. Run the same command again ([report](https://github.com/anthropics/claude-code/issues/52435)).
 
 ## What is in the repository
 

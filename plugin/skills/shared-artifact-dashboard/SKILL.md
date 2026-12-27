@@ -3,7 +3,7 @@ name: shared-artifact-dashboard
 description: Builds and runs a task board, kanban, bug and release tracker as one shared claude.ai Artifact with its own database, in English or right-to-left Hebrew. Use when someone asks to make a new shared board, to change one, to fix publish issues, or to list, claim and update its tickets. Also triggers on requests in Hebrew such as לוח משימות, לוח קנבן, מעקב באגים, ניהול גרסאות, טיקטים. Do NOT use for a team that already works in an issue tracker everyone can use, for people who must edit without a Claude account, or where per-task permissions, notifications or a public API are needed.
 license: MIT
 compatibility: Python 3.9+ (tested on 3.9 and 3.12) for the scripts; Node 22+ and Chrome, Edge or Chromium for the page tests. Needs tools that read and write an artifact's database and publish artifacts.
-version: 0.1.0
+version: 0.1.1
 ---
 
 # Shared Artifact boards
@@ -48,7 +48,7 @@ No config for this board yet? Make one from `assets/board.config.example.json` w
 3. Look at it: `node measure_layout.js board.html --shots shots/a --dark`. `test_board.js` is written for the example configs: run it on a build of one (in the board's language), not on the person's board, where some tests fail only because the key prefix or names differ.
 4. Publish `board.html` as an artifact with the database capability (and `downloads`, `assets`, `user`; `mcp` only for the Google Docs copy; never `permissions`, which is part of the runtime and is refused if declared). Where publishing takes no capabilities, publish and then declare them. The database takes the rules in `references/publish-protocol.md`, which keep the backups from people who can only look. Follow that file.
 5. Put the link in `board_url`, build again and publish again: the board shows it in its own instructions and exports. Create the first version on the board itself. Until there is one, a task written by `board_write.py` needs `"release": ""`.
-6. Before the person shares it, tell them who will be able to change tasks: `references/sharing.md`. Do not promise that a second account can write.
+6. Before the person shares it, tell them who will be able to change tasks: `references/sharing.md`. Have the second person change one task before the team relies on it.
 7. If the board belongs to a repository, offer to write `.claude/board.json` at its root, so that the next session finds the board. Write it only after the person agrees:
 
    ```json

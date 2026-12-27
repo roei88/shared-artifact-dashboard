@@ -64,7 +64,8 @@
     <p class="saved" id="f-result" role="status" aria-live="polite"></p>
 
    </div>
-    <div id="items"><div class="empty">{{t:common.loading}}</div></div>
+    <section id="since" class="since" aria-label="{{t:since.title}}" hidden=""></section>
+    <div id="items" tabindex="-1"><div class="empty">{{t:common.loading}}</div></div>
   <section aria-labelledby="h-inbox" id="inbox-sec" class="inbox-panel">
     <div class="sec-head"><h2 id="h-inbox">{{t:tab.inbox}}</h2><span class="muted small" id="inbox-count"></span></div>
     <div class="filters inbox-seg" id="inbox-seg" role="group" aria-label="{{t:req.by_state}}"></div><div class="list" id="inbox"></div>
@@ -112,6 +113,7 @@
       <section aria-labelledby="set-h2"><h3 id="set-h2">{{t:settings.browser}}</h3><p class="small muted">{{t:settings.mine}}</p>
         <div class="set-row"><label for="me">{{t:page.who}}</label><div class="set-opts"><select id="me"></select><span class="muted small">{{t:page.who_note}}</span></div></div>
         <label class="inline"><input type="checkbox" id="keep-on"> {{t:page.keep}}</label>
+        <label class="inline"><input type="checkbox" id="set-since"> {{t:since.setting}}</label>
         <div class="egg-ctl"{{EGG_HIDDEN}}><label class="inline"><input type="checkbox" id="egg-on"> {{h:EGG_LABEL}}</label><button type="button" id="egg-run">{{t:egg.run}}</button></div>
         <div class="set-opts"><button type="button" id="set-tour">{{t:settings.tour}}</button><button type="button" id="set-diag">{{t:tab.diag}}</button></div>
       </section>

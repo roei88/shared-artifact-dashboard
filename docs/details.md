@@ -27,7 +27,8 @@ The plugin has no hooks and no MCP server.
 
 ## Limits
 
-- There are no notifications, no permissions per task and no public API.
+- There are no notifications: the board shows what changed since your last visit when you open it. It counts by this browser, so a phone and a computer each keep their own. A change that was made offline and saved after your visit can be missed there; it is in the log.
+- There are no permissions per task and no public API.
 - On Pro, Max and Ultra, whoever may edit tasks may also change the page: [more on sharing](../plugin/skills/shared-artifact-dashboard/references/sharing.md).
 - Claude writes to the main project of the config only. Projects added from the board itself are edited on the board.
 - If two people change the same single-value field, such as status or owner, the later change stays. An unsent change to such a field is dropped, with a message, when someone else changed it meanwhile.

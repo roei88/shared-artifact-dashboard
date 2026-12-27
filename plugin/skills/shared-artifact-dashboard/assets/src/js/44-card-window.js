@@ -23,7 +23,7 @@
   function itemCard(i,fl){
     var c=el('div','card item'+(OPEN[i.status]?'':' is-done'));c.dataset.sev=i.sev||4;c.dataset.key=keyOf(i);c.dataset.id=i.id;if(i.id===lastNew)c.classList.add('flash');
     var tr=el('div','title-row');var t=el('div','t');
-    var kl=el('div','row tight');kl.appendChild(el('span','key',keyOf(i)));kl.appendChild(el('span','pill t-'+i.type,TYPE[i.type]||i.type));
+    var kl=el('div','row tight');if(NEWS[i.id]&&!fl){var nw=el('span','news');nw.setAttribute('role','img');nw.title=T('since.dot');nw.setAttribute('aria-label',nw.title);kl.appendChild(nw)}kl.appendChild(el('span','key',keyOf(i)));kl.appendChild(el('span','pill t-'+i.type,TYPE[i.type]||i.type));
     if(query&&relOf(i)!==selRel)kl.appendChild(el('span','pill',relName(relOf(i))));
     t.appendChild(kl);var h3=el('h3','ttl',i.title||'');h3.title=i.title||'';h3.dir='auto';t.appendChild(h3);tr.appendChild(t);
     tr.appendChild(el('span','pill st-'+i.status,i.archived?T('card.archived'):(i.type==='request'&&i.answer&&i.status==='new'?T('req.answered'):(ST[i.status]||i.status))));c.appendChild(tr);

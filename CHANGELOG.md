@@ -7,6 +7,7 @@
 - "Work with agents", a switch for each project, off at first: "Done when" on a task, what was checked when it goes to review, why when it comes back and how many times, a filter "Ready to start", and a request to Claude that asks its questions first.
 - Requests of every version wait in one place: what holds up the most tasks first, then the oldest. Until now a request of another version was not shown.
 - A request can hold choices with a suggestion. An answer frees the tasks that waited for it, and one given in a conversation is recorded with `decide`.
+- "What changed since your last visit": a line above the tasks with what others changed and which of your tasks are due soon, and a dot on each changed task. It can be turned off.
 - "Next step": one line on a task that moved to another person.
 - Project notes, for a project that works with agents: Claude proposes what a later task needs, a person approves, up to three that fit go with a task, and a note nobody confirmed for 90 days asks to be checked.
 - `board_write.py` moves a task that has "Done when" to review only with what was checked, and back only with a reason.

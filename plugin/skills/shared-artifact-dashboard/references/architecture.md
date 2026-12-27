@@ -54,6 +54,10 @@ The look "fields" asks Google Fonts for Assistant and Secular One; "editor" uses
 - `itemCard()` makes the fields of a card when it opens (`fill()`). Do not count on `e-<field>-<id>` in a closed card.
 - `stampAfter()` keeps `updatedAt` after the time already in the document.
 
+## What changed since the last visit
+
+`68-since.js` reads the log that is already loaded and writes nothing to the database. `{{LS}}_seen` in the browser holds, for each project, the moment up to which all was seen. It moves on when the person presses "Seen", and when the page is hidden while nothing waits. A visit begins at a page load, or after ten minutes with the page hidden. The person's own entries are left out, so it waits until the page knows who is looking.
+
 ## Backups
 
 Once a day, by whichever page is open first, only if something changed. 14 daily and 8 weekly copies, plus manual ones, compressed next to the data. The parts are saved first and the entry that names them last; when that fails, the parts are removed. Restore shows what would change first. They live in the same artifact, so deleting the artifact deletes them: export a file now and then.

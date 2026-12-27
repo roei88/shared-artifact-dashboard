@@ -221,6 +221,38 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     await p.click('#set-done'); await p.click('#tt-kb'); await p.click('#tt-set'); await p.until(() => !document.querySelector('#ag-mode').disabled); await p.click('#ag-mode'); const back = await p.until(() => document.querySelector('#tt-kb').hidden);
     ok(off && on && back, '83 the notes are there only on a project that works with agents');
   });
+  // ---- what changed since the last visit ----
+  {
+    const ago = h => new Date(Date.now() - h * 36e5).toISOString(), day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const entry = (at, id, more) => ({ at, who: 'Omer', by: 'u_omer', col: 'items', itemId: id, key: id, title: 'old title', action: 'Updated', details: 'Status: New', ...more });
+    const news = { ...data, log: { ...data.log, n1: entry(ago(1), 's1'), n2: entry(ago(.5), 's1', { details: '<img src=x onerror=alert(1)>' }), n3: entry(ago(1), 's3', { who: 'Me', by: 'u_test' }), n4: entry(ago(3), 's4'), n5: entry(ago(1), 'gone', { key: 'PRJ-9', title: 'A deleted task', action: 'Deleted' }) } };
+    const since = p => p.run(() => { const b = document.querySelector('#since'); return { on: !b.hidden && b.offsetHeight > 0, text: b.textContent, rows: [...b.querySelectorAll('.since-row')].map(x => [x.tagName, x.textContent]), img: b.querySelectorAll('img').length, dots: [...document.querySelectorAll('#items .news')].map(x => x.closest('.card').dataset.id), writes: window.__m.writes.length }; });
+    const lastSeen = async (p, h, k = {}) => { await p.until(() => Object.keys(localStorage).some(k => /_seen$/.test(k))); await before(p, (at, k) => { if (sessionStorage.once) return; sessionStorage.once = 1; const s = Object.keys(localStorage).find(k => /_seen$/.test(k)), o = JSON.parse(localStorage[s]); for (const id in o) o[id] = at; localStorage[s] = JSON.stringify(o); Object.assign(localStorage, k); }, ago(h), k); await p.until(cards); await sleep(300); };
+    for (const width of [1280, 390]) t('90', { width, data: news }, async p => {
+      await p.until(cards); await sleep(300); const first = await since(p); await lastSeen(p, 2); const a = await since(p);
+      await p.click('.since-t'); const b = await since(p), wide = await p.run(() => document.documentElement.scrollWidth > innerWidth); await p.click('.since-row'); const card = await p.until(() => !!document.querySelector('#fl-back')); await p.key('Escape', 27);
+      await again(p); await p.until(cards); await sleep(300); const stays = await since(p); await p.click('.since-h>button', 1); const c = await since(p); await again(p); await p.until(cards); await sleep(300); const d = await since(p);
+      ok(!first.on && !first.dots.length, '90 at ' + width + ': a first visit has nothing to catch up on');
+      ok(a.on && a.dots.join() === 's1' && !a.rows.length && b.rows.length === 2 && b.rows.some(x => x[0] === 'BUTTON' && x[1].includes(T['since.more'].replace('{n}', 1)) && x[1].includes('<img')) && b.rows.some(x => x[0] === 'DIV' && x[1].includes('A deleted task')) && !b.img && !wide && card,
+        '90 at ' + width + ': what others changed since the last visit, one line for a task, not my own changes and not older ones; a line opens its task ' + JSON.stringify([a, b, wide, card]));
+      ok(stays.on && !c.on && !c.dots.length && !d.on && c.writes === 0, '90 at ' + width + ': it stays until "seen" is pressed, then it is gone, also after a reload, and nothing is written to the database ' + JSON.stringify([stays.on, c, d.on]));
+    });
+    t('91', {}, async p => {
+      await p.until(cards); await sleep(300); const add = (id, e) => p.run((id, e) => { window.__m.store.log[id] = { v: 1, d: e }; window.__m.emit('log'); }, id, e);
+      await add('w1', entry(new Date().toISOString(), 's1')); await sleep(300); const live = await since(p);
+      const turn = (v, min) => p.run((v, min) => { const n = Date.prototype.getTime.call(new Date()); Date.now = () => n + min * 6e4; Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, v, min);
+      await turn('hidden', 0); await sleep(30); await add('w2', entry(new Date().toISOString(), 's2')); await sleep(30); await turn('visible', 5); await sleep(300); const soon = await since(p);
+      await turn('hidden', 5); await sleep(30); await add('w3', entry(new Date().toISOString(), 's3')); await sleep(30); await turn('visible', 30); await sleep(300); const late = await since(p);
+      ok(!live.on && !soon.on && late.on && late.dots.join() === 's3', '91 what changes in front of the person is not news; what changed while they were away for more than ten minutes is ' + JSON.stringify([live.on, soon.on, late.on, late.dots]));
+    });
+    const due = (id, n, more) => ({ ...data.items[id], due: day(n), status: 'new', owner: 'dana', ...more });
+    t('92', { data: { ...data, items: { ...data.items, s1: due('s1', 1), s2: due('s2', -1), s3: due('s3', 5), s4: due('s4', 1, { status: 'closed' }), s5: due('s5', 1, { owner: 'none' }) } } }, async p => {
+      await p.until(cards); await p.click('#tt-set'); await p.select('#me', 'dana'); await p.click('#set-done'); await again(p); await p.until(cards); await sleep(300);
+      const a = await since(p); await p.click('.since-t'); const b = await since(p); await p.click('.since-h>button', 1); const c = await since(p); await p.click('#tt-set'); await p.click('#set-since'); await p.click('#set-done'); await lastSeen(p, 500); const off = await since(p);
+      ok(a.on && b.rows.length === 2 && b.rows[0][1].includes(T['card.overdue']) && !a.dots.length && !c.on, '92 my own open tasks that are late or due within two days are named, once a day ' + JSON.stringify([a, b.rows, c.on]));
+      ok(!off.on && !off.dots.length, '92 turned off in the settings, it shows nothing');
+    });
+  }
   for (const dark of [false, true]) t('70', { dark }, async p => {
     await p.until(cards); await p.click('#tt-set'); await p.click('#set-look [data-v="fields"]'); await p.click('#set-done'); await p.click('#view .opt', 0); await p.until(cards);
     const low = await p.run(() => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), rgb = v => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); }, lum = v => rgb(v).map(x => (x /= 255) <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((s, x, i) => s + x * [.2126, .7152, .0722][i], 0);

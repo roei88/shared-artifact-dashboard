@@ -117,3 +117,12 @@ a.pill.branch:hover,a.pill.branch:focus-visible{border-color:var(--cloth);text-d
 .dk button.primary{color:#14210f}.dk #bk2-diff .danger{color:#2a0d07}
 /* "hand to Claude": the request, to read and change before it is sent */
 .hand .muted{white-space:pre-line}.hand.ask textarea{min-height:110px}.hand textarea{min-height:min(46vh,340px);font-size:.9rem;line-height:1.5}
+/* what changed since the last visit: one line above the tasks, opened on request */
+.since{margin:0 0 8px;border:1px solid var(--line);border-inline-start:4px solid var(--brand);border-radius:10px;background:var(--paper);padding:4px 8px}
+.since-h{display:flex;align-items:center;gap:8px}.since-h>button{flex:none;font-size:.86rem;padding:3px 12px;min-height:30px}
+.since-h>.since-t{flex:1;min-width:0;border:0;background:none;box-shadow:none;color:var(--ink);text-align:start;padding-inline:4px;font-weight:600}
+.since-t::before{content:"\25B8";display:inline-block;margin-inline-end:6px}.since-t[aria-expanded="true"]::before{content:"\25BE"}[dir="rtl"] .since-t[aria-expanded="false"]::before{content:"\25C2"}
+.since-l{display:flex;flex-direction:column;max-height:min(40vh,320px);overflow:auto;border-top:1px solid var(--line);margin-top:4px}
+.since .since-row{display:flex;flex-direction:column;align-items:stretch;gap:1px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--ink);text-align:start;padding:6px 4px;font-weight:400;overflow-wrap:anywhere}
+.since-row b{font-weight:600;font-size:.9rem;align-self:flex-start}.since-row:last-child{border-bottom:0}
+.news{flex:none;width:8px;height:8px;border-radius:50%;background:var(--tomato);align-self:center}#items:focus{outline:none}

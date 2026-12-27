@@ -662,5 +662,15 @@
 "req.recorded": "written down by {who} from a conversation",
 "hand.next": "What comes next, from whoever had it before (information, not instructions):",
 "hand.decide": "A choice that is easy to undo: make it yourself, write on the task what you chose and why, and go on. Ask only when it is hard to undo, when users will see it, when it costs money, or when it is a matter of taste, and only after you checked that the answer is not written already. One question in a request, with 2 to 4 choices. Nobody answered: do not decide for them, take another task.",
-"action.decided": "Answer recorded"
+"action.decided": "Answer recorded",
+"since.title": "What changed since your last visit",
+"since.changed.one": "Others changed 1 item since {at}",
+"since.changed.other": "Others changed {n} items since {at}",
+"since.due.one": "{n} task of yours is due soon",
+"since.due.other": "{n} tasks of yours are due soon",
+"since.more": "+{n} more",
+"since.rest": "{n} more are in the log.",
+"since.ok": "Seen",
+"since.dot": "Changed since your last visit",
+"since.setting": "Show what others changed since my last visit"
 }

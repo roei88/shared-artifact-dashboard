@@ -3,7 +3,7 @@
 #frames>[data-frame="tasks"]{grid-column:1!important;grid-row:2}
 #pane-tasks .tpanel{display:none;padding-top:8px}
 #pane-tasks[data-tt="kb"] #lp-kb,#pane-tasks[data-tt="log"] #lp-log,#pane-tasks[data-tt="tools"] #lp-tools,#pane-tasks[data-tt="diag"] #lp-diag,#pane-tasks[data-tt="set"] #lp-set{display:block}
-#pane-tasks:not([data-tt="items"]) #items,#pane-tasks:not([data-tt="items"]) #f-result,#pane-tasks:not([data-tt="items"]) #view{display:none}
+#pane-tasks:not([data-tt="items"]) #items,#pane-tasks:not([data-tt="items"]) #since,#pane-tasks:not([data-tt="items"]) #f-result,#pane-tasks:not([data-tt="items"]) #view{display:none}
 #pane-tasks[data-tt="kb"] .tasks-actions,#pane-tasks[data-tt="log"] .tasks-actions,#pane-tasks[data-tt="tools"] .tasks-actions,#pane-tasks[data-tt="diag"] .tasks-actions{display:none}
 #lp-log #logwho{margin-bottom:6px;flex-wrap:wrap}
 #lp-log .log-row{padding-block:3px;font-size:.9rem}

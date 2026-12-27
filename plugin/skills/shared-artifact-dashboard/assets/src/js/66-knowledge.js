@@ -11,13 +11,14 @@
     try{var s=await withTimeout(ref.get(),15000);
       /* somebody else changed it meanwhile: show what is there now, and write nothing */
       if(s.exists&&x.updatedAt&&s.data().updatedAt!==x.updatedAt){await loadKb(true);toast(T('kb.changed'),7000);return false}
-      o=Object.assign({by:myId||'',updatedAt:t},o);await retry(function(){return s.exists?ref.update(o):ref.set(Object.assign({project:curProj,at:t,who:meName()},o))});logEvent(action,'kb',{id:x.id,project:curProj},o.title||x.title||'');await loadKb(true);return true}
+      o=Object.assign({by:myId||'',updatedAt:t},o);await retry(function(){return s.exists?ref.update(o):ref.set(Object.assign({project:x.project||curProj,at:t,who:meName()},o))});logEvent(action,'kb',{id:x.id,project:x.project||curProj},o.title||x.title||'');await loadKb(true);return true}
     catch(e){toast(T('msg.not_saved',{why:(e&&e.code)||T('common.error')}),7000);return false}}
   async function kbApprove(x){var was=kbHere().filter(function(y){return y.id===x.replaces&&y.state==='current'})[0];
     if(await kbSave(x,{state:'current',checkedAt:now(),doubt:''},T('action.kb_approved'))&&was)await kbSave(was,{state:'old'},T('action.kb_retired'))}
-  function kbForm(x,box){box.textContent='';var f=el('form','kb-form'),ins=KBF.map(function(k){var l=el('label',null,k[1]),t=el('textarea');t.id='kb-'+k[0];t.maxLength=k[2];t.dir='auto';t.rows=k[0]==='text'?4:1;t.value=x[k[0]]||'';l.append(t);f.append(l);return t}),r=el('div','row'),ok=el('button','primary',T('common.save')),no=el('button',null,T('common.close'));ok.type='submit';
-    tap(no,function(){renderKb(true)});r.append(ok,no);f.append(r);f.addEventListener('submit',async function(e){e.preventDefault();var o={};KBF.forEach(function(k,n){o[k[0]]=ins[n].value.trim()});if(!o.title||!o.text)return ins[o.title?1:0].focus();ok.disabled=true;
-      if(!x.id){x={id:'k'+uid()}}Object.assign(o,{state:'current',checkedAt:now(),doubt:''});if(!(await kbSave(x,o,T('action.kb_edited'))))ok.disabled=false});box.append(f);ins[0].focus()}
+  /* the form belongs to the project it was opened in, also when the person looks at another one before saving */
+  function kbForm(x,box){box.textContent='';var home=x.project||curProj,f=el('form','kb-form'),ins=KBF.map(function(k){var l=el('label',null,k[1]),t=el('textarea');t.id='kb-'+k[0];t.maxLength=k[2];t.dir='auto';t.rows=k[0]==='text'?4:1;t.value=x[k[0]]||'';l.append(t);f.append(l);return t}),r=el('div','row'),ok=el('button','primary',T('common.save')),no=el('button',null,T('common.close'));ok.type='submit';
+    f.append(el('p','small muted',curP().name));tap(no,function(){renderKb(true)});r.append(ok,no);f.append(r);f.addEventListener('submit',async function(e){e.preventDefault();var o={};KBF.forEach(function(k,n){o[k[0]]=ins[n].value.trim()});if(!o.title||!o.text)return ins[o.title?1:0].focus();ok.disabled=true;
+      if(!x.id){x={id:'k'+uid(),project:home}}Object.assign(o,{state:'current',checkedAt:now(),doubt:''});if(!(await kbSave(x,o,T('action.kb_edited'))))ok.disabled=false});box.append(f);ins[0].focus()}
   function kbCard(x){var c=el('div','card kb'+(x.state==='old'?' is-done':'')),h=el('div','row'),was=x.state==='proposed'&&kbHere().filter(function(y){return y.id===x.replaces})[0];h.append(el('b',null,x.title||''));c.dataset.id=x.id;
     if(x.state==='proposed')h.append(el('span','pill waiting',T('kb.proposed',{who:named(x.who)||T('person.claude')})));else if(x.state==='current'&&kbOld(x))h.append(el('span','pill late',T('kb.check')));c.append(h);
     if(was){var d=el('details'),q=el('p','desc small muted',was.text||'');d.open=true;d.append(el('summary',null,T('kb.instead',{title:was.title||''})),q);c.append(d)}

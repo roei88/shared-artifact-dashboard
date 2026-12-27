@@ -216,6 +216,13 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     await p.select('#fl-e-owner-s1', 'omer'); const w = await p.until(() => window.__m.writes.filter(w => w[1] === 'items')[1]); const c = await p.run(card);
     ok(a === T['card.next'] + ' Open the page on a slow network' && b === a && w[3].next === '' && !c, '89 the next step shows on the card, stays when work starts, and goes when the task moves to somebody else ' + JSON.stringify({ a, b, c }));
   });
+  t('93', { data: { ...withKb({}), agent_notes: { ...withKb({}).agent_notes, p2: { mode: true, text: '' } }, projects: { ...(data.projects || {}), p2: { name: 'Second', symbol: 'SEC', createdAt: '2026-01-01T00:00:00Z' } } } }, async p => {
+    await p.until(cards); await p.until(() => !document.querySelector('#tt-kb').hidden); await p.click('#tt-kb'); await sleep(200); await p.click('#kb-new'); await p.type('#kb-title', 'First'); await p.type('#kb-text', 'text');
+    await p.click('#pp-btn'); await p.run(() => [...document.querySelectorAll('#pp-menu button')].find(x => /Second/.test(x.textContent)).click()); await sleep(500);
+    const open = await p.run(() => { const f = document.querySelector('#kb-list form'); return !!f && f.offsetHeight > 0; }); if (open) { await p.click('#kb-list form [type=submit]'); await p.until(() => window.__m.writes.some(w => w[1] === 'kb')); }
+    const w = await p.run(() => window.__m.writes.filter(w => w[1] === 'kb' || w[1] === 'log').map(w => [w[1], w[3].project]));
+    ok(w.every(x => x[1] !== 'p2') && (!open || w.some(x => x[0] === 'kb')), '93 a note begun in one project is never saved in another ' + JSON.stringify({ open, w }));
+  });
   t('83', { data: withKb({ k1: note({}, 'one') }, false) }, async p => {
     await p.until(cards); await sleep(300); const off = await p.run(() => document.querySelector('#tt-kb').hidden); await p.click('#tt-set'); await p.until(() => !document.querySelector('#ag-mode').disabled); await p.click('#ag-mode'); const on = await p.until(() => !document.querySelector('#tt-kb').hidden);
     await p.click('#set-done'); await p.click('#tt-kb'); await p.click('#tt-set'); await p.until(() => !document.querySelector('#ag-mode').disabled); await p.click('#ag-mode'); const back = await p.until(() => document.querySelector('#tt-kb').hidden);

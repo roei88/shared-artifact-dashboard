@@ -128,21 +128,25 @@
   }
 
   function syncViewToggle(){var v=$('view'),p=$('pane-tasks');if(!v||!p)return;var off=(p.dataset.tt||'items')!=='items';v.classList.toggle('is-off',off);v.title=off?T('view.only_tasks'):'';Array.prototype.forEach.call(v.querySelectorAll('button'),function(b){b.disabled=off;if(off)b.setAttribute('aria-disabled','true');else b.removeAttribute('aria-disabled')})}
-  function setTasksTab(t){var p=$('pane-tasks');if(!p)return;p.dataset.tt=t;['items','inbox','log','kb','tools','diag','set'].forEach(function(k){var b=$('tt-'+k);if(b)b.setAttribute(k==='set'?'aria-pressed':'aria-selected',k===t?'true':'false')});p.scrollTop=0;syncViewToggle();if(t==='set')showNotes()}
+  function setTasksTab(t){var p=$('pane-tasks');if(!p)return;p.dataset.tt=t;if(askKeep&&t!=='items'&&t!=='inbox')askKeep();['items','inbox','log','kb','tools','diag','set'].forEach(function(k){var b=$('tt-'+k);if(b&&k!=='tools'&&k!=='diag')b.setAttribute(k==='set'?'aria-pressed':'aria-selected',(k==='set'&&/^(tools|diag)$/.test(t)?true:k===t)?'true':'false')});p.scrollTop=0;syncViewToggle();if(t==='kb')showNotes()}
   function setTab(t){var sh=$('shell');if(!sh)return;if(t!=='side')t='tasks';sh.dataset.tab=t;['side','tasks'].forEach(function(k){var b=$('tab-'+k);if(b)b.setAttribute('aria-pressed',k===t?'true':'false')});try{localStorage.setItem('{{LS}}_tab',t)}catch(e){}}
   function renderInbox(){
     if(editingIn('inbox')){pendingPanel.inbox=true;return}pendingPanel.inbox=false;
     var box=$('inbox');box.textContent='';
     /* requests of every version: one that waits under another version is seen by nobody. Mine first, then what holds up the most tasks, then what is due, then the oldest */
-    var w=items.filter(isWaiting),d=items.filter(isAnswered),held={};w.forEach(function(i){held[i.id]=blocksOf(i).length});
-    var mine=meKey();w.sort(function(a,b){return ((a.owner===mine)?0:1)-((b.owner===mine)?0:1)||held[b.id]-held[a.id]||String(a.due||'9999').localeCompare(String(b.due||'9999'))||String(a.createdAt||'').localeCompare(String(b.createdAt||''))||(a.num-b.num)});
+    var all=items.filter(isWaiting),d=items.filter(isAnswered),held={},mine=meKey();all.forEach(function(i){held[i.id]=blocksOf(i).length});
+    /* what only I can move on: requests to me or to nobody, my tasks that are due, notes to approve, and work that came to review for me. Who is not known gets all requests here */
+    function forMe(i){return !mine||(i.owner||'none')==='none'||i.owner===mine}
+    var w=all.filter(forMe),rest=all.filter(function(i){return !forMe(i)}),ch=toCheck(),nt=kbHere().filter(function(x){return x.state==='proposed'}),du=dueSoon().filter(function(i){return !isWaiting(i)&&ch.indexOf(i)<0}),n=w.length+ch.length+nt.length+du.length;
+    [w,rest].forEach(function(l){l.sort(function(a,b){return ((a.owner===mine)?0:1)-((b.owner===mine)?0:1)||held[b.id]-held[a.id]||String(a.due||'9999').localeCompare(String(b.due||'9999'))||String(a.createdAt||'').localeCompare(String(b.createdAt||''))||(a.num-b.num)})});
     d.sort(function(a,b){return String(b.answeredAt||b.updatedAt||'').localeCompare(String(a.answeredAt||a.updatedAt||''))||(b.num-a.num)});
-    $('inbox-count').textContent=w.length?T('count.requests',{n:w.length}):'';var tin=$('tt-inbox-n');if(tin)tin.textContent=w.length;
+    $('inbox-count').textContent='';var tin=$('tt-inbox-n');if(tin)tin.textContent=n||'';
     var sg=$('inbox-seg');sg.textContent='';
-    [['wait',T('req.waiting_n',{n:w.length})],['done',T('req.answered_n',{n:d.length})]].forEach(function(q){var bt=el('button','opt',q[1]);bt.dataset.seg=q[0];bt.setAttribute('aria-pressed',inboxSeg===q[0]?'true':'false');
+    [['wait',T('inbox.mine',{n:n})],['others',T('inbox.others',{n:rest.length})],['done',T('req.answered_n',{n:d.length})]].forEach(function(q){var bt=el('button','opt',q[1]);bt.dataset.seg=q[0];bt.setAttribute('aria-pressed',inboxSeg===q[0]?'true':'false');
       tap(bt,function(){if(inboxSeg===q[0])return;inboxSeg=q[0];try{localStorage.setItem('{{LS}}_inbox_seg',inboxSeg)}catch(e){}renderInbox()});sg.appendChild(bt)});
-    var list=inboxSeg==='done'?d:w;
-    if(!list.length)box.appendChild(el('div','empty',inboxSeg==='done'?T('req.none_answered'):T('req.none_waiting')));
+    var list=inboxSeg==='done'?d:inboxSeg==='others'?rest:w,more=inboxSeg==='wait';
+    if(!list.length&&!(more&&n))box.appendChild(el('div','empty',inboxSeg==='done'?T('req.none_answered'):more?T('inbox.none'):T('inbox.none_others')));
+    if(more&&n>w.length&&w.length)box.appendChild(el('h3','inbox-h',T('inbox.answer')));
     list.forEach(function(i){
       var done=inboxSeg==='done';
       var c=el('div','card ask'+(done?' is-answered':''));c.dataset.id=i.id;
@@ -171,7 +175,12 @@
       }
       box.appendChild(c);
     });
+    if(more&&du.length){box.appendChild(el('h3','inbox-h',T('inbox.due')));du.forEach(function(i){box.appendChild(itemCard(i))})}
+    if(more&&ch.length){box.appendChild(el('h3','inbox-h',T('inbox.check')));ch.forEach(function(i){box.appendChild(itemCard(i))})}
+    if(more&&nt.length){box.appendChild(el('h3','inbox-h',T('inbox.notes')));nt.forEach(function(x){box.appendChild(kbCard(x))})}
   }
+  /* in review, and mine to look at: Claude did it for me, or I asked somebody else for it */
+  function toCheck(){var m=meKey();return !m?[]:items.filter(function(i){return i.status==='fixed'&&!i.archived&&i.type!=='request'&&(i.agent?i.owner===m:i.owner!==m&&named(i.createdBy)===ME[m])})}
 
   /* the choices of a request: [{label, means}]. Nothing is chosen in advance, and "other" is always last */
   function optsOf(i){return (Array.isArray(i.options)?i.options:[]).filter(function(o){return o&&typeof o==='object'&&String(o.label||'').trim()}).slice(0,6).map(function(o){return {label:String(o.label).trim(),means:String(o.means||'').trim()}})}
@@ -183,7 +192,7 @@
   function renderFilters(){
     var ts=$('flt-type'),ss=$('flt-st'),so=$('sort');
     if(ts.value!==typeFilter)ts.value=typeFilter;ts.parentNode.classList.toggle('on',!!typeFilter);
-    var rd=ss.querySelector('[value="ready"]');rd.hidden=rd.disabled=!working();if(filter==='ready'&&!working())filter=defFilter();
+    
     if(ss.value!==filter)ss.value=filter;ss.parentNode.classList.toggle('on',filter!==defFilter()||!!special);
     if(so.value!==sortBy)so.value=sortBy;so.parentNode.classList.toggle('on',sortBy!=='manual');
     ['own','sev','pkg','src'].forEach(function(k){var e=$('flt-'+k);if(e.value!==xf[k])e.value=xf[k];e.parentNode.classList.toggle('on',!!xf[k])});
@@ -197,7 +206,7 @@
     if(sticky[i.id]&&sticky[i.id]===viewKey()&&!i.archived)return true;
     if(query){if(!matches(i,query))return false}else if(relOf(i)!==selRel)return false;
     if(typeFilter&&i.type!==typeFilter)return false;
-    if(['own','sev','pkg','src'].some(function(k){return xf[k]&&xfVal(i,k)!==xf[k]}))return false;
+    if(['own','sev','pkg','src'].some(function(k){return xf[k]&&(xf[k]==='+claude'?!i.agent:xfVal(i,k)!==xf[k])}))return false;
     if(special==='blocker')return !i.archived&&OPEN[i.status]&&i.sev==1&&i.type!=='request';
     if(special==='late')return isOverdue(i);
     if(filter==='archive')return !!i.archived;if(i.archived)return false;
@@ -214,19 +223,3 @@
     updated:function(a,b){return String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))||numOf(b)-numOf(a)},
     key:function(a,b){return (a.num||a._n)-(b.num||b._n)}};
 
-  /* expanded card: the item's fields as bold-labelled sub-sections; an empty field shows nothing, not even its label */
-  function cardInfo(i){
-    var box=el('div','cinfo');var has=function(v){return v!=null&&String(v).trim()!==''};
-    var block=function(label,text,cls){if(!has(text))return;var s=el('section','ci-sec '+(cls||''));s.appendChild(el('h4','ci-h',label));s.appendChild(bidiP('ci-b',String(text).trim()));box.appendChild(s)};
-    block(T('field.desc'),i.desc,'ci-desc');
-    var pairs=[[T('field.screen'),i.screen],[T('field.device'),i.device],[T('files.kind'),i.where,'ltr'],[T('field.source'),(i.source&&i.source!=='other'&&SRC[i.source])||'']].filter(function(p){return has(p[1])});
-    if(pairs.length){var g=el('dl','ci-grid');pairs.forEach(function(p){g.appendChild(el('dt','ci-h',p[0]));var dd=el('dd','ci-v',String(p[1]).trim());if(p[2])dd.dir=p[2];g.appendChild(dd)});box.appendChild(g)}
-    if(i.type==='request'){block(T('field.options'),optsOf(i).map(function(o){return '- '+o.label+(o.means?': '+o.means:'')}).join('\n'));block(T('field.rec'),i.rec)}
-    ['accept','proof','back'].forEach(function(k){block(FIELD[k][0],i[k])});
-    block(T('field.notes'),i.note,'ci-note');
-    if(i.files&&i.files.length){var fs=el('section','ci-sec ci-files ci-more');fs.appendChild(el('h4','ci-h',T('card.files_n',{n:i.files.length})));fs.appendChild(renderFiles(i.files));box.appendChild(fs)}
-    var dates=[i.createdAt&&(T('card.opened',{at:fmt(i.createdAt),by:openerOf(i)?' '+T('common.by',{name:openerOf(i)}):''})),i.updatedAt&&(T('card.updated',{at:fmt(i.updatedAt)})),named(i.answeredBy)&&(T('card.answered_by',{name:i.answeredBy}))].filter(Boolean);
-    if(dates.length){var ds=el('section','ci-sec ci-dates ci-more');ds.appendChild(el('h4','ci-h',T('card.dates')));ds.appendChild(el('p','ci-b',dates.join(' · ')));box.appendChild(ds)}
-    var UNF=window.__ciUnf||(window.__ciUnf={});var tg=el('button','ci-tog');var setF=function(f){box.classList.toggle('ci-folded',f);tg.textContent=f?T('card.more')+' ▾':T('card.less')+' ▴';tg.setAttribute('aria-expanded',f?'false':'true')};setF(!UNF[i.id]);var flip=function(e){e.stopPropagation();var f=!box.classList.contains('ci-folded');UNF[i.id]=!f;setF(f)};tap(tg,flip);box.insertBefore(tg,box.querySelector('.ci-note,.ci-more'));
-    return box;
-  }

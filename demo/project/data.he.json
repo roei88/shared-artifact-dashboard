@@ -70,6 +70,7 @@
    "createdBy": "נועה"
   },
   "d03": {
+   "agent": true,
    "num": 3,
    "type": "task",
    "status": "doing",
@@ -917,21 +918,10 @@
    "who": "נועה",
    "by": "",
    "col": "items",
-   "itemId": "d01",
-   "key": "KITE-1",
-   "title": "כפתור התשלום נשאר אפור אחרי קופון",
-   "action": "עבודה עם סוכנים הופעלה",
-   "details": ""
-  },
-  "l28": {
-   "at": "@-1!",
-   "who": "נועה",
-   "by": "",
-   "col": "items",
-   "itemId": "d01",
-   "key": "KITE-1",
-   "title": "כפתור התשלום נשאר אפור אחרי קופון",
-   "action": "עבודה עם סוכנים כובתה",
+   "itemId": "d03",
+   "key": "KITE-3",
+   "title": "לכתוב את דף העזרה",
+   "action": "נמסרה לקלוד",
    "details": ""
   },
   "l29": {

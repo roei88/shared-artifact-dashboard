@@ -82,22 +82,24 @@ function renderRelPanel(){var reopen=!!$('vb-menu');renderRelPanel0();
 - Menu: each project with icon, name, symbol and task count; "+ New project"; "Edit project".
 - Form (modal dialog, Escape and backdrop close): name (used in the title), symbol (2-5 latin letters/digits, starts with a letter, forced to upper case, unique, locked after creation), optional image (resized to 96px), live preview of the generated icon.
 
-## 7b. Expanded card: actions and closing
+## 7b. A task: a card to choose it, one window to read and change it
 
-- Actions in one centered grid of equal buttons (34px, 8px radius): "x Close", "Attach files", "Archive", "Delete" (delete last, red outline, two-step confirm). `grid-template-columns:repeat(auto-fit,minmax(104px,1fr)); max-width:624px; margin-inline:auto` gives 4 in a row on wide cards, 2x2 on narrow columns and phones.
-- Closing (W3C APG disclosure pattern and common card guidance): a labelled close button (`aria-label="Close card PRJ-7"`), Escape, clicking the title again, and clicking anywhere outside the open card. Return focus to the card's summary. Clicks on inner controls never close it; menus and dialogs take Escape first.
-- One open card at a time keeps the board readable and makes "click outside closes" predictable. Highlight the open card with a soft ring.
+- The card shows what one needs to choose a task, and nothing opens inside it. A click anywhere on it opens the window; the title is a real button, for the keyboard.
+- Each text stands once: heading, text, "Edit". An empty field is one line, "+ How we know it is done", with a few words on what it is for. Fields that few tasks have stand behind one line that names them. No modes and no switches: what depends on a setting elsewhere is never found.
+- Order: title, one line of menus, what is needed, how we know it is done, what next, what happened so far (checked, came back, notes, files, log), actions.
+- Actions in one row: "Close", "Attach files", "Archive", "Delete" (last, red outline, two-step confirm).
+- Modal standard (W3C APG dialog-modal): `role=dialog`, `aria-modal`, `aria-labelledby` the title; everything else `inert`; focus on the title; Escape, the close button and a press that starts and ends on the backdrop close it; focus returns to the card; near full screen on phones.
+- Closing blurs a focused field first, so its change is saved. Live updates redraw the window except while someone types in it.
 
-## 7c. Card fields and the floating card window
+## 7c. One line, and one line for each thing
 
-- Expanded card fields render as bold-labelled sub-sections (description, screen, device, file, source, note, files, dates). An empty field renders nothing, not even its label. Long text keeps line breaks (`white-space:pre-line`); the note gets a highlighted box; short fields sit in a two-column label/value grid.
-- A small expand icon in every card title opens the card in a floating window (modal). If the card is open on the board it closes there first; closing the window never reopens it.
-- Modal standard (W3C APG dialog-modal, MDN aria-modal): `role=dialog`, `aria-modal`, `aria-labelledby` the title; everything else `inert`; initial focus on the title (content-heavy dialog); Escape, the close button and a click anywhere on the backdrop close it, but only when the press also started on the backdrop (a drag-select ending outside does not close it); focus returns to the icon; body scroll locked; near full screen on phones.
-- Closing blurs a focused field first so its change event saves the text. Live updates re-render the window except while someone types in it (deferred until focus leaves). Inside the window the card's ids get an `fl-` prefix (no duplicate ids with the board card).
+- A list (checks, choices) is rows: Enter adds one and splits in the middle, a visible "+ Add a line", an x on each, undo after a removal or a paste. Backspace removes a row only when it is empty, and not while the key is held. A record (what was checked, why it came back) is only added to.
+- A limit never cuts and never uses `maxlength`, which drops the end of a paste without a word. Typing goes on, the line says "12 characters too many", the text stays in the field and as a draft, and it is saved once it is shorter.
+- A question that can wait stands beside the board, does not hold up the move, and closes with Escape.
 
 ## 7d. Screenshots and files in a card
 
-Images in an expanded card or the floating window: previews 240px tall (200px under 600px wide), `width:auto; max-width:100%; object-fit:contain`, the file name without its extension under each, `loading=lazy`. Closed cards show only a count pill ("2 קבצים").
+Images in the window of a task: previews 240px tall (200px under 600px wide), `width:auto; max-width:100%; object-fit:contain`, the file name without its extension under each, `loading=lazy`. Closed cards show only a count pill ("2 קבצים").
 
 **Never a link that opens a new tab.** Inside claude.ai a `target=_blank` link (or `window.open`) to `/_blob/<id>` shows "this link cannot be opened here". Each image tile is a `<button>` that opens an in-page viewer; other files are buttons that download through the `downloads` capability (`fetch('/_blob/'+id)` then `downloads.save({filename, data: blob})`, toast on decline or failure).
 

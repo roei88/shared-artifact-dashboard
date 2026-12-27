@@ -75,9 +75,9 @@
   var pendUi=null,started=false,FORM=['f-type','f-sev','f-owner','f-title','f-desc','f-pkg','f-screen','f-device','f-source','f-rep','f-due','f-labels'];
   function uiState(){var sc={},cb=$('createbox'),f=null;Array.prototype.forEach.call(document.querySelectorAll('#items .col-b'),function(b){if(b.scrollTop)sc[b.dataset.col]=b.scrollTop});
     if(cb&&!cb.hidden){f={rel:$('f-rel').value,v:{}};FORM.forEach(function(k){f.v[k]=$(k).value})}
-    return {v:1,at:Date.now(),selRel:selRel===selAuto?'':selRel,filter:filter,special:special,type:typeFilter,xf:xf,query:query,tt:$('pane-tasks').dataset.tt||'items',open:Object.keys(openDetails).filter(function(k){return openDetails[k]}),unf:window.__ciUnf||{},float:floatId,cols:sc,form:f}}
+    return {v:1,at:Date.now(),selRel:selRel===selAuto?'':selRel,filter:filter,special:special,type:typeFilter,xf:xf,query:query,tt:$('pane-tasks').dataset.tt||'items',float:floatId,cols:sc,form:f}}
   function restoreUi(d){if(!d||d.v!==1)return;if(d.selRel)selRel=d.selRel;if(/^(open|review|done|all|archive)$/.test(d.filter||''))filter=d.filter;special=d.special||'';typeFilter=TYPE[d.type]?d.type:'';if(d.xf)['own','sev','pkg','src'].forEach(function(k){xf[k]=String(d.xf[k]||'')});
-    if(d.query){query=String(d.query);$('q').value=query}(d.open||[]).forEach(function(k){openDetails[k]=true});window.__ciUnf=Object.assign({},d.unf);if(/^(items|inbox|log|tools|diag|set)$/.test(d.tt||''))setTasksTab(d.tt);pendUi=d;step('view restored after a page update')}
+    if(d.query){query=String(d.query);$('q').value=query}if(/^(items|inbox|log|kb|tools|diag|set)$/.test(d.tt||''))setTasksTab(d.tt);pendUi=d;step('view restored after a page update')}
   function afterFirst(){if(!pendUi||!live.items||!live.releases)return;var d=pendUi;pendUi=null;
     if(d.form){$('createbox').hidden=false;fillSelect($('f-rel'),relMap(),d.form.rel||newTaskRel());FORM.forEach(function(k){if(d.form.v&&d.form.v[k]!=null)$(k).value=d.form.v[k]})}
     if(d.float&&items.some(function(x){return x.id===d.float})){floatId=d.float;renderFloat(true)}
@@ -92,14 +92,14 @@
     db=await window.claude.use('db');step('use db: '+(db?'ok':'null'));
     if(!db){noDb=true;canWrite=false;if(!cacheShown)setStatus(T('load.no_access'),T('load.no_access_hint'));else setSync(T('load.view_copy',{at:cacheAtText()}));return}
     try{perms=await withTimeout(window.claude.use('permissions'),3000)}catch(e){perms=null}
-    load();readMode();
+    load();kbStart();
     window.claude.use('downloads').then(function(d){downloadsApi=d;step('use downloads: '+(d?'ok':'null'))});
     window.claude.use('assets').then(function(a){assets=a;step('use assets: '+(a?'ok':'null'));if(!a||!a.list)return;
       try{if(document.hasStorageAccess)document.hasStorageAccess().then(function(v){step('storage access at load: '+v)},function(){step('storage access at load: error')});else step('storage access at load: n/a')}catch(e){}
       a.list().then(function(r){var n=0,diff=0,form='';((r&&r.assets)||[]).forEach(function(x){if(x&&x.id&&x.url){assetUrl[x.id]=x.url;n++;if(x.url!=='/_blob/'+x.id)diff++;if(!form)form=String(x.url).split(x.id).join('<id>').slice(0,120)}});
         step('assets list: '+n+' urls ('+diff+' differ from /_blob/<id>), form '+form);if(diff){blobProbed={};blobProbeN=0;renderAll()}},function(e){step('assets list failed: '+((e&&e.code)||'error'))})});
     startMirror();
-    window.claude.use('user').then(async function(u){if(!u){sinceStart();return}try{myId=await u.id();owns=await u.isOwner()}catch(e){}if($('pane-tasks').dataset.tt==='set')showNotes();
+    window.claude.use('user').then(async function(u){if(!u){sinceStart();return}try{myId=await u.id();owns=await u.isOwner()}catch(e){}if($('pane-tasks').dataset.tt==='kb')showNotes();
       if(!meKey()){var k='';try{if(await u.isOwner())k='{{j:OWNER_KEY}}';else k=USER_IDS[myId]||''}catch(e){}if(k){try{localStorage.setItem('{{LS}}_me',k)}catch(e){}$('me').value=k;renderInbox()}}
       sinceStart();
       try{var c=await u.can('data.write');step('can write: '+c);if(c===false){canWrite=false;setSync(T('load.view_only'))}}catch(e){}});

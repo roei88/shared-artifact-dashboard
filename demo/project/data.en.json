@@ -70,6 +70,7 @@
    "createdBy": "Noa"
   },
   "d03": {
+   "agent": true,
    "num": 3,
    "type": "task",
    "status": "doing",
@@ -917,21 +918,10 @@
    "who": "Noa",
    "by": "",
    "col": "items",
-   "itemId": "d01",
-   "key": "KITE-1",
-   "title": "Checkout button stays grey after coupon",
-   "action": "Work with agents: turned on",
-   "details": ""
-  },
-  "l28": {
-   "at": "@-1!",
-   "who": "Noa",
-   "by": "",
-   "col": "items",
-   "itemId": "d01",
-   "key": "KITE-1",
-   "title": "Checkout button stays grey after coupon",
-   "action": "Work with agents: turned off",
+   "itemId": "d03",
+   "key": "KITE-3",
+   "title": "Write the help page",
+   "action": "Given to Claude",
    "details": ""
   },
   "l29": {

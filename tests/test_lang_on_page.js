@@ -26,7 +26,7 @@ async function turned() {
     try {
       const p = await b.open({}), there = () => document.querySelectorAll('#items .card.item').length; await p.until(there);
       if (lang === 'en') { await p.click('#tt-set'); await p.click('#set-lang [data-v="he"]'); await p.until(() => document.documentElement.lang === 'he' && document.querySelectorAll('#items .card.item').length); }
-      await p.click('#tt-tools'); await sleep(300); await p.click('#tt-items'); await p.click('#relpanel .vb-pick');
+      if (!await p.run(() => document.querySelector('#tt-tools').offsetWidth)) await p.click('#tt-set'); await p.click('#tt-tools'); await sleep(300); await p.click('#tt-items'); await p.click('#relpanel .vb-pick');
       seen.push(await p.run(() => { const out = []; document.querySelectorAll('.page *, .vb-menu *').forEach(e => { if (e.closest('#diag,#set-lang,#bk2-list,#bk2-sum,#sync')) return; for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) out.push(n.data.trim()); for (const a of ['title', 'aria-label', 'placeholder', 'alt']) if (e.getAttribute(a)) out.push(a + '=' + e.getAttribute(a)); }); return out; }));
       ok(!p.errors.length, 'turned ' + lang + ': no page errors ' + (p.errors[0] || '')); await p.close();
     } finally { await b.close(); }
@@ -49,8 +49,8 @@ async function check(lang) {
     ok(Math.abs(m[0][rtl ? 1 : 0] - m[1][rtl ? 1 : 0]) <= 1, `${lang}: the versions menu starts where its button starts (${JSON.stringify(m)})`);
     await p.key('Escape', 27);
 
-    await p.click('#items [data-id="s1"] summary'); const card = await p.run(() => { const c = document.querySelector('#items [data-id="s1"]'), d = [...c.querySelectorAll('.ci-grid dd')].find(x => x.textContent === 'src/a.py:7'); return { text: c.textContent, where: d && d.dir, digits: (c.querySelector('.bidi-line') || {}).dir }; });
-    await p.click('#tt-log'); const log = await p.run(() => document.body.innerText);
+    await p.click('#items [data-id="s1"] .fl-open'); const card = await p.run(() => { const c = document.querySelector('#fl-back'), d = [...c.querySelectorAll('.ci-grid dd')].find(x => x.textContent === 'src/a.py:7'); return { text: c.textContent, where: d && d.dir, digits: (c.querySelector('.bidi-line') || {}).dir }; });
+    await p.key('Escape', 27); await p.click('#tt-log'); const log = await p.run(() => document.body.innerText);
     ok((lang === 'he' || !(card.text + log).includes(NOBODY)) && card.where === 'ltr' && !card.text.includes(t['card.opened_by'].replace('{name}', NOBODY)), `${lang}: "nobody was named" is not shown as a name; a file path reads left to right`);
     ok(card.digits === t['page.dir'], `${lang}: a line without letters follows the page (${card.digits})`);
     await p.close();
@@ -68,7 +68,7 @@ async function check(lang) {
     const count = () => p.run(() => window.__m.writes.filter(w => w[1] === 'log').length);
     for (const [k, id] of [['status'], ['type'], ['release'], ['sev'], ['owner'], ['due'], ['reporters', 'rep'], ['labels', 'lbl'], ['branch', 'br'], ['title']]) {
       const was = await count();
-      await p.run((id, v) => { const e = document.getElementById(id); e.focus(); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur(); }, `fl-e-${id || k}-s2`, String(change[k]));
+      await p.run((id, v) => { const e = document.getElementById(id); e.focus(); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur(); }, `e-${id || k}-s2`, String(change[k]));
       if (!await p.until(was => window.__m.writes.filter(w => w[1] === 'log').length > was, [was])) throw new Error('the page did not write ' + k);
     }
     const [byHand, action] = await p.run(() => { const l = window.__m.writes.filter(w => w[1] === 'log').map(w => w[3]); return [l.map(x => x.details), l[0].action]; });

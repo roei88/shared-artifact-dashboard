@@ -2,15 +2,17 @@
 
 ## 0.2.0 - not released yet
 
-- "Hand to Claude" on a task: a ready request to read, change and copy.
-- "Instructions for agents" in the settings, one text for each project. Only the owner of the board can write it.
-- "Work with agents", a switch for each project, off at first: "Done when" on a task, what was checked when it goes to review, why when it comes back and how many times, a filter "Ready to start", and a request to Claude that asks its questions first.
-- Requests of every version wait in one place: what holds up the most tasks first, then the oldest. Until now a request of another version was not shown.
+- One window for a task, to read and to edit. An empty field is one line that says what it is for, and a click opens it.
+- Checks ("How we know it is done") and choices are rows, with buttons to add and to remove and with undo; a pasted list becomes rows. A title and a next step stay one line. A line that is too long is never cut: the page says by how much, and keeps it until it is shorter. `board_write.py` has the same limits.
+- "Give to Claude" stands among the owners of a task: the person stays the owner, the card says "Dana, with Claude", and a ready request opens to read, change and copy.
+- Work that goes to review or comes back moves at once, and one question beside the board asks what was checked, or why it came back. It can be left without an answer. Claude's script requires both when the task has checks.
+- Four pages: tasks, waiting for you, project notes, change log. Backup, export and technical details are in the settings.
+- "Waiting for you": requests of every version, your tasks that are due, work to look at and notes to approve. Until now a request of another version was not shown.
+- Project notes: standing instructions that only the owner of the board can write, and notes that Claude proposes and a person approves. Up to three that fit go with a task, and one nobody confirmed for 90 days asks to be checked.
 - A request can hold choices with a suggestion. An answer frees the tasks that waited for it, and one given in a conversation is recorded with `decide`.
-- "What changed since your last visit": a line above the tasks with what others changed and which of your tasks are due soon, and a dot on each changed task. It can be turned off.
-- "Next step": one line on a task that moved to another person.
-- Project notes, for a project that works with agents: Claude proposes what a later task needs, a person approves, up to three that fit go with a task, and a note nobody confirmed for 90 days asks to be checked.
-- `board_write.py` moves a task that has "Done when" to review only with what was checked, and back only with a reason.
+- "What changed since your last visit": a line above the tasks with what others changed and which of your tasks are due soon, and a dot on each changed task.
+- "What next": one line on a task that moved to another person. A filter "Ready to start".
+- A long title on a card always shows its beginning, also in the other direction.
 - An existing board needs one more database rule, for `agent_notes`: see `references/publish-protocol.md`.
 
 ## 0.1.1 - 2026-12-27

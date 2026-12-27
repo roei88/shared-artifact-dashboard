@@ -54,7 +54,7 @@ A board built from its own copy of the source (`build_board.py --src <folder>`) 
 ## What to say in a ticket
 
 - Work done and pushed: `status: fixed` (for review) with `branch`, in one write. `fixed` without a branch means a decision is waiting: say which in the note.
-- The task has `accept` (done when): the script takes the move to review only with `proof` in the same change, and a move back from review only with `back`.
+- The task has `accept` (how we know it is done, one check of up to 200 characters in each line): the script takes the move to review only with `proof` in the same change, and a move back from review only with `back`.
 - The ticket moves to another person: `next`, one line with the details in it.
 - Something a later task needs and nobody can see in the code: propose a note (`learn`, with `--kb` for plan and verify), at most one or two for a task. `where` names what a reader checks before relying on it.
 - Someone must answer: create a `request` with choices that `blocks` the ticket. A note alone is not seen: closed cards do not show it.

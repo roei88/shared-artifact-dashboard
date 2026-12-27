@@ -3,7 +3,8 @@
   $('items').addEventListener('focusout',function(){setTimeout(function(){if(pendingRender&&!editing())renderItems()},60)});
   $('inbox').addEventListener('focusout',function(){setTimeout(function(){if(pendingPanel.inbox&&!editingIn('inbox'))renderInbox()},60)});
   $('relpanel').addEventListener('focusout',function(){setTimeout(function(){if(pendingPanel.relpanel&&!editingIn('relpanel'))renderRelPanel()},60)});
-  ['f-title','f-desc'].forEach(function(id){var e=$(id);e.value=drafts[id]||'';e.addEventListener('input',function(){saveDraft(id,e.value)})});
+  lineBox($('f-title'),function(){$('f-submit').click()});
+  ['f-title','f-desc'].forEach(function(id){var e=$(id);e.value=drafts[id]||'';e.addEventListener('input',function(){saveDraft(id,e.value)})});limitNote($('f-title'),'title',function(){return ''});
   tap($('tab-side'),function(){setTab('side')});
   $('keep-on').checked=keepOn();$('keep-on').addEventListener('change',function(){try{localStorage.setItem('{{LS}}_keep',this.checked?'on':'off');if(!this.checked){dropCache();localStorage.removeItem('{{LS}}_drafts')}}catch(e){}});
   (function(){var c=$('egg-on'),b=$('egg-run');c.checked=eggOn();c.addEventListener('change',function(){try{localStorage.setItem('{{LS}}_egg',c.checked?'on':'off')}catch(e){}if(!c.checked)eggs.stop()});tap(b,function(){eggs.run((EGG_RULES[0]||{}).id)})})();
@@ -37,7 +38,7 @@
     arrows(m,e)});
   window.addEventListener('resize',placePP);
   function setProj(id){if(id===curProj)return;curProj=id;try{localStorage.setItem('{{LS}}_proj',id)}catch(e){}selRel='';newRel=null;typeFilter='';special='';xf={own:'',sev:'',pkg:'',src:''};query='';var qq=$('q');if(qq)qq.value='';
-    var cb=$('createbox');if(cb)cb.hidden=true;if($('pane-tasks').dataset.tt==='set')showNotes();else readMode();refresh();toast(T('project.switched',{name:curP().name}))}
+    var cb=$('createbox');if(cb)cb.hidden=true;var tt=$('pane-tasks').dataset.tt;if(tt==='kb')showNotes();kbStart();refresh();toast(T('project.switched',{name:curP().name}))}
   function shrinkIcon(file){return new Promise(function(res,rej){var fr=new FileReader();fr.onerror=function(){rej(new Error('read'))};fr.onload=function(){var im=new Image();im.onerror=function(){rej(new Error('image'))};im.onload=function(){
       var S=96,c=document.createElement('canvas');c.width=S;c.height=S;var g=c.getContext('2d'),k=Math.max(S/im.width,S/im.height),w=im.width*k,h=im.height*k;g.drawImage(im,(S-w)/2,(S-h)/2,w,h);res(c.toDataURL('image/png'))};im.src=fr.result};fr.readAsDataURL(file)})}
   function projForm(q){var old=$('pp-form');if(old)old.remove();var isNew=!q;
@@ -74,7 +75,7 @@
     back.appendChild(f);document.body.appendChild(back);nm.focus()}
   $('flt-type').addEventListener('change',function(){typeFilter=this.value;renderAll()});
   $('flt-st').addEventListener('change',function(){filter=this.value;special='';renderAll()});
-  fillSelect($('flt-own'),Object.assign({'':T('filter.all')},OWN),'');fillSelect($('flt-sev'),Object.assign({'':T('filter.all')},SEV),'');fillSelect($('flt-pkg'),Object.assign({'':T('filter.all')},PKG),'');fillSelect($('flt-src'),Object.assign({'':T('filter.all')},SRC),'');
+  fillSelect($('flt-own'),Object.assign({'':T('filter.all')},OWN,{'+claude':T('person.claude')}),'');fillSelect($('flt-sev'),Object.assign({'':T('filter.all')},SEV),'');fillSelect($('flt-pkg'),Object.assign({'':T('filter.all')},PKG),'');fillSelect($('flt-src'),Object.assign({'':T('filter.all')},SRC),'');
   ['own','sev','pkg','src'].forEach(function(k){$('flt-'+k).addEventListener('change',function(){xf[k]=this.value;renderAll()})});
   /* on a phone the filters, the sorting and the view open under this button */
   (function(){var b=el('button','flt-btn');b.type='button';b.id='flt-btn';b.title=b.ariaLabel=T('page.filter_sort');b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','fbar');b.append(el('span','flt-ico'));$('q').after(b);
@@ -100,7 +101,7 @@
   $('addform').addEventListener('submit',async function(e){
     e.preventDefault();
     if(!canWrite||!db){$('f-result').textContent=T('form.not_saved_permission');return}
-    var title=$('f-title').value.trim();if(!title){$('f-title').focus();return}
+    var title=oneLine($('f-title').value).trim();if(!title||!fits('title',title,'')){$('f-title').focus();return}
     var btn=$('f-submit');btn.disabled=true;btn.textContent=T('common.saving');$('f-result').textContent='';
     try{
       var files=pending.length?await uploadAll(pending):[];var rel=$('f-rel').value;

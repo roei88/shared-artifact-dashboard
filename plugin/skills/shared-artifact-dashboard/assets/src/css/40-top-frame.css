@@ -4,7 +4,7 @@
 #pane-tasks .tpanel{display:none;padding-top:8px}
 #pane-tasks[data-tt="kb"] #lp-kb,#pane-tasks[data-tt="log"] #lp-log,#pane-tasks[data-tt="tools"] #lp-tools,#pane-tasks[data-tt="diag"] #lp-diag,#pane-tasks[data-tt="set"] #lp-set{display:block}
 #pane-tasks:not([data-tt="items"]) #items,#pane-tasks:not([data-tt="items"]) #since,#pane-tasks:not([data-tt="items"]) #f-result,#pane-tasks:not([data-tt="items"]) #view{display:none}
-#pane-tasks[data-tt="kb"] .tasks-actions,#pane-tasks[data-tt="log"] .tasks-actions,#pane-tasks[data-tt="tools"] .tasks-actions,#pane-tasks[data-tt="diag"] .tasks-actions{display:none}
+#pane-tasks:is([data-tt="kb"],[data-tt="log"],[data-tt="tools"],[data-tt="diag"]) .tasks-actions>:not(.set-btn){display:none}
 #lp-log #logwho{margin-bottom:6px;flex-wrap:wrap}
 #lp-log .log-row{padding-block:3px;font-size:.9rem}
 #lp-diag .diag{max-height:none}
@@ -21,27 +21,16 @@ details.mgr[open]>summary.mgr-btn{background:var(--brand-deep);color:var(--paper
 /* key and tags, status and the window button on one line; the title has the whole next line */
 .pane.tasks .card.item .title-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 6px}
 .pane.tasks .card.item .title-row .t{display:contents}
-.pane.tasks .card.item .fl-open{margin-block:-4px}
 .pane.tasks .card.item h3{font-size:.9rem;line-height:1.3;font-weight:600}
 .pane.tasks .card.item .key{font-size:.7rem}
 .pane.tasks .card.item .pill{font-size:.66rem;padding:0 6px;line-height:1.55}
 .pane.tasks .card.item .row.tight{gap:3px}
-/* closed card: the details link shares the last line with the tags, however long its text is */
-.pane.tasks .card.item:has(>details:not([open])){flex-flow:row wrap}
-.pane.tasks .card.item:has(>details:not([open]))>:is(.title-row,.answer,.nextl){flex:0 0 100%;min-width:0;box-sizing:border-box}
 .pane.tasks .card.item>.row.tight.small{min-height:17px;min-width:0}
-.pane.tasks .card.item:has(>details:not([open]))>.row.tight.small{flex:1 1 0}
 /* an open card is a column: there the same sizes would be heights */
-.pane.tasks .card.item:has(>details[open])>:not(details){flex:none}
-.pane.tasks .card.item[class]>details[open]{flex:none}
-.pane.tasks .card.item>details>summary{font-size:.7rem}
-.pane.tasks .card.item>details:not([open]){margin-inline-start:auto;align-self:flex-end;line-height:1.55}
-.pane.tasks .card.item>details[open]{border-top:1px dashed var(--line);padding-top:4px;font-size:.9rem}
-.pane.tasks .card.item .nextl{font-size:.76rem;line-height:1.4;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pane.tasks .card.item.is-open .nextl,.fl-card .nextl{white-space:normal!important}
+.pane.tasks .card.item .nextl{font-size:.76rem;line-height:1.4;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pane.tasks .card.item .answer{font-size:.74rem;padding:3px 7px;line-height:1.4}
 .pane.tasks .card.item .answer.clamp{max-height:4.3em}
-.pane.tasks .card.mini:not(.is-open) .answer{max-height:2.9em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 55%,transparent)}
-.pane.tasks .card.mini:not(.is-open)>button.link{display:none}
+.pane.tasks .card.item .answer{max-height:2.9em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 55%,transparent)}
 .pane.tasks .card.item>button.link{font-size:.7rem}
 .pane.tasks .card.is-done{opacity:.8}
 .board{gap:8px;grid-template-columns:repeat(4,minmax(190px,1fr))}

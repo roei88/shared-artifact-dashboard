@@ -93,7 +93,7 @@ const [skill, out] = process.argv.slice(2), { launch, loadData, sleep } = requir
         await p.until(() => document.querySelectorAll('#items .card.item').length);
         if (!less) await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });
         const set = async (field, value) => {
-          await p.run(i => { const s = document.querySelector('#items [data-id="' + i + '"] summary'); if (s) s.click(); }, id);  // a card makes its fields when it opens
+          await p.run(i => { const s = document.querySelector('#items [data-id="' + i + '"] .fl-open'); if (s) s.click(); }, id);  // a task makes its fields when it opens
           if (!await p.run((f, i) => !!document.getElementById('e-' + f + '-' + i), field, id)) throw new Error(lang + ' ' + rule.id + ': no control for ' + id);
           await p.select('#e-' + field + '-' + id, value);
         };

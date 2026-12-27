@@ -17,7 +17,6 @@
 .pane.side .rel-panel>.verbar{border:1px solid var(--line);box-shadow:none}.verbar>*,.verbar .vb-ico{border-color:var(--line)}
 .ltab{font-weight:600}.ltab[aria-selected="true"]{color:var(--ink);font-weight:700;border-color:var(--brand)}
 .pane.tasks .card.item .title-row>.pill:not(.st-fixed){background:none;color:var(--ink-soft)}
-.pane.tasks .card.item>details>summary{font-weight:600}
 .tasks-head{border-bottom:0}
 /* dark: charcoal with a touch of green, panels one step lighter than the ground, and green for what can be pressed. No fields of colour: the stage is a line over its column.
    A card has a thin frame, and the colour of its severity at its side */
@@ -26,7 +25,7 @@
 .pane,.tasks-head,.tasks-head .thead{background:var(--paper)}.pane{border:1px solid var(--line)!important}
 .col{background:#171b19!important;border:1px solid var(--line);border-top:2px solid var(--s1)}.col:nth-child(2){border-top-color:var(--s2)}.col:nth-child(3){border-top-color:var(--s3)}.col:nth-child(4){border-top-color:var(--s4)}
 .pane.tasks .card.item{background:var(--paper)!important;border:1px solid var(--line)!important;border-inline-start:4px solid #4a5650!important}.pane.tasks .card.item[data-sev="1"]{border-inline-start-color:var(--tomato)!important}.pane.tasks .card.item[data-sev="2"]{border-inline-start-color:var(--orange)!important}.pane.tasks .card.item[data-sev="3"]{border-inline-start-color:var(--yolk)!important}
-#items .card.item:is(:hover,.is-open){background:var(--chip)!important}
+#items .card.item:hover{background:var(--chip)!important}
 .ovr-top .hero-txt h1,.ltab[aria-selected="true"]{color:var(--brand-deep)}.ltab[aria-selected="true"]{border-color:var(--orange)}
 button:not(.ltab),.btn{border-color:var(--line)}button.primary,.tasks-actions .create,button.opt[aria-pressed="true"]{background:var(--brand-deep)!important;border-color:var(--brand-deep)!important;color:#14210f!important}
 .pill.sev1,.pill.late,.pill.sev2{color:#2a0d07}.pill.st-fixed,.verbar .vb-pct{background:var(--chip);color:var(--brand-deep)}

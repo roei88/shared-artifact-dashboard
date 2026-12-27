@@ -2,7 +2,7 @@
   function describe(before,data){
     return Object.keys(data).filter(function(k){return k!=='updatedAt'&&FIELD[k]}).map(function(k){
       var f=FIELD[k],map=f[1],a=before?before[k]:undefined,b=data[k];
-      function show(v){if(k==='archived')return v?T('common.yes'):T('common.no');if(k==='due'||k==='targetDate')return v?fmtDate(v):T('common.none');if(k==='release')return relName(v);if(k==='labels')return (v||[]).join(', ')||'-';if(k==='blockedBy')return keysText(blockDocs(v))||'-';if(k==='files')return T('count.files',{n:(v||[]).length});if(k==='options')return optsOf({options:v}).map(function(o){return o.label}).join(' / ')||'-';if(map)return map[v]||v||'-';var t=String(v==null?'':v);return t.length>60?t.slice(0,60)+'...':(t||'-')}
+      function show(v){if(k==='archived'||k==='agent')return v?T('common.yes'):T('common.no');if(k==='due'||k==='targetDate')return v?fmtDate(v):T('common.none');if(k==='release')return relName(v);if(k==='labels')return (v||[]).join(', ')||'-';if(k==='blockedBy')return keysText(blockDocs(v))||'-';if(k==='files')return T('count.files',{n:(v||[]).length});if(k==='options')return optsOf({options:v}).map(function(o){return o.label}).join(' / ')||'-';if(map)return map[v]||v||'-';var t=String(v==null?'':v);return t.length>60?t.slice(0,60)+'...':(t||'-')}
       return T('log.change',{field:f[0],old:show(a),new:show(b)});
     }).join(' · ');
   }
@@ -25,18 +25,19 @@
   async function patch(col,id,data,action,opt){
     if(!canWrite||!db){toast(T('msg.no_connection'));return false}
     var g=col==='items'&&data.status&&gateOf(allItems.filter(function(x){return x.id===id})[0],data.status);
-    if(g){var add=await gate(allItems.filter(function(x){return x.id===id})[0],g);if(!add){var ae=document.activeElement;if(ae)ae.blur();refresh();return false}Object.assign(data,add)}
     var quiet=!!(opt&&opt.quiet),cur=(col==='items'?allItems:allReleases).filter(function(x){return x.id===id})[0];
     if(!cur){toast(T('msg.gone'),9000);return false}
     /* the next step was written for whoever had the task, or for this round of work */
     if(col==='items'&&cur.next&&!('next' in data)&&((data.owner&&data.owner!==cur.owner)||(data.status&&data.status!==cur.status&&(data.status==='fixed'||!OPEN[data.status]))))data.next='';
+    /* each return is a line, also before anybody said why: they are counted */
+    if(g==='back')data.back=(cur.back?cur.back+'\n':'')+'-';
     if(!quiet)data.updatedAt=stampAfter(cur);
     var details=describe(cur,data);
     remember(col,id,data,cur);
     if(col==='items'&&!('archived' in data)&&!quiet)sticky[id]=viewKey();
     if(!quiet)logEvent(action||T('action.updated'),col,cur,details);
     refresh();if(!quiet)scheduleMirror();
-    eggCheck(col,cur,data);
+    eggCheck(col,cur,data);if(g)askAfter(id,g);
     try{await inOrder(col+'/'+id,function(){return sendUpdate(col,id,data)});acked(col,id,data);setTimeout(function(){if((lsGet()[col]||{})[id])scheduleRefresh()},ACK_MS+500);return true}
     catch(e){step('update '+col+' '+saveFailed(col,id,e));scheduleRefresh();return false}
   }

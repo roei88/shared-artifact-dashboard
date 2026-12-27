@@ -18,7 +18,7 @@ async function check(lang, example) {
     python(S('board_write.py'), 'plan', '--config', config, '--request', f('request.json'), '--items', f('items1'), '--log', f('log1'), '--releases', f('releases1'), '--out', f('plan.json'));
     const ops = JSON.parse(fs.readFileSync(f('plan.json'), 'utf8')).ops;
     await p.run(ops => window.__m.apply(ops), ops);
-    const seen = await p.until((s, d, b) => { const t = document.querySelector('#items').textContent; return t.includes('Found on the way') && t.includes('PRJ-6') && t.includes(b) && document.querySelector('#items [data-id="s1"]').textContent.includes(s) && [...document.querySelectorAll('#items [data-id="s2"] .pill')].some(x => x.textContent === d); }, [t['status.fixed'], dana, t['card.blocked'].replace('{keys}', 'PRJ-2')]);
+    const seen = await p.until((s, d, b) => { const t = document.querySelector('#items').textContent; return t.includes('Found on the way') && t.includes('PRJ-6') && t.includes(b) && document.querySelector('#items [data-id="s1"]').textContent.includes(s) && [...document.querySelectorAll('#items [data-id="s2"] .pill')].some(x => x.textContent === d); }, [t['status.fixed'], t['agent.with'].replace('{name}', dana), t['card.blocked'].replace('{keys}', 'PRJ-2')]);
     const twice = await p.run(ops => { try { window.__m.apply(ops); return 'accepted'; } catch (e) { return e.message; } }, ops);
     await p.click('#tt-log'); const line = t['log.change'].replace('{field}', t['field.status']).replace('{old}', t['status.new']).replace('{new}', t['status.fixed']), log = await p.run((s, a) => document.body.innerText.includes(s) && document.body.innerText.includes(a), line, t['action.taken_over']);
     dump(await p.run(() => window.__m.store), '2');

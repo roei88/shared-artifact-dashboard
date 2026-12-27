@@ -24,11 +24,11 @@ Optional per change: "action" (the verb in the log). Moving to the archive needs
 "claim" starts work on a task: in progress, with that owner. It is refused when someone already has the task; "takeover": true takes it anyway.
 `list` prints the open tasks, one per line, and writes nothing. --free: only what `claim` would accept, for nobody in particular or for --owner,
 and that no open task blocks.
-"accept" says when the task is done, one check on each line. A task that has it goes to review only with "proof" in the same change (what was
-checked, how and what came out; what was not checked), and comes back from review only with "back", one line that says why.
+"accept" says when the task is done, one check on each line of up to 200 characters. A task that has it goes to review only with "proof" in the same change (what was
+checked, how and what came out; what was not checked), and comes back from review only with "back", one line of up to 200 characters that says why.
 "blockedBy" (in set, append or create) is a list of keys: ["PRJ-2"]. It is stored as document ids.
 "next" is the next step, one line of up to 120 characters for whoever has the task now. An open task that moves from one person to another needs it.
-A question for a person is a task of type "request", one question in each. "options" gives 2 to 4 choices, "rec" says which one you suggest and why, and
+A question for a person is a task of type "request", one question in each. "options" gives 2 to 6 choices, "rec" says which one you suggest and why, and
 "blocks" (in create only) names the tasks that wait for the answer:
     { "create": {"type": "request", "title": "Which plan do we start with?", "owner": "dana", "options": [{"label": "Monthly", "means": "..."},
       {"label": "Yearly", "means": "..."}], "rec": "Monthly: easy to change later", "blocks": ["PRJ-5"]} }
@@ -42,7 +42,7 @@ note that turned out wrong. `notes` prints the approved ones; --all also those t
 import argparse, datetime as dt, json, os, re, secrets, sys, time
 from board_config import enums, fill, find_board, load_config, load_docs, load_lang, read_json, use_source
 
-LOGGED = ('status', 'sev', 'owner', 'type', 'release', 'reporters', 'note', 'due', 'archived', 'answer', 'files', 'title', 'desc', 'labels', 'branch', 'blockedBy', 'accept', 'proof', 'back', 'next', 'options', 'rec')
+LOGGED = ('status', 'sev', 'owner', 'agent', 'type', 'release', 'reporters', 'note', 'due', 'archived', 'answer', 'files', 'title', 'desc', 'labels', 'branch', 'blockedBy', 'accept', 'proof', 'back', 'next', 'options', 'rec')
 TEXT = ('note', 'desc', 'answer', 'accept', 'proof', 'back', 'rec')
 ENUM = ('type', 'status', 'owner', 'pkg', 'source')
 SETTABLE = set(LOGGED) | {'pkg', 'source', 'screen', 'device'}
@@ -50,7 +50,7 @@ OPEN, FREE = ('new', 'approved', 'doing', 'fixed'), ('new', 'approved')  # the s
 OPS_MAX = 50
 NOTE = {'title': 120, 'text': 800, 'when': 200, 'where': 300}  # as KBF on the page
 NOTE_DAYS = 90
-NEXT = 120
+LIMITS = {'title': 200, 'next': 120, 'accept': 200, 'back': 200}  # characters of one line; LIM in assets/src/js/35-rows.js is the same
 
 
 class Bad(Exception):
@@ -136,7 +136,7 @@ class Planner:
         nums += [int(m.group(1)) for d in self.log.values() if (m := rx.match(str(d['data'].get('key') or '')))]
         return max(nums, default=0) + 1
 
-    def check(self, k, v, where):
+    def check(self, k, v, where, old=''):
         if k == 'archived' and not self.allow_archive:
             raise Bad(f'{where}: moving to the archive needs --allow-archive')
         if k not in SETTABLE:
@@ -157,16 +157,20 @@ class Planner:
             raise Bad(f'{where}: empty title')
         if k == 'reporters' and (type(v) is not int or v < 1):
             raise Bad(f'{where}: reporters must be a positive number')
-        if k == 'archived' and type(v) is not bool:
-            raise Bad(f'{where}: archived must be true or false')
+        if k in ('archived', 'agent') and type(v) is not bool:
+            raise Bad(f'{where}: {k} must be true or false')
         if k == 'labels' and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
             raise Bad(f'{where}: labels must be a list of texts')
-        if k == 'options' and v and not (isinstance(v, list) and 2 <= len(v) <= 4 and all(isinstance(o, dict) and set(o) <= {'label', 'means'} and isinstance(o.get('label'), str)
+        if k == 'options' and v and not (isinstance(v, list) and 2 <= len(v) <= 6 and all(isinstance(o, dict) and set(o) <= {'label', 'means'} and isinstance(o.get('label'), str)
                                          and 0 < len(o['label'].strip()) <= 60 and isinstance(o.get('means', ''), str) and len(o.get('means', '')) <= 200 for o in v)
                                          and len({o['label'].strip().casefold() for o in v}) == len(v)):
-            raise Bad(f'{where}: options are 2 to 4 different choices, {{"label": up to 60 characters, "means": up to 200}}. "Something else" is always there, do not add it')
-        if k == 'next' and (not isinstance(v, str) or len(v) > NEXT or '\n' in v):
-            raise Bad(f'{where}: next is one line of up to {NEXT} characters')
+            raise Bad(f'{where}: options are 2 to 6 different choices, {{"label": up to 60 characters, "means": up to 200}}. "Something else" is always there, do not add it')
+        if k in ('title', 'next') and (not isinstance(v, str) or len(v) > LIMITS[k] or len(v.splitlines()) > 1):
+            raise Bad(f'{where}: {k} is one line of up to {LIMITS[k]} characters')
+        if k in ('accept', 'back') and isinstance(v, str):  # what was there before is left alone
+            long = [x for x in v.splitlines() if len(x) > LIMITS[k] and x not in str(old or '').splitlines()]
+            if long:
+                raise Bad(f'{where}: a line of {k} has {len(long[0])} characters, the most is {LIMITS[k]}. One thing in each line; the detail belongs in "note": {long[0][:60]!r}')
         if k == 'files' and not (isinstance(v, list) and all(isinstance(x, dict) and re.match(r'^[0-9a-f]{32}$', str(x.get('id'))) for x in v)):
             raise Bad(f'{where}: files must be a list of {{id, name, type}} with the 32-character asset id')
         if k in TEXT + ('title', 'branch', 'screen', 'device') and not isinstance(v, str):
@@ -174,7 +178,7 @@ class Planner:
 
     def show(self, k, v):
         """the same wording the page writes in its own log entries"""
-        if k == 'archived':
+        if k in ('archived', 'agent'):
             return self.t['common.yes' if v else 'common.no']
         if k == 'due':
             return fill(self.t, 'format.date', d=v[8:10], m=v[5:7], y=v[:4], yy=v[2:4]) if v else self.t['common.none']
@@ -226,7 +230,7 @@ class Planner:
                 had = blocked_ids(cur) if k == 'blockedBy' else list(cur.get(k) or [])
                 new[k] = had + [x for x in v if x not in had]
         for k, v in new.items():
-            self.check(k, v, key)
+            self.check(k, v, key, cur.get(k))
         if all(cur.get(k) == v for k, v in new.items()):
             raise Bad(f'{key}: nothing changes, it already has these values')
         was, to = cur.get('status'), new.get('status')
@@ -304,7 +308,7 @@ class Planner:
             raise Bad(f'{key}: {taken}. Choose another task; "takeover": true only if the person asked for it or that work has stopped')
         if self.blockers(cur):
             self.warn.append(f'{key}: it is blocked by {self.blockers(cur)}, which is not finished; tell the person before you start')
-        return self.write(key, i, {'status': 'doing', 'owner': owner}, self.t['action.taken_over'] if taken else self.t['action.claimed'])
+        return self.write(key, i, {'status': 'doing', 'owner': owner, 'agent': True}, self.t['action.taken_over'] if taken else self.t['action.claimed'])
 
     def open_tasks(self, owner=None, free=False):
         """one line per open task, the most severe first and then by due date. free: what claim() accepts, for this owner or for anyone, and nothing blocks"""

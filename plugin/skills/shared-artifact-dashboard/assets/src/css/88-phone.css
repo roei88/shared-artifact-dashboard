@@ -29,9 +29,9 @@ input:not([type=checkbox],[type=radio],[type=file]),#q,select,textarea{font-size
 @media (min-width:1000px) and (max-width:1179px){.thead .ltabs{flex:0 0 auto!important;gap:8px}.thead .ltab{font-size:.84rem!important}.flt-btn{display:none!important}.fbar,.flt-open .fbar{display:flex;flex-wrap:nowrap}.fbar>.fdd{flex:1 1 0}.sgrp{flex:1.2 1 0}.sgrp .glbl{display:none}}
 /* a small phone: the button says "+" */
 @media (max-width:350px){.tasks-actions{gap:6px}.tasks-actions .create{padding:0 8px!important;font-size:.76rem!important}}
-/* a phone: the technical details open from the settings, one column fills most of the screen and the next one peeks in, and the title of an open task has a line of its own */
-@media (max-width:600px){#tt-diag,#log-count{display:none}
+/* a phone: one column fills most of the screen and the next one peeks in */
+@media (max-width:600px){#log-count{display:none}
 #items .board{grid-template-columns:repeat(4,84%);scroll-snap-type:x proximity}#items .col{scroll-snap-align:center}
-#fl-back .fl-head .fl-title{order:5;flex:1 1 100%;font-size:1.1rem}#fl-back .fl-head{gap:8px}#fl-back .fl-hand{margin-inline-start:auto;height:40px;padding:0 9px;font-size:.78rem}#fl-back .fl-x{width:40px;height:40px}
+#fl-back .fl-head{gap:8px}.tw-props,.tw-more .grid{grid-template-columns:1fr 1fr}.tw-prop select,.tw-prop input{height:40px}.tw button.link{min-height:36px}#fl-back .fl-x{width:40px;height:40px}
 .pane.side .rel-panel>.verbar{border-radius:12px;padding:6px}}
-@media (max-width:350px){.ltabs:has(#tt-kb:not([hidden])) .ltab{font-size:.63rem!important;padding:0 1px!important}}
+

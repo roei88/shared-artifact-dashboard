@@ -21,6 +21,7 @@ It does not imitate: assets, downloads, the Google Docs copy, access rules, the 
 ## Worth covering when you touch the area
 
 - Data: two people edit the same text; an item deleted while open; numbers after a delete; a version template that fails half way; project switch.
+- One line and rows: Enter, a pasted list, undo, a line that is too long, an old long line, leaving in the middle.
 - Menus: open menu during resize and data updates; Escape; focus returns.
 - Files: preview, viewer keys, no links that open a new tab.
 - Layout: 1280, 1440, 1600, 1920, 390; light and dark; contrast 4.5:1.

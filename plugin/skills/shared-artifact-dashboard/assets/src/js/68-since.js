@@ -3,7 +3,6 @@
      A visit begins when the page loads, or when the person comes back after ten minutes. What changes in front of their eyes is not news.
      Kept in this browser only: {{LS}}_seen = {project id: the moment up to which all was seen, ' due': the day the coming due dates were put away}. */
   var AWAY=600000,visitAt=now(),leftAt=0,sinceReady=false,sinceShown=false,sinceSig='',NEWS={},newsOf='',newsAny=false;
-  function sinceOn(){try{return localStorage.getItem('{{LS}}_since')!=='off'}catch(e){return false}}
   function seenAll(){try{return JSON.parse(localStorage.getItem('{{LS}}_seen')||'{}')||{}}catch(e){return {}}}
   function seen(k,v){var o=seenAll();o[k]=v;try{localStorage.setItem('{{LS}}_seen',JSON.stringify(o))}catch(e){}}
   function myEntry(e){return !!(e.by&&e.by===myId)||!!(meKey()||idName(myId))&&whoOf(e)===meName()}
@@ -16,7 +15,7 @@
   function sinceRow(i,name,what){var b=el(i?'button':'div','since-row'),n=el('b',null,name);n.dir='auto';b.append(n,el('span','small muted',what));if(i)tap(b,function(){openFloat(i)});return b}
   function renderSince(){
     var box=$('since'),was=newsOf;NEWS={};
-    if(!sinceReady||!liveFresh.log||!liveFresh.items||!sinceOn()){box.hidden=true;return}
+    if(!sinceReady||!liveFresh.log||!liveFresh.items){box.hidden=true;return}
     if(was&&was!==curProj&&!newsAny)seen(was,now());newsOf=curProj;
     var S=seenAll(),from=S[curProj];if(!from){from=visitAt;seen(curProj,from)}
     var L=newsList(from),D=S[' due']===today()?[]:dueSoon(),find=function(id){return items.filter(function(i){return i.id===id})[0]};newsAny=!!L.length;
@@ -35,4 +34,3 @@
   document.addEventListener('visibilitychange',function(){
     if(document.visibilityState==='hidden'){leftAt=Date.now();if(sinceReady&&liveFresh.log&&newsOf===curProj&&!newsAny)seen(curProj,now())}
     else if(leftAt&&Date.now()-leftAt>AWAY){visitAt=now();if(sinceReady)renderAll()}});
-  (function(){var c=$('set-since');c.checked=sinceOn();c.addEventListener('change',function(){try{localStorage.setItem('{{LS}}_since',c.checked?'on':'off')}catch(e){}if(c.checked)seen(curProj,now());renderAll()})})();

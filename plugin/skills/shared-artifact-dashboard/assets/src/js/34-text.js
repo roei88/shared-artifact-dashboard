@@ -19,15 +19,21 @@
     function done(v){document.removeEventListener('keydown',key2,true);back.remove();try{if(prev&&prev.focus&&document.contains(prev))prev.focus({preventScroll:true})}catch(e){}res(v)}
     function key2(e){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done('')}else if(e.key==='Tab'){var n=bs.indexOf(document.activeElement);e.preventDefault();bs[(n+(e.shiftKey?bs.length-1:1))%bs.length].focus()}}
     document.addEventListener('keydown',key2,true);document.body.appendChild(back);bs[0].focus()})}
-  function textField(i,k,id,label,action,extra){var multi=!!LTEXT[k],dk='c:'+i.id+':'+k,dr=drafts[dk],cur=String(i[k]||''),base=cur,l=document.createElement('label');l.htmlFor=id;l.textContent=label;
-    var t=document.createElement(multi?'textarea':'input');if(!multi)t.type='text';t.id=id;t.dir='auto';t.value=cur;
-    function commit(){var v=multi?t.value:t.value.trim();if(k==='title'&&!v){t.value=base;saveDraft(dk,'');return}var b=base;base=v;saveText(i,k,v,b,action,extra?extra():null)}
+  function textField(i,k,id,label,action,extra){var multi=!!LTEXT[k],dk='c:'+i.id+':'+k,dr=drafts[dk],cur=String(i[k]||''),base=cur,l=el('label',null,label),t=el('textarea');l.htmlFor=t.id=id;t.dir='auto';t.value=cur;
+    function commit(){var v=multi?t.value:oneLine(t.value).trim();if(k==='title'&&!v){t.value=base;saveDraft(dk,'');return}
+      /* too long: it stays in the field and as a draft */
+      if(!allFit(k,v,base)){notSaved(l,T('rows.shorten'));saveDraft(dk,{v:t.value,b:base,t:Date.now()});return}notSaved(l,'');var b=base;base=v;saveText(i,k,v,b,action,extra?extra():null)}
     t.addEventListener('input',function(){saveDraft(dk,t.value===base?'':{v:t.value,b:base,t:Date.now()})});t.addEventListener('change',commit);l.appendChild(t);
-    if(dr&&typeof dr==='object'&&dr.v!==cur){t.value=dr.v;base=dr.b;var n=el('span','draft-note',T('draft.unsaved'));var s=el('button','link',T('common.save')),x=el('button','link',T('common.delete'));tap(s,function(e){e.preventDefault();commit()});tap(x,function(e){e.preventDefault();saveDraft(dk,'');t.value=cur;base=cur;n.remove()});n.appendChild(s);n.appendChild(x);l.appendChild(n)}
+    if(dr&&typeof dr==='object'&&dr.v!==cur){t.value=dr.v;base=dr.b;draftNote(l,commit,function(){saveDraft(dk,'');t.value=cur;base=cur;renderFloat(true)})}
+    if(!multi){lineBox(t,function(){t.blur()});limitNote(t,k,function(){return base})}
     return l}
+  function draftNote(l,save,drop){var n=el('span','draft-note',T('draft.unsaved')),s=el('button','link',T('common.save')),x=el('button','link',T('common.delete'));tap(s,function(e){e.preventDefault();save()});tap(x,function(e){e.preventDefault();n.remove();drop()});n.append(s,x);l.appendChild(n)}
   function freshOf(i){return allItems.filter(function(x){return x.id===i.id})[0]||i}
   function addFiles(i,up){return patch('items',i.id,{files:(freshOf(i).files||[]).concat(up)},T('action.files_added'))}
   function saveLabels(i,mine){var was=labelsOf(i),cur=labelsOf(freshOf(i));return patch('items',i.id,{labels:mergeList(was,mine,cur)})}
   /* each line of free text follows its own language: a line with Hebrew runs right to left, an English one left to right, one without letters like the page */
-  function bidiP(cls,text){var p=el('p',cls);String(text).split('\n').forEach(function(t){var s=el('span','bidi-line',t);s.dir=/[\u0590-\u08ff]/.test(t)?'rtl':/[A-Za-z]/.test(t)?'ltr':RTL?'rtl':'ltr';p.appendChild(s)});return p}
+  /* a title follows its first letter */
+  function titleDir(t){var m=/[A-Za-z\u0590-\u08ff]/.exec(t);return dirOf(m?m[0]:'')}
+  function dirOf(t){return /[\u0590-\u08ff]/.test(t)?'rtl':/[A-Za-z]/.test(t)?'ltr':RTL?'rtl':'ltr'}
+  function bidiP(cls,text){var p=el('p',cls);String(text).split('\n').forEach(function(t){var s=el('span','bidi-line',t);s.dir=dirOf(t);p.appendChild(s)});return p}
 

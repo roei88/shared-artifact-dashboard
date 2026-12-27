@@ -3,7 +3,7 @@
    A colour means a stage or a severity, never decoration; to change the look, change these two lists. The other look is in 86-editor.css */
 :root{--start:left;--end:right;--cloth:#1f6f86;--brand:#3557e8;--brand-deep:#1c37b0;--tomato:#c4213b;--yolk:#ffd23f;--orange:#f2893a;--ink:#211d1b;--ink-soft:#5d5652;--paper:#fff;--paper-warm:#fafaf9;--rule:#dcd8d4;--chip:#f1efec;--line:#dfdbd7;--on-brand:#fff;--on-yolk:#2e2300;--app-bg:#fff;--c1:#fde0d7;--c2:#f6ecae;--c3:#d5e8f3;--c4:#d8ebcb;--head:"Secular One","Assistant","Segoe UI",Arial,system-ui,sans-serif;--display:"Assistant",Arial,system-ui,sans-serif;--text:"Assistant",Arial,system-ui,sans-serif;--r:14px}
 .dk{--cloth:#4fb3b5;--brand:#79c95a;--brand-deep:#a6e08c;--tomato:#ff7a62;--yolk:#ffcf5c;--orange:#ffa95a;--ink:#e2e8e4;--ink-soft:#9aa8a1;--paper:#1c211e;--paper-warm:#202622;--rule:#2e3732;--chip:#252c28;--line:#2e3732;--on-brand:#0f1716;--on-yolk:#2a1d00;--app-bg:#121513;color-scheme:dark}
-[dir=rtl]{--start:right;--end:left}
+html[dir=rtl]{--start:right;--end:left}
 body{color:var(--ink);font-family:var(--text);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased;font-synthesis:none;min-height:100%;overflow:hidden;background:var(--app-bg)}
 .page{position:relative;z-index:1}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;line-height:1.15}

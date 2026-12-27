@@ -19,14 +19,14 @@
   try{var sb0=localStorage.getItem('{{LS}}_sort');if(/^(manual|key|urgency|sev|due|updated)$/.test(sb0||''))sortBy=sb0}catch(e){}
   var MIRROR_DOC='{{j:MIRROR}}', mcpApi=null, mirrorTimer=null, mirrorBusy=false;
   var diagState={start:new Date().toISOString(),steps:[]};
-  var openDetails={}, sticky={}, pendingRender=false, logWho='';
+  var sticky={}, pendingRender=false, logWho='';
   function viewKey(){return [filter,special,typeFilter,xf.own,xf.sev,xf.pkg,xf.src,selRel,query,view].join('|')}
   function xfVal(i,k){return k==='own'?(i.owner||'none'):k==='sev'?String(i.sev||3):k==='pkg'?(i.pkg||'general'):(i.source||'other')}
   function xfCount(){return ['own','sev','pkg','src'].filter(function(k){return !!xf[k]}).length}
   function editingIn(id){var ae=document.activeElement,box=$(id);return !!(ae&&box&&box.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))}
   function editing(){return editingIn('items')}
 
-  var pendingPanel={inbox:false,relpanel:false};var inboxSeg='wait';try{inboxSeg=localStorage.getItem('{{LS}}_inbox_seg')==='done'?'done':'wait'}catch(e){}
+  var pendingPanel={inbox:false,relpanel:false};var inboxSeg='wait';try{inboxSeg={others:'others',done:'done'}[localStorage.getItem('{{LS}}_inbox_seg')]||'wait'}catch(e){}
   var drafts=(function(){try{return JSON.parse(localStorage.getItem('{{LS}}_drafts')||'{}')}catch(e){return {}}})();
   Object.keys(drafts).forEach(function(k){var d=drafts[k];if(d&&typeof d==='object'&&Date.now()-(d.t||0)>1209600000)delete drafts[k]});
   function saveDraft(k,v){if(v)drafts[k]=v;else delete drafts[k];if(keepOn())try{localStorage.setItem('{{LS}}_drafts',JSON.stringify(drafts))}catch(e){}}

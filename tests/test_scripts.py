@@ -1,5 +1,5 @@
 """Tests of the Python scripts.   py -m unittest discover -s tests"""
-import contextlib, copy, datetime as dt, io, json, os, shutil, subprocess, sys, tempfile, time, unittest
+import contextlib, copy, datetime as dt, io, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +22,7 @@ def docs(col, version=4):
 
 class Write(unittest.TestCase):
     config, updated, details = CONFIG, 'Updated', 'Status: To do → In review · Branch: - → fix/login #7'
-    claimed, taken_over = ('Taken', 'Status: To do → In progress'), ('Taken over', 'Owner: Omer → Dana')
+    claimed, taken_over = ('Taken', 'Status: To do → In progress · With Claude: No → Yes'), ('Taken over', 'Owner: Omer → Dana')
     blocked, waits = 'Blocked by: - → PRJ-2, PRJ-3', 'To do (Blocked by PRJ-2)'
     listed = ['PRJ-1 | To do | High | Dana | - | Login button does nothing on slow networks',
               'PRJ-4 | To do | Medium | Omer | 2026-03-02 | Decide the scope of version 1.1']
@@ -118,7 +118,7 @@ class Write(unittest.TestCase):
 
     def test_claim(self):
         up, log = self.plan({'claim': 'PRJ-1', 'owner': 'dana'})['ops']
-        self.assertEqual(up, {'op': 'update', 'path': 'items/s1', 'ifVersion': 4, 'data': {'status': 'doing', 'updatedAt': '2026-03-01T10:20:30.123Z'}})
+        self.assertEqual(up, {'op': 'update', 'path': 'items/s1', 'ifVersion': 4, 'data': {'status': 'doing', 'agent': True, 'updatedAt': '2026-03-01T10:20:30.123Z'}})
         self.assertEqual((log['data']['action'], log['data']['details'], log['data']['itemId']), (*self.claimed, 's1'))
         for nobody in ('none', '', None):
             self.items['s1']['data'].update(owner=nobody, status='approved')
@@ -150,12 +150,21 @@ class Write(unittest.TestCase):
         self.items['s1']['data'].update(status='new', archived=False)
         self.refused('twice', {'claim': 'PRJ-1', 'owner': 'dana'}, {'key': 'PRJ-1', 'set': {'sev': 1}})
 
+    def test_the_page_has_the_same_limits(self):
+        js = Path(SKILL, 'assets/src/js/35-rows.js').read_text(encoding='utf-8')
+        page = {k: int(v) for k, v in re.findall(r'(\w+):(\d+)', re.search(r'LIM=\{([^}]*)\}', js)[1])}
+        src = Path(SCRIPTS, 'board_write.py').read_text(encoding='utf-8')
+        script = {k: int(v) for k, v in re.findall(r"'(\w+)': (\d+)", re.search(r'LIMITS = \{([^}]*)\}', src)[1])}
+        self.assertEqual({k: page[k] for k in script}, script)
+        self.assertIn(f"<= {page['label']} and", src)
+        self.assertIn(f"<= {page['means']} for", src)
+
     def test_takeover(self):
         take = {'claim': 'PRJ-2', 'owner': 'dana', 'takeover': True}
         up, log = self.plan(take)['ops']  # in progress, by someone else
         self.assertEqual((up['data']['owner'], up['ifVersion'], 'status' in up['data']), ('dana', 4, False))
-        self.assertEqual((log['data']['action'], log['data']['details']), self.taken_over)
-        self.items['s2']['data']['owner'] = 'dana'  # a session of the same person that died: nothing changes but the time, and the log says so
+        self.assertEqual((log['data']['action'], log['data']['details'].split(' · ')[0]), self.taken_over)
+        self.items['s2']['data'].update(owner='dana', agent=True)  # a session of the same person that died: nothing changes but the time, and the log says so
         up, log = self.plan(take)['ops']
         self.assertEqual((list(up['data']), log['data']['action']), (['updatedAt'], self.taken_over[0]))
         self.items['s2']['data'].update(owner='omer', status='new')
@@ -288,7 +297,7 @@ class Write(unittest.TestCase):
 class WriteHebrew(Write):
     """everything above again, on a board in Hebrew"""
     config, updated, details = CONFIG_HE, 'עודכן', 'סטטוס: לטיפול ← לבדיקה · ענף: - ← fix/login #7'
-    claimed, taken_over = ('נלקח לעבודה', 'סטטוס: לטיפול ← בעבודה'), ('נלקח מחדש', 'אחראי: עומר ← דנה')
+    claimed, taken_over = ('נלקח לעבודה', 'סטטוס: לטיפול ← בעבודה · עם קלוד: לא ← כן'), ('נלקח מחדש', 'אחראי: עומר ← דנה')
     blocked, waits = 'חסום על ידי: - ← PRJ-2, PRJ-3', 'לטיפול (חסום על ידי PRJ-2)'
     listed = ['PRJ-1 | לטיפול | גבוה | דנה | - | Login button does nothing on slow networks',
               'PRJ-4 | לטיפול | בינוני | עומר | 02/03/26 | Decide the scope of version 1.1']
@@ -820,8 +829,8 @@ class Decisions(unittest.TestCase):
         self.refused('has an answer already', {'decide': key, 'by': 'dana', 'said': 'no'})
 
     def test_what_is_refused(self):
-        self.refused('2 to 4', {'create': {**self.ASK, 'options': [{'label': 'A'}]}})
-        self.refused('2 to 4', {'create': {**self.ASK, 'options': [{'label': 'A'}, {'label': 'a '}]}})
+        self.refused('2 to 6', {'create': {**self.ASK, 'options': [{'label': 'A'}]}})
+        self.refused('2 to 6', {'create': {**self.ASK, 'options': [{'label': 'A'}, {'label': 'a '}]}})
         self.refused('type "request"', {'create': {**self.ASK, 'type': 'task'}})
         self.refused('no such task', {'create': {**self.ASK, 'blocks': ['PRJ-99']}})
         self.refused('twice', {'key': 'PRJ-1', 'set': {'sev': 1}}, {'create': {**self.ASK, 'blocks': ['PRJ-1']}})
@@ -836,6 +845,11 @@ class Decisions(unittest.TestCase):
         self.items['s1']['data'].update(owner='dana', status='doing')
         self.refused('"next"', {'key': 'PRJ-1', 'set': {'owner': 'omer'}})
         self.refused('one line', {'key': 'PRJ-1', 'set': {'owner': 'omer', 'next': 'x' * 121}})
+        self.refused('one line', {'key': 'PRJ-1', 'set': {'title': 'two\nlines'}})
+        self.refused('201 characters', {'key': 'PRJ-1', 'append': {'accept': 'short\n' + 'x' * 201}})
+        self.items['s1']['data']['accept'] = 'o' * 300  # a long line from before is left alone
+        self.assertTrue(self.plan({'key': 'PRJ-1', 'append': {'accept': 'x' * 200}})[0]['data']['accept'].startswith('o' * 300))
+        self.items['s1']['data']['accept'] = ''
         self.assertEqual(self.plan({'key': 'PRJ-1', 'set': {'owner': 'omer', 'next': 'Run the login test'}})[0]['data']['next'], 'Run the login test')
         self.items['s1']['data'].update(next='old')
         self.assertEqual(self.plan({'key': 'PRJ-1', 'set': {'status': 'fixed', 'branch': 'x'}})[0]['data']['next'], '')

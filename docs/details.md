@@ -38,7 +38,6 @@ The plugin has no hooks and no MCP server.
 - Two tasks created at the same moment can share a number for up to half a minute. An open board then gives the later one the next number.
 - The daily backup is made by an open board. On a day when nobody opens it there is none.
 - The PDF is a picture: its text cannot be searched, and a very long board comes out less sharp.
-- Not tried on a published board: saving files (backup, CSV, PDF), restoring from a file, attaching a file, a lost network connection, a phone, and the Google Docs copy. The automatic tests cover most of these with a pretend database.
 
 ## Troubleshooting
 
@@ -49,7 +48,7 @@ The scripts and tests say in one line what is missing:
 - "Chrome, Edge or Chromium was not found": install one, or set `CHROME=<path to it>`.
 - The page tests cannot run Python: set `PYTHON=<its command>`.
 
-Reported by others about Claude itself, not seen in this project's trials:
+Reported by others about Claude itself:
 
 - After a new publish, people with a shared link may still see the old version until the owner moves the shared version forward in the share menu ([report](https://github.com/anthropics/claude-code/issues/82820)).
 - For someone who did not create the artifact, Claude may ask to approve every write, so unattended updates are not guaranteed ([report](https://github.com/anthropics/claude-code/issues/119849)).

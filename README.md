@@ -40,12 +40,6 @@ You can also [build the demo on your own computer](docs/details.md#build-the-dem
 - A Claude account for every person on the board.
 - Python 3.9+. For the page tests also Node 22+ and Chrome, Edge or Chromium.
 
-## Good to know
-
-- **Sharing between two real accounts was not tried yet.** On Pro, Max and Ultra, whoever may edit tasks may also change the page. [More on sharing](plugin/skills/shared-artifact-dashboard/references/sharing.md)
-- It has no notifications, no permissions per task and no public API. If your team is happy with GitHub Issues, stay there.
-- Developed on Windows, tested on Linux too. Not tried on Mac.
-
 ## Your data
 
 Everything is stored in your own artifact, with a copy in each viewer's browser. There is no other server and no analytics. The page loads fonts from Google (`fonts.googleapis.com`) and three libraries (SortableJS, html2canvas, jsPDF) from `cdnjs.cloudflare.com`. A copy to a Google Doc is off unless you turn it on. [Everything about data and security](SECURITY.md)

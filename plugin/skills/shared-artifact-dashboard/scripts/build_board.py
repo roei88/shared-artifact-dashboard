@@ -117,6 +117,7 @@ def build(cfg, template):
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')  # a folder can have a name that the console of Windows cannot write
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('config')
     ap.add_argument('out')

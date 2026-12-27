@@ -11,6 +11,7 @@
 - The Hebrew texts write Claude in Hebrew letters, also in the change log.
 - The built page may now grow to 512 KiB.
 - Easier with a screen reader: names for the file buttons, the right roles for tabs and buttons, and two labels that were hard to read.
+- On Windows, building a board in a folder with a Hebrew name no longer ends with an error.
 - The demo project moved out of the plugin, to `demo/`.
 - PDF export uses jsPDF 4.2.1. The version before it had known security problems, none in what the board uses.
 - What is known about sharing a board, said more exactly. The limits moved from the README to `docs/details.md`.

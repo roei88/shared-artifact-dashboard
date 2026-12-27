@@ -45,6 +45,7 @@ def files_of(docs):
 
 
 def main():
+    sys.stdout.reconfigure(encoding='utf-8')
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('do', choices=('make', 'check'))
     ap.add_argument('dumps')

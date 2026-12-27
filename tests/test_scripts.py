@@ -560,6 +560,31 @@ class EvalFiles(unittest.TestCase):
                         self.assertEqual(ours, there, col + ': write the sample data into place-files.sh again')
 
 
+class FolderNames(unittest.TestCase):
+    """a console that cannot write Hebrew, as on many Windows computers, does not turn a finished job into an error"""
+
+    def test_a_folder_in_another_alphabet(self):
+        env = {k: v for k, v in os.environ.items() if k != 'PYTHONUTF8'}
+        env['PYTHONIOENCODING'] = 'ascii'
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, 'לוח')
+            os.mkdir(out)
+            css = os.path.join(out, 'a.css')
+            with open(css, 'w', encoding='utf-8') as f:
+                f.write('.a{top:0}\n')
+            for col in ('items', 'log', 'releases', 'projects'):
+                with open(os.path.join(out, col + '.jsonl'), 'w', encoding='utf-8') as f:
+                    f.write('{"id": "x", "data": {"title": "One"}}\n')
+            for args in ([os.path.join(SCRIPTS, 'build_board.py'), CONFIG, os.path.join(out, 'board.html')],
+                         [os.path.join(SCRIPTS, 'import_board.py'), 'make', out, os.path.join(out, 'new')],
+                         [os.path.join(ROOT, 'demo', 'make_demo.py'), '--out', os.path.join(out, 'demo')],
+                         ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import patch_util; patch_util.Patch(sys.argv[2]).add_css("t", ".b{top:0}").save()', SCRIPTS, css]):
+                with self.subTest(os.path.basename(args[0])):
+                    r = subprocess.run([sys.executable, *args], capture_output=True, text=True, encoding='utf-8', env=env)
+                    self.assertEqual(r.returncode, 0, r.stderr[-400:])
+                    self.assertIn('לוח', r.stdout)
+
+
 class PatchUtil(unittest.TestCase):
     """the helper for scripted edits of a copy of the source"""
 

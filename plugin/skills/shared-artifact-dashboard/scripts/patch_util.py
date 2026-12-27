@@ -12,7 +12,7 @@ Usage inside a patch script (write the script to a file, then run it):
 
 All checks run before save(), so a failed assertion never leaves a half-patched file.
 """
-import shutil, os
+import os, shutil, sys
 
 
 class Patch:
@@ -63,4 +63,6 @@ class Patch:
         with open(tmp, 'w', encoding='utf-8', newline='') as f:
             f.write(self.s)
         os.replace(tmp, self.path)
+        if hasattr(sys.stdout, 'reconfigure'):
+            sys.stdout.reconfigure(encoding='utf-8')
         print('patched', self.path, len(self.s), 'chars')

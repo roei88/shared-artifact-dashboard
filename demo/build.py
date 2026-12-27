@@ -40,6 +40,7 @@ def build():
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     out = Path(sys.argv[1])

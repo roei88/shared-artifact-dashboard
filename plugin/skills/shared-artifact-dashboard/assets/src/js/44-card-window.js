@@ -32,6 +32,7 @@
     if(i.owner&&i.owner!=='none'){var op0=el('span','pill',OWN[i.owner]);op0.title=T('field.owner');m.appendChild(op0)}
     var opn=openerOf(i);if(opn){var op1=el('span','pill opener',T('card.opened_by',{name:opn}));op1.title=T('card.opened_tip');m.appendChild(op1)}
     var blk=keysText(blockersOf(i));if(blk)m.appendChild(el('span','pill blk',T('card.blocked',{keys:blk})));
+    var ret=linesOf(i.back).length;if(ret)m.appendChild(el('span','pill ret',T('card.returned',{n:ret})));
     var brc=branchChip(i);if(brc)m.appendChild(brc);
     if(i.pkg&&i.pkg!=='general')m.appendChild(el('span','pill',PKG[i.pkg]));
     labelsOf(i).forEach(function(l){m.appendChild(el('span','pill lbl',l))});
@@ -61,6 +62,7 @@
     d.appendChild(g);
     var tl=textField(i,'title','e-title-'+i.id,T('field.title'));tl.style.marginTop='8px';d.appendChild(tl);
     d.appendChild(textField(i,'desc','e-desc-'+i.id,T('field.desc')));
+    if(working()&&i.type!=='request')['accept','proof'].forEach(function(k){d.appendChild(textField(i,k,'e-'+k+'-'+i.id,FIELD[k][0]+(k==='accept'?' '+T('field.accept_hint'):'')))});
     if(i.type==='request')d.appendChild(textField(i,'answer','e-ans-'+i.id,T('field.answer'),T('action.answer_edited'),function(){return {answeredAt:now(),answeredBy:meName()}}));
     d.appendChild(textField(i,'note','e-note-'+i.id,T('field.notes'),T('action.note_added')));
     var r=el('div','row acts');r.style.marginTop='10px';

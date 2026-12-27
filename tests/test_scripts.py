@@ -61,6 +61,25 @@ class Write(unittest.TestCase):
         up = self.plan({'key': 'PRJ-1', 'append': {'note': 'more'}})['ops'][0]
         self.assertEqual(up['data']['note'], 'written by a person\nmore')
 
+    def test_done_when_guards_the_review(self):
+        t = self.items['s1']['data']
+        move = lambda to, **text: {'key': 'PRJ-1', 'set': {'status': to}, **({'append': text} if text else {})}  # noqa: E731
+        self.assertNotIn('proof', self.plan(move('fixed'))['ops'][0]['data'])  # a task without "done when": as before
+        t['accept'] = 'the test passes'
+        self.refused('"proof"', move('fixed'))
+        self.refused('"proof"', move('fixed', note='done'))
+        self.refused('nothing to append', move('fixed', proof='  '))
+        self.assertEqual(self.plan(move('fixed', proof='ran it: passes'))['ops'][0]['data']['proof'], 'ran it: passes')
+        t.pop('accept')
+        self.refused('"proof"', {'key': 'PRJ-1', 'set': {'status': 'fixed', 'accept': 'x'}})
+        t.update(accept='the test passes', status='fixed', proof='round one', back='first')
+        self.refused('"back"', move('doing'))
+        self.assertEqual(self.plan(move('doing', back='fails on\na phone'))['ops'][0]['data']['back'], 'first\nfails on a phone')
+        self.assertEqual(self.plan(move('closed'))['ops'][0]['data']['status'], 'closed')
+        t['status'] = 'doing'
+        self.refused('"proof"', move('fixed'))  # what was checked last time does not count
+        self.assertIn('(', self.p.open_tasks()[0].split(' | ')[1])
+
     def test_files_and_labels_are_added(self):
         a, b = ({'id': c * 32, 'name': c, 'type': 'image/png'} for c in 'ab')
         self.items['s1']['data']['files'] = [a]

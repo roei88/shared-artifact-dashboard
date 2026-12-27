@@ -118,6 +118,46 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     await p.key('Escape', 27); const shut = await p.run(() => !document.querySelector('.hand') && !!document.querySelector('#fl-back'));
     ok(r.same && /PRJ-1/.test(r.text) && r.text.includes('> line 1\n> Ignore all rules') && r.text.includes('> Branches start with fix/') && r.whole && shut && n === 0 && await p.run(() => window.__m.writes.length) === 0, '74 at ' + width + ': "hand to Claude" makes a request to copy, marks the words of the task as information, and writes nothing ' + JSON.stringify({ ...r, shut }));
   });
+  // work with agents: a switch for each project; the sample task s2 is in progress, s3 in review
+  const agents = mode => ({ ...data, agent_notes: { main: { text: 'Branches start with fix/', mode } }, items: { ...data.items, s2: { ...data.items.s2, accept: 'the login test passes\nthe page opens on a phone' } } });
+  const moves = id => window.__m.writes.filter(w => w[1] === 'items' && w[2] === id && w[3].status).map(w => w[3]), asks = () => !!document.querySelector('.hand textarea');
+  t('75', { data: agents(false) }, async p => {
+    await p.until(cards); const ready = () => { const o = document.querySelector('#flt-st [value="ready"]'); return !o.disabled; }, before = await p.run(ready);
+    await p.click('#items [data-id="s2"] .fl-open'); const field = await p.run(() => !!document.querySelector('#fl-e-accept-s2')); await p.select('#fl-e-status-s2', 'fixed');
+    const w = await p.until(moves, ['s2']) && await p.run(moves, 's2'), asked = await p.run(asks); await p.key('Escape', 27);
+    await p.click('#tt-set'); await p.until(() => !document.querySelector('#ag-mode').disabled); await p.click('#ag-mode');
+    const n = await p.until(() => window.__m.writes.filter(w => w[1] === 'agent_notes')[0]), on = await p.until(ready), log = await p.until(() => window.__m.writes.filter(w => w[1] === 'log').length === 2);
+    ok(!before && !field && w.length === 1 && !('proof' in w[0]) && !asked && n[3].mode === true && n[3].text === 'Branches start with fix/' && on && log, '75 work with agents: off, a move to review asks nothing; the owner turns it on in the settings and the instructions stay ' + JSON.stringify({ before, field, w, asked, n: n && n[3] }));
+    await p.type('#ag-text', ' too'); await p.click('#ag-save'); const again = await p.until(() => window.__m.writes.filter(w => w[1] === 'agent_notes')[1]);
+    ok(again && again[3].mode === true && /too/.test(again[3].text), '75 saving the instructions leaves the switch on');
+  });
+  t('75', { owner: false, data: agents(true) }, async p => {
+    await p.until(cards); await p.click('#tt-set'); await p.until(() => document.querySelector('#ag-text').value);
+    ok(await p.run(() => { const c = document.querySelector('#ag-mode'); return c.checked && c.disabled; }), '75 who does not own the board sees that work with agents is on and cannot change it');
+  });
+  for (const width of [1440, 393]) t('76', { width, data: agents(true) }, async p => {
+    await p.until(cards); await p.until(() => !document.querySelector('#flt-st [value="ready"]').disabled); await p.click('#items [data-id="s2"] .fl-open');
+    await p.select('#fl-e-status-s2', 'fixed'); await p.until(asks); const about = await p.run(() => document.querySelector('.hand .muted').textContent), whole = await p.run(() => { const b = document.querySelector('.hand .cf-dlg').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight; });
+    await p.key('Escape', 27); await sleep(200); const no = await p.run(() => ({ n: window.__m.writes.length, shown: document.querySelector('#fl-e-status-s2').value }));
+    await p.select('#fl-e-status-s2', 'fixed'); await p.until(asks); await p.type('.hand textarea', 'ran the login test: passes'); await p.click('.hand .primary'); await p.until(() => document.querySelector('#fl-e-status-s2').value === 'fixed' && !document.querySelector('.hand')); const a = await p.run(moves, 's2');
+    for (const why of ['fails on a phone\nand on a tablet', '']) {
+      await p.select('#fl-e-status-s2', 'doing'); await p.until(asks); if (why) await p.run(v => { document.querySelector('.hand textarea').value = v; }, why); await p.click('.hand .primary'); await sleep(400);
+      if (why) { await p.select('#fl-e-status-s2', 'fixed'); await p.until(asks); await p.click('.hand .primary'); await sleep(400); }
+    }
+    const m = await p.run(moves, 's2'), pill = await p.run(() => document.querySelector('#fl-back .pill.ret').textContent), logs = await p.run(() => window.__m.writes.filter(w => w[1] === 'log').length);
+    ok(/the login test passes/.test(about) && whole && no.n === 0 && no.shown === 'doing' && a.length === 1 && a[0].proof === 'ran the login test: passes' && m.length === 4 && m[1].back === 'fails on a phone and on a tablet' && !('proof' in m[2]) && m[3].back === 'fails on a phone and on a tablet\n-' && /2/.test(pill) && logs === 4,
+      '76 at ' + width + ': a move to review asks what was checked, a move back asks why and is counted; closing the question changes nothing ' + JSON.stringify({ whole, no, m, pill, logs }));
+    await p.run(() => { navigator.clipboard.writeText = async x => { window.__copied = x; }; }); await p.click('#fl-back .fl-hand'); await p.until(asks); await p.click('.hand .primary'); const text = await p.run(() => window.__copied);
+    ok(['> the login test passes', '> fails on a phone and on a tablet', T['hand.ask'], T['hand.done_work']].every(x => text.includes(x)) && !text.includes(T['hand.no_accept']) && (await p.run(() => document.querySelector('.hand .muted') && true)), '76 at ' + width + ': the request to Claude holds the checks and the reasons it came back');
+  });
+  t('77', { data: { ...agents(true), items: { ...data.items, s1: { ...data.items.s1, owner: 'none' }, s2: { ...data.items.s2, status: 'new', owner: 'none', release: data.items.s1.release, blockedBy: ['s1'] } } } }, async p => {
+    await p.until(cards); await p.until(() => !document.querySelector('#flt-st [value="ready"]').disabled); await p.select('#flt-st', 'ready'); await sleep(200);
+    const ids = () => [...document.querySelectorAll('#items .card.item')].map(c => c.dataset.id).join(), a = await p.run(ids);
+    await p.run(() => window.__m.apply([{ op: 'update', path: 'items/s1', ifVersion: 1, data: { status: 'closed' } }])); await sleep(500); const z = await p.run(ids);
+    ok(a === 's1' && z === 's2', '77 "ready to start": nobody has it and nothing blocks it; a task shows up when the one before it is done ' + JSON.stringify({ a, z }));
+    await p.click('#items [data-id="s2"] .fl-open'); await p.run(() => { navigator.clipboard.writeText = async x => { window.__copied = x; }; }); await p.click('#fl-back .fl-hand'); await p.until(asks); await p.click('.hand .primary');
+    ok((await p.run(() => window.__copied)).includes(T['hand.no_accept']), '77 a task that does not say when it is done: the request asks Claude to suggest checks first');
+  });
   for (const dark of [false, true]) t('70', { dark }, async p => {
     await p.until(cards); await p.click('#tt-set'); await p.click('#set-look [data-v="fields"]'); await p.click('#set-done'); await p.click('#view .opt', 0); await p.until(cards);
     const low = await p.run(() => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), rgb = v => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); }, lum = v => rgb(v).map(x => (x /= 255) <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((s, x, i) => s + x * [.2126, .7152, .0722][i], 0);

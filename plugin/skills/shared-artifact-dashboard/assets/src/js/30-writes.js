@@ -24,6 +24,8 @@
   function saveFailed(col,id,e){var c=(e&&e.code)||'error',x=/^(inv|quota|tra)/.test(c);if(x)stuck[col+'/'+id]=1;toast(x?T('msg.not_saved',{why:c}):T('msg.save_retry'),x?9000:5000);return c}
   async function patch(col,id,data,action,opt){
     if(!canWrite||!db){toast(T('msg.no_connection'));return false}
+    var g=col==='items'&&data.status&&gateOf(allItems.filter(function(x){return x.id===id})[0],data.status);
+    if(g){var add=await gate(allItems.filter(function(x){return x.id===id})[0],g);if(!add){var ae=document.activeElement;if(ae)ae.blur();refresh();return false}Object.assign(data,add)}
     var quiet=!!(opt&&opt.quiet),cur=(col==='items'?allItems:allReleases).filter(function(x){return x.id===id})[0];
     if(!cur){toast(T('msg.gone'),9000);return false}
     if(!quiet)data.updatedAt=stampAfter(cur);

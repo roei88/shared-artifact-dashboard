@@ -4,6 +4,8 @@
 
 - "Hand to Claude" on a task: a ready request to read, change and copy.
 - "Instructions for agents" in the settings, one text for each project. Only the owner of the board can write it.
+- "Work with agents", a switch for each project, off at first: "Done when" on a task, what was checked when it goes to review, why when it comes back and how many times, a filter "Ready to start", and a request to Claude that asks its questions first.
+- `board_write.py` moves a task that has "Done when" to review only with what was checked, and back only with a reason.
 - An existing board needs one more database rule, for `agent_notes`: see `references/publish-protocol.md`.
 
 ## 0.1.1 - 2026-12-27

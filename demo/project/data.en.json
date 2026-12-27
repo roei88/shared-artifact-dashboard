@@ -115,7 +115,10 @@
    "archived": false,
    "createdAt": "@-36!",
    "updatedAt": "@-16!",
-   "createdBy": "Noa"
+   "createdBy": "Noa",
+   "accept": "The filter is the same after a reload",
+   "proof": "Reloaded the page: the filter stayed. Not checked: another browser",
+   "back": "The filter was lost after a change of project"
   },
   "d05": {
    "num": 5,
@@ -895,6 +898,28 @@
    "key": "KITE-1",
    "title": "Checkout button stays grey after coupon",
    "action": "Instructions for agents updated",
+   "details": ""
+  },
+  "l27": {
+   "at": "@-1!",
+   "who": "Noa",
+   "by": "",
+   "col": "items",
+   "itemId": "d01",
+   "key": "KITE-1",
+   "title": "Checkout button stays grey after coupon",
+   "action": "Work with agents: turned on",
+   "details": ""
+  },
+  "l28": {
+   "at": "@-1!",
+   "who": "Noa",
+   "by": "",
+   "col": "items",
+   "itemId": "d01",
+   "key": "KITE-1",
+   "title": "Checkout button stays grey after coupon",
+   "action": "Work with agents: turned off",
    "details": ""
   }
  }

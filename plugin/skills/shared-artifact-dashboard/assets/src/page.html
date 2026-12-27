@@ -117,8 +117,10 @@
       <section aria-labelledby="set-h3"><h3 id="set-h3">{{t:settings.project}}</h3><p class="small muted">{{t:settings.all}}</p>
         <div class="set-opts"><button type="button" id="set-proj">{{t:settings.project_edit}}</button><button type="button" id="set-newproj">{{t:project.add}}</button></div>
       </section>
-      <section aria-labelledby="set-h4"><h3 id="set-h4">{{t:agents.title}}</h3><p class="small muted">{{t:agents.about}}</p>
-        <textarea id="ag-text" maxlength="4000" aria-labelledby="set-h4" placeholder="{{t:agents.example}}" readonly></textarea>
+      <section aria-labelledby="set-h4"><h3 id="set-h4">{{t:agents.section}}</h3><p class="small muted">{{t:settings.all}}</p>
+        <label class="inline"><input type="checkbox" id="ag-mode" disabled aria-describedby="ag-mode-about"> {{t:agents.mode}}</label><p class="small muted" id="ag-mode-about">{{t:agents.mode_about}}</p>
+        <b id="ag-l">{{t:agents.title}}</b><p class="small muted">{{t:agents.about}}</p>
+        <textarea id="ag-text" maxlength="4000" aria-labelledby="ag-l" placeholder="{{t:agents.example}}" readonly></textarea>
         <div class="set-opts"><button type="button" class="primary" id="ag-save" hidden="">{{t:common.save}}</button><span class="saved" id="ag-msg" role="status"></span></div>
       </section>
     </div>

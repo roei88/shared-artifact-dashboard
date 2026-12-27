@@ -174,6 +174,7 @@
   function renderFilters(){
     var ts=$('flt-type'),ss=$('flt-st'),so=$('sort');
     if(ts.value!==typeFilter)ts.value=typeFilter;ts.parentNode.classList.toggle('on',!!typeFilter);
+    var rd=ss.querySelector('[value="ready"]');rd.hidden=rd.disabled=!working();if(filter==='ready'&&!working())filter=defFilter();
     if(ss.value!==filter)ss.value=filter;ss.parentNode.classList.toggle('on',filter!==defFilter()||!!special);
     if(so.value!==sortBy)so.value=sortBy;so.parentNode.classList.toggle('on',sortBy!=='manual');
     ['own','sev','pkg','src'].forEach(function(k){var e=$('flt-'+k);if(e.value!==xf[k])e.value=xf[k];e.parentNode.classList.toggle('on',!!xf[k])});
@@ -192,7 +193,7 @@
     if(special==='late')return isOverdue(i);
     if(filter==='archive')return !!i.archived;if(i.archived)return false;
     if(isWaiting(i)&&!query)return false;
-    return filter==='all'?true:filter==='open'?(i.status!=='closed'&&i.status!=='wont'):filter==='review'?i.status==='fixed':(i.status==='closed'||i.status==='wont');
+    return filter==='all'?true:filter==='ready'?isReady(i):filter==='open'?(i.status!=='closed'&&i.status!=='wont'):filter==='review'?i.status==='fixed':(i.status==='closed'||i.status==='wont');
   }
   function numOf(i){return i.num||i._n||0}
   /* the shared manual order: rank is written when someone drags a card; until then a card stands by its number */
@@ -211,6 +212,7 @@
     block(T('field.desc'),i.desc,'ci-desc');
     var pairs=[[T('field.screen'),i.screen],[T('field.device'),i.device],[T('files.kind'),i.where,'ltr'],[T('field.source'),(i.source&&i.source!=='other'&&SRC[i.source])||'']].filter(function(p){return has(p[1])});
     if(pairs.length){var g=el('dl','ci-grid');pairs.forEach(function(p){g.appendChild(el('dt','ci-h',p[0]));var dd=el('dd','ci-v',String(p[1]).trim());if(p[2])dd.dir=p[2];g.appendChild(dd)});box.appendChild(g)}
+    ['accept','proof','back'].forEach(function(k){block(FIELD[k][0],i[k])});
     block(T('field.notes'),i.note,'ci-note');
     if(i.files&&i.files.length){var fs=el('section','ci-sec ci-files ci-more');fs.appendChild(el('h4','ci-h',T('card.files_n',{n:i.files.length})));fs.appendChild(renderFiles(i.files));box.appendChild(fs)}
     var dates=[i.createdAt&&(T('card.opened',{at:fmt(i.createdAt),by:openerOf(i)?' '+T('common.by',{name:openerOf(i)}):''})),i.updatedAt&&(T('card.updated',{at:fmt(i.updatedAt)})),named(i.answeredBy)&&(T('card.answered_by',{name:i.answeredBy}))].filter(Boolean);

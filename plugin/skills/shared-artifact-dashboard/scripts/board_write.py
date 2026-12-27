@@ -23,13 +23,15 @@ Optional per change: "action" (the verb in the log). Moving to the archive needs
 "claim" starts work on a task: in progress, with that owner. It is refused when someone already has the task; "takeover": true takes it anyway.
 `list` prints the open tasks, one per line, and writes nothing. --free: only what `claim` would accept, for nobody in particular or for --owner,
 and that no open task blocks.
+"accept" says when the task is done, one check on each line. A task that has it goes to review only with "proof" in the same change (what was
+checked, how and what came out; what was not checked), and comes back from review only with "back", one line that says why.
 "blockedBy" (in set, append or create) is a list of keys: ["PRJ-2"]. It is stored as document ids.
 """
 import argparse, datetime as dt, json, os, re, secrets, sys, time
 from board_config import enums, fill, find_board, load_config, load_docs, load_lang, read_json, use_source
 
-LOGGED = ('status', 'sev', 'owner', 'type', 'release', 'reporters', 'note', 'due', 'archived', 'answer', 'files', 'title', 'desc', 'labels', 'branch', 'blockedBy')
-TEXT = ('note', 'desc', 'answer')
+LOGGED = ('status', 'sev', 'owner', 'type', 'release', 'reporters', 'note', 'due', 'archived', 'answer', 'files', 'title', 'desc', 'labels', 'branch', 'blockedBy', 'accept', 'proof', 'back')
+TEXT = ('note', 'desc', 'answer', 'accept', 'proof', 'back')
 ENUM = ('type', 'status', 'owner', 'pkg', 'source')
 SETTABLE = set(LOGGED) | {'pkg', 'source', 'screen', 'device'}
 OPEN, FREE = ('new', 'approved', 'doing', 'fixed'), ('new', 'approved')  # the statuses of an open task, and of one that nobody started
@@ -178,6 +180,8 @@ class Planner:
         new = dict(ch.get('set') or {})
         if 'blockedBy' in new:
             new['blockedBy'] = self.block_ids(new['blockedBy'], key, i)
+        if isinstance((ch.get('append') or {}).get('back', new.get('back', 0)), str):  # one line for each time: the page counts them
+            ch = {**ch, 'append': {**(ch.get('append') or {}), 'back': ' '.join((ch.get('append') or {}).get('back', new.pop('back', '')).split())}}
         for k in TEXT:
             if k in new and str(cur.get(k) or '').strip():
                 raise Bad(f'{key}: {k} already has text; people edit it too. Use "append"')
@@ -200,6 +204,12 @@ class Planner:
             self.check(k, v, key)
         if all(cur.get(k) == v for k, v in new.items()):
             raise Bad(f'{key}: nothing changes, it already has these values')
+        was, to = cur.get('status'), new.get('status')
+        if new.get('accept', cur.get('accept')) and to in OPEN and to != was and was in OPEN:
+            need = 'proof' if to == 'fixed' else 'back' if was == 'fixed' else ''
+            if need and not str(new.get(need) or '').strip():
+                raise Bad(f'{key}: it says when it is done, so this move needs "append": {{"{need}": "..."}}: ' + (
+                    'what was checked, how and what came out, and what was not checked' if need == 'proof' else 'one line, why it comes back'))
         self.waits[i] = new.get('blockedBy', self.waits[i])
         return self.write(key, i, new, ch.get('action') or self.t['action.updated'])
 
@@ -256,7 +266,8 @@ class Planner:
         rows.sort(key=lambda x: (str(x.get('sev') or 9), x.get('due') or '9', x.get('num') or 0))
         def state(x):
             b = self.blockers(x)
-            return self.show('status', x['status']) + (f" ({fill(self.t, 'card.blocked', keys=b)})" if b else '')
+            n = len(str(x.get('back') or '').split('\n')) if x.get('back') else 0
+            return self.show('status', x['status']) + (f" ({fill(self.t, 'card.returned', n=n)})" if n else '') + (f" ({fill(self.t, 'card.blocked', keys=b)})" if b else '')
         return [' | '.join([self.key(x), state(x), self.show('sev', x.get('sev')), self.show('owner', x.get('owner') or 'none'),
                             self.show('due', x['due']) if x.get('due') else '-', ' '.join(str(x.get('title') or '').split())]) for x in rows]
 

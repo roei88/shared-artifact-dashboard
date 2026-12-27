@@ -92,7 +92,7 @@
     db=await window.claude.use('db');step('use db: '+(db?'ok':'null'));
     if(!db){noDb=true;canWrite=false;if(!cacheShown)setStatus(T('load.no_access'),T('load.no_access_hint'));else setSync(T('load.view_copy',{at:cacheAtText()}));return}
     try{perms=await withTimeout(window.claude.use('permissions'),3000)}catch(e){perms=null}
-    load();
+    load();readMode();
     window.claude.use('downloads').then(function(d){downloadsApi=d;step('use downloads: '+(d?'ok':'null'))});
     window.claude.use('assets').then(function(a){assets=a;step('use assets: '+(a?'ok':'null'));if(!a||!a.list)return;
       try{if(document.hasStorageAccess)document.hasStorageAccess().then(function(v){step('storage access at load: '+v)},function(){step('storage access at load: error')});else step('storage access at load: n/a')}catch(e){}

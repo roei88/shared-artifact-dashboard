@@ -71,7 +71,7 @@ class DemoData(unittest.TestCase):
             requests = [bool(d.get('answer')) for d in docs if d['type'] == 'request']
             self.assertEqual(set(requests), {True, False}, lang)
             self.assertEqual({(d['due'] > today) - (d['due'] < today) for d in docs if d['due']}, {-1, 0, 1}, lang)
-            for field in ('due', 'labels', 'branch', 'screen', 'device', 'files', 'blockedBy'):
+            for field in ('due', 'labels', 'branch', 'screen', 'device', 'files', 'blockedBy', 'accept', 'proof', 'back'):
                 self.assertTrue(any(d.get(field) for d in docs), (lang, field))
             self.assertTrue(any(d['archived'] for d in docs) and any(d['reporters'] > 1 for d in docs))
             self.assertTrue(any(len(d['desc']) > 500 for d in docs))

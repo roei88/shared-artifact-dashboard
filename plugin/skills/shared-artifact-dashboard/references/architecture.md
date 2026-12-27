@@ -24,11 +24,11 @@ The look "fields" asks Google Fonts for Assistant and Secular One; "editor" uses
 
 ## Collections
 
-- `items`: project, num, type, status, sev, owner, pkg, source, release, title, desc, note, answer, labels[], files[], due, branch, blockedBy[] (optional; ids of tasks in the same project), screen, device, reporters, archived, rank, by, createdBy, createdAt, updatedAt.
+- `items`: project, num, type, status, sev, owner, pkg, source, release, title, desc, note, answer, labels[], files[], due, branch, blockedBy[] (optional; ids of tasks in the same project), accept, proof, back (optional texts, see `agent_notes`), screen, device, reporters, archived, rank, by, createdBy, createdAt, updatedAt.
   Whether a task is blocked is never stored: `blockersOf()` works it out from the tasks it names. One that is closed, dropped, archived or deleted blocks nothing.
 - `releases`: project, name, status (planned, active, released, archived), prevStatus, order, targetDate, releasedAt, build, notes. The id is the name in the main project and `<project>~<name>` in others.
 - `log`: project, at, who, by, col, itemId, key, title, action, details.
-- `agent_notes`: one document for each project, `{text, updatedAt, by}`: the instructions for agents. Only the owner writes them (a database rule).
+- `agent_notes`: one document for each project, `{text, mode, updatedAt, by}`: the instructions for agents, and with `mode: true` the project works with agents. Then `patch()` asks for `proof` (what was checked) when a task goes to review and for `back` (why, one line for each time) when it returns, and the card shows `accept` (done when). It guides the work and guards nothing: only the rule on this document is enforced by the database. Only the owner writes them (a database rule).
 - `projects`: name, symbol, icon. A document without `project` belongs to the main project, which is defined in the page (`PROJ0`).
 - `backups`, `backup_parts`, `board_state`: the board's own daily copies and the lease that lets only one open page make them.
 

@@ -10,6 +10,7 @@
 - `import_board.py` and `references/moving.md`: copy a live board into a new one without touching it, and check that every document arrived.
 - The Hebrew texts write Claude in Hebrew letters, also in the change log.
 - The built page may now grow to 512 KiB.
+- PDF export uses jsPDF 4.2.1. The version before it had known security problems, none in what the board uses.
 - What is known about sharing a board, said more exactly. The limits moved from the README to `docs/details.md`.
 
 ## 0.1.0 - 2026-12-26

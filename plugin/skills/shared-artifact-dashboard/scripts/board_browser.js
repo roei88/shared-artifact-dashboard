@@ -79,8 +79,8 @@ async function launch(builtFile, data) {
     proc.stderr.on('data', d => { s += d; const m = /ws:\/\/\S+/.exec(s); if (m) { clearTimeout(t); ok(m[0]); } }); proc.on('error', no); });
   const ws = new WebSocket(url); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
   let n = 0; const wait = new Map(), on = new Map();
-  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { const w = wait.get(m.id); wait.delete(m.id); m.error ? w.no(new Error(m.error.message)) : w.ok(m.result); } else { const f = on.get(m.sessionId); if (f) f(m); } };
-  const send = (method, params = {}, sessionId) => new Promise((ok, no) => { wait.set(++n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { const w = wait.get(m.id); wait.delete(m.id); if (typeof w === 'function') w(m); } else { const f = on.get(m.sessionId); if (typeof f === 'function') f(m); } };
+  const send = (method, params = {}, sessionId) => new Promise((ok, no) => { wait.set(++n, m => m.error ? no(new Error(m.error.message)) : ok(m.result)); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
 
   async function open({ width = 1440, height = 900, dark = false, ctx, ...opt } = {}) {
     const own = !ctx; if (own) ctx = (await send('Target.createBrowserContext')).browserContextId;

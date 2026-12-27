@@ -7,6 +7,7 @@ PLUGIN = ROOT / 'plugin'   # what is installed
 SKILL = PLUGIN / 'skills' / 'shared-artifact-dashboard'
 READMES = ['README.md']
 DOCS = ([ROOT / n for n in READMES + ['CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md', 'docs/details.md', 'plugin/README.md']]
+        + sorted((ROOT / 'docs' / 'releases').glob('*.md'))
         + [SKILL / n for n in ('SKILL.md', 'SKILL_HE.md')] + sorted((SKILL / 'references').glob('*.md')))
 BASES = [ROOT, SKILL, SKILL / 'scripts', SKILL / 'assets', SKILL / 'assets' / 'src', SKILL / 'assets' / 'src' / 'js', SKILL / 'assets' / 'src' / 'css', SKILL / 'references', ROOT / 'tests']
 # files that a person or a script makes while working; the repository does not hold them
@@ -43,6 +44,13 @@ class Docs(unittest.TestCase):
         bad = [f'{d.relative_to(ROOT).as_posix()}: {p}' for d in DOCS for p in sorted(named_paths(d))
                if p not in MADE and not p.startswith('../board-demo') and not exists(p, d)]
         self.assertEqual(bad, [])
+
+    def test_every_version_has_notes_whose_pictures_exist(self):
+        notes = ROOT / 'docs' / 'releases'
+        versions = re.findall(r'^## (\d+\.\d+\.\d+) - ', (ROOT / 'CHANGELOG.md').read_text('utf-8'), re.M)
+        self.assertEqual(sorted(p.stem for p in notes.glob('*.md')), sorted(versions))
+        named = {n for p in notes.glob('*.md') for n in re.findall(r'(?:\]\(|src=")(images/[^)"]+)', p.read_text('utf-8'))}
+        self.assertEqual(named, {p.relative_to(notes).as_posix() for p in notes.glob('images/*/*')})
 
     def test_every_option_of_a_command_exists(self):
         sources = {p.name: p.read_text('utf-8') for p in (SKILL / 'scripts').iterdir() if p.suffix in ('.py', '.js')}

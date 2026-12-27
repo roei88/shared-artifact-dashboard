@@ -1,5 +1,7 @@
 # Changelog
 
+What is new in each version, with pictures: [0.2.0](docs/releases/0.2.0.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+
 ## 0.2.0 - not released yet
 
 - One window for a task, to read and to edit. An empty field is one line that says what it is for, and a click opens it.

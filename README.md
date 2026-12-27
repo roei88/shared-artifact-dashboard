@@ -59,4 +59,4 @@ Everything is stored in your own artifact, with a copy in each viewer's browser.
 
 ## More
 
-[Details, limits and troubleshooting](docs/details.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+[Details, limits and troubleshooting](docs/details.md) · [Contributing](CONTRIBUTING.md) · [What is new, with pictures](docs/releases/0.2.0.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

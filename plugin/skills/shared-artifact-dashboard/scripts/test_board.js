@@ -424,7 +424,8 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     await p.until(cards); await hook(p, 'items', async (real) => { const n = window.__n = (window.__n || 0) + 1; await new Promise(r => setTimeout(r, 300)); if (n === 2) { window.__mid = window.__m.store.items.s1.d.status; throw { code: 'unavailable' }; } return real(); });
     await change(p, 'e-status-s1', 'doing'); await change(p, 'e-status-s1', 'new');   // what is stored at the moment the second save fails
     const mid = await p.until(() => window.__mid);
-    ok(mid === 'doing' && await saved(p, 's1', 'status', 'new'), '18 changed and changed back: when only the second save fails, it is sent again');
+    const again = await saved(p, 's1', 'status', 'new');
+    ok(mid === 'doing' && again, '18 changed and changed back: when only the second save fails, it is sent again ' + JSON.stringify({ mid, again }));
   });
   t('19', {}, async p => {
     await before(p, () => { const use = window.claude.use; window.claude.use = async k => { const db = await use(k); if (k !== 'db' || db.__slow) return db; db.__slow = 1; const old = db.collection; db.collection = c => { const C = old(c); return { ...C, get: async () => { const s = await C.get(); await new Promise(r => setTimeout(r, 1500)); return s; } }; }; return db; }; });
@@ -783,7 +784,8 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
       return { open: true, marks: at.length, seen: !!hit && e.contains(hit), apart: !!r && (q.top >= r.bottom || q.bottom <= r.top), whole: q.left >= 0 && q.top >= 0 && q.right <= innerWidth && q.bottom <= innerHeight, text: box.querySelector('p').textContent }; }, BOX);
     const good = (x, s) => x.open && x.marks === 1 && x.seen && x.apart && x.whole && x.text.endsWith(words(s));
     const state = p => p.run(() => JSON.stringify([[...document.querySelectorAll('#fbar select, #q')].map(e => e.value), document.getElementById('shell').dataset.tab, document.getElementById('pane-tasks').dataset.tt, document.getElementById('pane-tasks').scrollTop, document.querySelectorAll('#items details[open]').length, document.activeElement.id || document.activeElement.className || document.activeElement.tagName, Object.keys(localStorage).filter(k => !/_tour$|_cache1$|_bk_day$/.test(k)).sort()]));
-    const writeN = p => p.run(() => window.__m.writes.length);
+    // the board makes its daily backup eight seconds after it loaded; on a slow computer that falls inside a test and is not a change
+    const BACKUP = ['backup_parts', 'backups', 'board_state'], writeN = p => p.run(b => window.__m.writes.filter(w => !b.includes(w[1])).length, BACKUP);
     for (const [width, dark] of [[1280, false], [390, true]]) t('44', { width, dark, tour: true }, async p => {
       await p.until(cards); const opened = await isOpen(p), was = (await state(p)).replace('"primary"', '"BODY"'), bad = [];   // it opened over a page without focus
       for (const s of STOPS) { const x = await look(p); if (!good(x, s)) bad.push([s, x]); if (s === 'filter') { await press(p, 1); const y = await look(p); if (!good(y, 'card')) bad.push(['back', y]); await press(p, 0); await p.run(b => document.querySelector(b + ' button').focus(), BOX); } await enter(p); }

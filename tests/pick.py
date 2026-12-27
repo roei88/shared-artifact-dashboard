@@ -25,7 +25,7 @@ RULES = [
     (r'(tests/pick\.py|\.github/workflows/ci\.yml|\.gitattributes)$', ALL),
     (r'plugin/\.claude-plugin/plugin\.json$', ALL),              # a new version number: once everything, before a release
     (SKILL + r'references/easter-eggs\.md$', ('demo',)),
-    (r'(.*\.md|(plugin/)?LICENSE|\.gitignore|\.claude-plugin/.*|plugin/\.claude-plugin/icon\.png|demo/project/board\.en\.png|\.github/(?!workflows/ci).*)$', ()),
+    (r'(.*\.md|(plugin/)?LICENSE|\.gitignore|\.claude-plugin/.*|plugin/\.claude-plugin/icon\.png|demo/project/board\.en\.png|docs/releases/images/.*\.png|\.github/(?!workflows/ci).*)$', ()),
     (SKILL + r'metadata\.json$', ()),
     (r'plugin/evals/', ('scripts',)),
     (SKILL + r'assets/src/', ('lang', 'demo', 'scripts') + NODE + PAGE),

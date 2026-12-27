@@ -54,6 +54,7 @@ A board built from its own copy of the source (`build_board.py --src <folder>`) 
 
 - Work done and pushed: `status: fixed` (for review) with `branch`, in one write. `fixed` without a branch means a decision is waiting: say which in the note.
 - The task has `accept` (done when): the script takes the move to review only with `proof` in the same change, and a move back from review only with `back`.
+- Something a later task needs and nobody can see in the code: propose a note (`learn`, with `--kb` for plan and verify), at most one or two for a task. `where` names what a reader checks before relying on it.
 - Someone must answer: make them the owner and move the ticket to review, or create a `request`. A note alone is not seen: closed cards do not show it.
 - Screenshots: upload as an asset of the artifact, then `append` to `files`.
 

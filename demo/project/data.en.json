@@ -921,6 +921,119 @@
    "title": "Checkout button stays grey after coupon",
    "action": "Work with agents: turned off",
    "details": ""
+  },
+  "l29": {
+   "at": "@-1!",
+   "who": "Noa",
+   "by": "",
+   "col": "kb",
+   "itemId": "n1",
+   "key": "",
+   "title": "",
+   "action": "Note proposed",
+   "details": "The pay button wakes up only after the price is counted again"
+  },
+  "l30": {
+   "at": "@-1!",
+   "who": "Noa",
+   "by": "",
+   "col": "kb",
+   "itemId": "n1",
+   "key": "",
+   "title": "",
+   "action": "Note approved",
+   "details": "Tests need a clean cart"
+  },
+  "l31": {
+   "at": "@-1!",
+   "who": "Noa",
+   "by": "",
+   "col": "kb",
+   "itemId": "n1",
+   "key": "",
+   "title": "",
+   "action": "Note written",
+   "details": "The pay button wakes up only after the price is counted again"
+  },
+  "l32": {
+   "at": "@-1!",
+   "who": "Noa",
+   "by": "",
+   "col": "kb",
+   "itemId": "n1",
+   "key": "",
+   "title": "",
+   "action": "Note confirmed",
+   "details": "Tests need a clean cart"
+  },
+  "l33": {
+   "at": "@-1!",
+   "who": "Noa",
+   "by": "",
+   "col": "kb",
+   "itemId": "n1",
+   "key": "",
+   "title": "",
+   "action": "Note in doubt",
+   "details": "The pay button wakes up only after the price is counted again"
+  },
+  "l34": {
+   "at": "@-1!",
+   "who": "Noa",
+   "by": "",
+   "col": "kb",
+   "itemId": "n1",
+   "key": "",
+   "title": "",
+   "action": "Note retired",
+   "details": "Tests need a clean cart"
+  },
+  "l35": {
+   "at": "@-1!",
+   "who": "Noa",
+   "by": "",
+   "col": "kb",
+   "itemId": "n1",
+   "key": "",
+   "title": "",
+   "action": "Note dismissed",
+   "details": "The pay button wakes up only after the price is counted again"
+  }
+ },
+ "kb": {
+  "n1": {
+   "title": "The pay button wakes up only after the price is counted again",
+   "text": "A coupon changes the total. The button stays off until the new total is back from the server.",
+   "when": "Changing the checkout or coupons",
+   "where": "checkout/pay.js, and the test \"coupon then pay\"",
+   "from": [
+    "d01"
+   ],
+   "state": "proposed",
+   "replaces": "",
+   "doubt": "",
+   "checkedAt": "",
+   "who": "Claude",
+   "by": "",
+   "at": "@-10!",
+   "updatedAt": "@-10!"
+  },
+  "n2": {
+   "title": "Tests need a clean cart",
+   "text": "A cart left from an earlier test makes the price tests fail.",
+   "when": "A price test fails for no clear reason",
+   "where": "The first lines of tests/price.js",
+   "from": [
+    "d01"
+   ],
+   "state": "current",
+   "replaces": "",
+   "doubt": "",
+   "checkedAt": "@-10!",
+   "who": "Claude",
+   "by": "",
+   "at": "@-10!",
+   "updatedAt": "@-10!"
   }
  }
 }

@@ -786,6 +786,54 @@ class Live(unittest.TestCase):
         self.assertEqual(self.check('<!doctype html><body>\n<title>Board</title>\n<p>two</p></body>'), 1)
 
 
+class Notes(unittest.TestCase):
+    LEARN = {'title': 'Login on a slow network', 'text': 'The button waits for the token.', 'when': 'Changing the login', 'where': 'src/login.js, npm test login', 'from': ['PRJ-1']}
+
+    def setUp(self):
+        self.cfg = board_config.load_config(CONFIG)
+        old = {'project': 'main', 'title': 'Old way', 'text': 'x', 'when': 'y', 'where': 'z', 'state': 'current', 'checkedAt': '2026-02-20T00:00:00Z', 'at': '2025-01-01T00:00:00Z', 'updatedAt': '2026-02-20T00:00:00Z'}
+        self.kb = {'k1': {'data': old, 'version': 3, 'updatedAt': ''}, 'k2': {'data': {**old, 'title': 'No thanks', 'state': 'old'}, 'version': 1, 'updatedAt': ''},
+                   'k3': {'data': {**old, 'title': 'Long ago', 'checkedAt': '2025-11-01T00:00:00Z'}, 'version': 1, 'updatedAt': ''}}
+
+    def planner(self, kb=True):
+        return board_write.Planner(self.cfg, docs('items'), docs('log', 1), docs('releases'), NOW, kb=self.kb if kb else None)
+
+    def refused(self, text, ch, kb=True):
+        with self.assertRaises(board_write.Bad) as e:
+            self.planner(kb).plan({'changes': [ch]})
+        self.assertIn(text, str(e.exception))
+
+    def test_a_note_is_only_proposed(self):
+        plan = self.planner().plan({'changes': [{'key': 'PRJ-1', 'set': {'sev': 1}}, {'learn': {**self.LEARN, 'replaces': 'k1'}}]})
+        note, log = plan['ops'][2:]
+        self.assertEqual((note['op'], note['data']['state'], note['data']['checkedAt'], note['data']['from'], note['data']['replaces']), ('set', 'proposed', '', ['s1'], 'k1'))
+        self.assertEqual((log['data']['col'], log['data']['details']), ('kb', self.LEARN['title']))
+        i = note['path'].split('/')[1]
+        done = {i: {'data': note['data'], 'version': 1, 'updatedAt': note['data']['at']}}
+        plan['ops'] = [note]
+        self.assertEqual(board_write.verify(plan, {}, {}, 'PRJ', done), (['note ' + i], []))
+        self.assertTrue(board_write.verify(plan, {}, {}, 'PRJ', {})[1])
+
+    def test_what_is_refused(self):
+        self.refused('--kb', {'learn': self.LEARN}, kb=False)
+        self.refused('still true', {'learn': {**self.LEARN, 'where': ' '}})
+        self.refused('the most is 800', {'learn': {**self.LEARN, 'text': 'x' * 801}})
+        self.refused('"from"', {'learn': {**self.LEARN, 'from': []}})
+        self.refused('not proposed again', {'learn': {**self.LEARN, 'title': ' no  THANKS'}})
+        self.refused('only an approved note', {'learn': {**self.LEARN, 'replaces': 'k2'}})
+        self.refused("['state']", {'learn': {**self.LEARN, 'state': 'current'}})
+        self.refused('"why"', {'doubt': 'k1'})
+        self.refused('no such note', {'doubt': 'k9', 'why': 'x'})
+
+    def test_doubt_keeps_the_note_and_takes_it_off_the_list(self):
+        op = self.planner().plan({'changes': [{'doubt': 'k1', 'why': 'the file is gone'}]})['ops'][0]
+        self.assertEqual((op['op'], op['ifVersion'], op['data']['doubt']), ('update', 3, 'the file is gone'))
+        self.assertEqual([x.split(' ')[0] for x in self.planner().notes()], ['k1'])
+        self.kb['k1']['data']['doubt'] = 'gone'
+        self.assertEqual(self.planner().notes(), [])
+        self.assertEqual(len(self.planner().notes(True)), 2)
+
+
 class ImportBoard(unittest.TestCase):
     OLD, NEW = 'a' * 32, 'b' * 32
 

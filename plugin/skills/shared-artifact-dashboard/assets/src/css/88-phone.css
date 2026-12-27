@@ -34,3 +34,4 @@ input:not([type=checkbox],[type=radio],[type=file]),#q,select,textarea{font-size
 #items .board{grid-template-columns:repeat(4,84%);scroll-snap-type:x proximity}#items .col{scroll-snap-align:center}
 #fl-back .fl-head .fl-title{order:5;flex:1 1 100%;font-size:1.1rem}#fl-back .fl-head{gap:8px}#fl-back .fl-hand{margin-inline-start:auto;height:40px;padding:0 9px;font-size:.78rem}#fl-back .fl-x{width:40px;height:40px}
 .pane.side .rel-panel>.verbar{border-radius:12px;padding:6px}}
+@media (max-width:350px){.ltabs:has(#tt-kb:not([hidden])) .ltab{font-size:.63rem!important;padding:0 1px!important}}

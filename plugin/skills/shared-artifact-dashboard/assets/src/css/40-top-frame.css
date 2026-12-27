@@ -2,13 +2,14 @@
 #frames>[data-frame="side"]{grid-column:1!important;grid-row:1}
 #frames>[data-frame="tasks"]{grid-column:1!important;grid-row:2}
 #pane-tasks .tpanel{display:none;padding-top:8px}
-#pane-tasks[data-tt="log"] #lp-log,#pane-tasks[data-tt="tools"] #lp-tools,#pane-tasks[data-tt="diag"] #lp-diag,#pane-tasks[data-tt="set"] #lp-set{display:block}
+#pane-tasks[data-tt="kb"] #lp-kb,#pane-tasks[data-tt="log"] #lp-log,#pane-tasks[data-tt="tools"] #lp-tools,#pane-tasks[data-tt="diag"] #lp-diag,#pane-tasks[data-tt="set"] #lp-set{display:block}
 #pane-tasks:not([data-tt="items"]) #items,#pane-tasks:not([data-tt="items"]) #f-result,#pane-tasks:not([data-tt="items"]) #view{display:none}
-#pane-tasks[data-tt="log"] .tasks-actions,#pane-tasks[data-tt="tools"] .tasks-actions,#pane-tasks[data-tt="diag"] .tasks-actions{display:none}
+#pane-tasks[data-tt="kb"] .tasks-actions,#pane-tasks[data-tt="log"] .tasks-actions,#pane-tasks[data-tt="tools"] .tasks-actions,#pane-tasks[data-tt="diag"] .tasks-actions{display:none}
 #lp-log #logwho{margin-bottom:6px;flex-wrap:wrap}
 #lp-log .log-row{padding-block:3px;font-size:.9rem}
 #lp-diag .diag{max-height:none}
-#lp-tools{max-width:900px}
+#lp-tools,#lp-kb{max-width:900px}
+#lp-kb>.row{margin:8px 0 12px}.card.kb{gap:6px}.card.kb button{font-size:.88rem;padding:4px 12px}.kb-form{display:flex;flex-direction:column;gap:8px}.kb-form textarea{min-height:0}
 .thead .ltabs{overflow-x:auto;scrollbar-width:none;max-width:100%}
 details.mgr>summary.mgr-btn{display:inline-flex;align-items:center;gap:4px;font-family:var(--display);font-weight:600;font-size:.8rem;color:var(--brand-deep);border:1.5px solid var(--brand-deep);border-radius:999px;padding:1px 10px;background:color-mix(in srgb,var(--paper) 85%,transparent);white-space:nowrap}
 details.mgr>summary.mgr-btn:hover{background:var(--brand-deep);color:var(--paper)}

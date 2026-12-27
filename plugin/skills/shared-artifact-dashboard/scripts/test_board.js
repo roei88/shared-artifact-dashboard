@@ -158,6 +158,40 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     await p.click('#items [data-id="s2"] .fl-open'); await p.run(() => { navigator.clipboard.writeText = async x => { window.__copied = x; }; }); await p.click('#fl-back .fl-hand'); await p.until(asks); await p.click('.hand .primary');
     ok((await p.run(() => window.__copied)).includes(T['hand.no_accept']), '77 a task that does not say when it is done: the request asks Claude to suggest checks first');
   });
+  // notes of the project: Claude proposes, a person approves, and what is approved and fits goes with a task
+  const day = 864e5, ago = n => new Date(Date.now() - n * day).toISOString(), note = (o, n) => ({ project: 'main', title: 'note ' + n, text: 'text ' + n, when: 'when ' + n, where: 'file ' + n, from: ['s2'], state: 'current', at: ago(200), checkedAt: ago(1), updatedAt: ago(1), who: 'Claude', ...o });
+  const withKb = (kb, mode = true) => { const d = agents(mode); return { ...d, items: { ...d.items, s1: { ...d.items.s1, labels: ['pay'] }, s2: { ...d.items.s2, labels: ['pay'] } }, kb }; };
+  const kbDb = id => { const x = (window.__m.store.kb || {})[id]; return x ? x.d : null; };
+  t('80', { data: withKb({ k1: note({}, 'old'), k2: note({ state: 'proposed', replaces: 'k1', checkedAt: '' }, 'new') }) }, async p => {
+    await p.until(cards); await p.until(() => !document.querySelector('#tt-kb').hidden && document.querySelector('#tt-kb-n').textContent === '1'); await p.click('#tt-kb');
+    const a = await p.run(() => { const c = document.querySelector('#kb-list [data-id="k2"]'); return { first: document.querySelector('#kb-list .card').dataset.id, both: c.textContent.includes('text new') && c.textContent.includes('text old') }; });
+    await p.click('#kb-list [data-id="k2"] button.primary'); const n = await p.until(() => { const k = window.__m.store.kb; return k.k2.d.state === 'current' && k.k1.d.state === 'old' && k.k2.d; }), log = await p.until(() => window.__m.writes.filter(w => w[1] === 'log').length === 2);
+    ok(a.first === 'k2' && a.both && n && Date.now() - Date.parse(n.checkedAt) < 60000 && n.text === 'text new' && log && await p.run(() => document.querySelector('#tt-kb-n').textContent === ''), '80 a proposed note comes first, beside the one it replaces; approving it retires the old one ' + JSON.stringify(a));
+  });
+  t('81', { data: withKb({ fits: note({}, 'fits'), waits: note({ state: 'proposed' }, 'waits'), stale: note({ checkedAt: ago(91) }, 'stale'), doubt: note({ doubt: 'moved' }, 'doubt'), other: note({ from: ['s3'] }, 'other') }) }, async p => {
+    await p.until(cards); await p.until(() => document.querySelector('#tt-kb-n').textContent === '1'); await p.click('#items [data-id="s1"] .fl-open'); await sleep(150); await p.click('#fl-back .fl-hand');
+    const x = await p.until(() => { const t = document.querySelector('.hand textarea'); return t && t.value; });
+    await p.key('Escape', 27); await p.key('Escape', 27); await p.click('#tt-kb'); await p.click('#kb-list [data-id="stale"] button.primary'); const w = await p.until(() => Date.now() - Date.parse(window.__m.store.kb.stale.d.checkedAt) < 60000);
+    ok(x && x.includes('text fits') && x.includes('file fits') && !/text (waits|stale|doubt|other)/.test(x) && w, '81 only an approved, confirmed note that fits goes with a task; "still true" confirms an old one');
+  });
+  t('82', { data: withKb({ k1: note({}, 'one') }) }, async p => {
+    await p.until(cards); await p.until(() => !document.querySelector('#tt-kb').hidden); await p.click('#tt-kb'); await p.until(() => document.querySelector('#kb-list [data-id="k1"]'));
+    await p.click('#kb-list [data-id="k1"] button:nth-of-type(2)'); await p.run(() => { document.querySelector('#kb-text').value = 'mine'; window.__m.apply([{ op: 'update', path: 'kb/k1', ifVersion: 1, data: { text: 'theirs', updatedAt: 'x' } }]); }); await p.click('#kb-list form button[type="submit"]'); await sleep(300);
+    const a = await p.run(kbDb, 'k1'); await p.click('#kb-new'); await p.run(() => { document.querySelector('#kb-title').value = '<b>t</b>'; document.querySelector('#kb-text').value = '<img src=x onerror=alert(1)>'; }); await p.click('#kb-list form button[type="submit"]');
+    const b = await p.until(() => { const k = Object.values(window.__m.store.kb).find(x => x.d.title === '<b>t</b>'); return k && k.d; }); const safe = await p.run(() => !document.querySelector('#kb-list img, #kb-list .row b b') && document.querySelector('#kb-list').textContent.includes('<img'));
+    ok(a.text === 'theirs' && b.state === 'current' && b.project === 'main' && safe, '82 a note that somebody changed meanwhile is not overwritten; a person writes a note, and it is shown as text');
+  });
+  t('84', { data: withKb({ k1: note({}, 'one') }) }, async p => {
+    await p.until(cards); await p.until(() => !document.querySelector('#tt-kb').hidden); await p.click('#tt-tools'); await p.click('#bk2-now'); await p.until(() => document.querySelectorAll('#bk2-list .bk-row').length === 1);
+    await p.run(() => { delete window.__m.store.kb.k1; }); await p.click('#tt-kb'); await p.until(() => !document.querySelector('#kb-list [data-id="k1"]')); await p.click('#tt-tools'); await p.click('#bk2-list .bk-row button');
+    const n = await p.until(() => document.querySelectorAll('#bk2-diff .bk-d').length); await p.click('#bk2-all'); await p.click('#bk2-diff .danger'); await p.until(() => document.querySelector('.cf-dlg')); await p.click('.cf-dlg .danger');
+    const x = await p.until(kbDb, ['k1']); ok(n === 1 && x && x.text === 'text one' && x.state === 'current', '84 the notes are in the backup, and one that is gone comes back from it');
+  });
+  t('83', { data: withKb({ k1: note({}, 'one') }, false) }, async p => {
+    await p.until(cards); await sleep(300); const off = await p.run(() => document.querySelector('#tt-kb').hidden); await p.click('#tt-set'); await p.until(() => !document.querySelector('#ag-mode').disabled); await p.click('#ag-mode'); const on = await p.until(() => !document.querySelector('#tt-kb').hidden);
+    await p.click('#set-done'); await p.click('#tt-kb'); await p.click('#tt-set'); await p.until(() => !document.querySelector('#ag-mode').disabled); await p.click('#ag-mode'); const back = await p.until(() => document.querySelector('#tt-kb').hidden);
+    ok(off && on && back, '83 the notes are there only on a project that works with agents');
+  });
   for (const dark of [false, true]) t('70', { dark }, async p => {
     await p.until(cards); await p.click('#tt-set'); await p.click('#set-look [data-v="fields"]'); await p.click('#set-done'); await p.click('#view .opt', 0); await p.until(cards);
     const low = await p.run(() => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), rgb = v => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); }, lum = v => rgb(v).map(x => (x /= 255) <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((s, x, i) => s + x * [.2126, .7152, .0722][i], 0);

@@ -10,7 +10,7 @@
   async function zip(t){if(!window.CompressionStream)return {z:'',t:t.replace(/[\u0080-\uffff]/g,function(c){return '\\u'+('000'+c.charCodeAt(0).toString(16)).slice(-4)})};var b=new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()),s='';for(var i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return {z:'gzip',t:btoa(s)}}
   async function unzip(z,t){if(!z)return t;var s=atob(t),b=new Uint8Array(s.length);for(var i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
   async function makeBackup(kind){if(!db||!canWrite)throw new Error(T('msg.no_permission'));if(!allFresh())throw new Error(T('load.not_confirmed'));
-    var d=rawData(),sig=dataSig(d),at=now(),id='b'+at.replace(/[^0-9]/g,'').slice(0,14)+Math.random().toString(36).slice(2,5),q=await zip(JSON.stringify(Object.assign({format:'board-backup/2',at:at},d))),n=Math.ceil(q.t.length/BK_PART);
+    var d=rawData(),sig=dataSig(d);if(working()){await loadKb();d.kb=KBALL}var at=now(),id='b'+at.replace(/[^0-9]/g,'').slice(0,14)+Math.random().toString(36).slice(2,5),q=await zip(JSON.stringify(Object.assign({format:'board-backup/2',at:at},d))),n=Math.ceil(q.t.length/BK_PART);
     /* parts first, the index entry last: a copy that was cut in the middle is never listed */
     var ref=db.collection('backups').doc(id),part=function(j){return db.collection('backup_parts').doc(id+'.'+j)},k=0;
     var meta={at:at,day:today(),kind:kind,by:kind==='auto'?T('person.auto'):meName(),sig:sig,z:q.z,parts:n,size:q.t.length,counts:{items:d.items.length,releases:d.releases.length,log:d.log.length,projects:d.projects.length}};
@@ -35,4 +35,4 @@
     catch(e){step('daily backup failed: '+((e&&e.code)||(e&&e.message)||'error'))}bkBusy=false}
   async function loadBackup(m){var t='';for(var k=0;k<(m.parts||0);k++){var s=await withTimeout(db.collection('backup_parts').doc(m.id+'.'+k).get(),15000);if(!s.exists)throw new Error(T('backup.part_missing',{n:k+1}));t+=s.data().d}return cleanBackup(JSON.parse(await unzip(m.z,t)))}
   function cleanBackup(d){if(!d||!Array.isArray(d.items)||!Array.isArray(d.releases))throw new Error(T('backup.not_ours'));var ok=function(x){return x&&typeof x==='object'&&typeof x.id==='string'&&/^[A-Za-z0-9_.~:@+-]{1,190}$/.test(x.id)};
-    return {at:d.at||d.exportedAt||'',items:d.items.filter(ok).map(function(x){var c=strip(x);delete c.key;return c}),releases:d.releases.filter(ok).map(strip),projects:(d.projects||[]).filter(ok).map(strip),log:(d.log||[]).filter(ok).map(strip)}}
+    return {at:d.at||d.exportedAt||'',items:d.items.filter(ok).map(function(x){var c=strip(x);delete c.key;return c}),releases:d.releases.filter(ok).map(strip),projects:(d.projects||[]).filter(ok).map(strip),log:(d.log||[]).filter(ok).map(strip),kb:(d.kb||[]).filter(ok).map(strip)}}

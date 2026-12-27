@@ -49,11 +49,11 @@ The scripts and tests say in one line what is missing:
 - "Chrome, Edge or Chromium was not found": install one, or set `CHROME=<path to it>`.
 - The page tests cannot run Python: set `PYTHON=<its command>`.
 
-Reported by others about Claude itself, not seen in this project's trials:
+Reported by others about Claude itself. Only the last one was seen in this project's trials:
 
 - After a new publish, people with a shared link may still see the old version until the owner moves the shared version forward in the share menu ([report](https://github.com/anthropics/claude-code/issues/82820)).
 - For someone who did not create the artifact, Claude may ask to approve every write, so unattended updates are not guaranteed ([report](https://github.com/anthropics/claude-code/issues/119849)).
-- On Windows, installing or updating a plugin may fail with `EPERM` ([report](https://github.com/anthropics/claude-code/issues/52435)).
+- On Windows, installing or updating a plugin may fail with `EPERM`. It happened once in our own trials too, and running the same command again worked ([report](https://github.com/anthropics/claude-code/issues/52435)).
 
 ## What is in the repository
 

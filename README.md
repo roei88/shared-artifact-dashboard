@@ -10,7 +10,13 @@ Made-up tasks, nothing to install. Your changes stay in your own tab.
 
 ## Start
 
-In Claude Code:
+**Without a terminal**, on the web or in the Claude desktop app:
+
+1. Open [Customize > Plugins](https://claude.ai/customize/plugins).
+2. Choose Add > Add marketplace > Add from a repository, and enter `roei88/shared-artifact-dashboard`.
+3. Install the plugin that appears, and start a new session.
+
+**In a terminal**, in Claude Code:
 
 ```
 /plugin marketplace add roei88/shared-artifact-dashboard

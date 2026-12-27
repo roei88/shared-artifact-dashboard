@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 - not released yet
+## 0.1.1 - 2026-12-27
 
 - A link that opens Claude Code with the request already written, on a phone or a computer, and steps to install without a terminal.
 - A one-line install command, and what to do when Windows answers `EPERM`.

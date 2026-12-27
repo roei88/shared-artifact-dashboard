@@ -12,7 +12,7 @@ Made-up tasks, nothing to install. Your changes stay in your own tab.
 
 ### [Build my board now](https://claude.ai/code/new?q=Build%20me%20a%20shared%20task%20board.%20First%20run%3A%20git%20clone%20https%3A%2F%2Fgithub.com%2Froei88%2Fshared-artifact-dashboard%20and%20follow%20plugin%2Fskills%2Fshared-artifact-dashboard%2FSKILL.md%20in%20it.%20Ask%20me%20for%20the%20project%20name%20and%20the%20people.)
 
-Works on a phone and on a computer, with nothing to install: it opens Claude Code with the request already written. Read it, then send it.
+For a phone or a computer, with nothing to install: it opens Claude Code with the request already written. Read it, then send it.
 
 ### Install it, to have it in every session
 

@@ -114,5 +114,3 @@ a.pill.branch:hover,a.pill.branch:focus-visible{border-color:var(--cloth);text-d
 .bk .btn.upl:focus-within{outline:3px solid var(--orange);outline-offset:2px}
 #bk2-diff .danger{background:var(--tomato);border-color:var(--tomato);color:var(--paper)}
 .dk button.primary{color:#14210f}.dk #bk2-diff .danger{color:#2a0d07}
-/* "hand to Claude": the request, to read and change before it is sent */
-.hand textarea{min-height:min(46vh,340px);font-size:.9rem;line-height:1.5}

@@ -99,7 +99,7 @@
       a.list().then(function(r){var n=0,diff=0,form='';((r&&r.assets)||[]).forEach(function(x){if(x&&x.id&&x.url){assetUrl[x.id]=x.url;n++;if(x.url!=='/_blob/'+x.id)diff++;if(!form)form=String(x.url).split(x.id).join('<id>').slice(0,120)}});
         step('assets list: '+n+' urls ('+diff+' differ from /_blob/<id>), form '+form);if(diff){blobProbed={};blobProbeN=0;renderAll()}},function(e){step('assets list failed: '+((e&&e.code)||'error'))})});
     startMirror();
-    window.claude.use('user').then(async function(u){if(!u)return;try{myId=await u.id();owns=await u.isOwner()}catch(e){}if($('pane-tasks').dataset.tt==='set')showNotes();
+    window.claude.use('user').then(async function(u){if(!u)return;try{myId=await u.id()}catch(e){}
       if(!meKey()){var k='';try{if(await u.isOwner())k='{{j:OWNER_KEY}}';else k=USER_IDS[myId]||''}catch(e){}if(k){try{localStorage.setItem('{{LS}}_me',k)}catch(e){}$('me').value=k;renderInbox()}}
       try{var c=await u.can('data.write');step('can write: '+c);if(c===false){canWrite=false;setSync(T('load.view_only'))}}catch(e){}});
   }

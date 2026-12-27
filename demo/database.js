@@ -10,7 +10,7 @@
     if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dated(x)]));
     const m = typeof v === 'string' && /^@(-?\d+)(!?)$/.exec(v);
     if (!m) return v;
-    const t = new Date(Date.now() - (m[2] ? 600000 : 0) + m[1] * 86400000), two = n => String(n).padStart(2, '0');
+    const t = new Date(Date.now() - 600000 + m[1] * 86400000), two = n => String(n).padStart(2, '0');
     return m[2] ? t.toISOString().slice(0, 19) + 'Z' : t.getFullYear() + '-' + two(t.getMonth() + 1) + '-' + two(t.getDate());
   };
   let store = null;

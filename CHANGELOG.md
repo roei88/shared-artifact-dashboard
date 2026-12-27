@@ -1,11 +1,5 @@
 # Changelog
 
-## 0.2.0 - not released yet
-
-- "Hand to Claude" on a task: a ready request to read, change and copy.
-- "Instructions for agents" in the settings, one text for each project. Only the owner of the board can write it.
-- An existing board needs one more database rule, for `agent_notes`: see `references/publish-protocol.md`.
-
 ## 0.1.0 - 2026-12-26
 
 First public version.

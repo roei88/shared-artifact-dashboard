@@ -35,7 +35,6 @@ body.fl-lock{overflow:hidden}
 .fl-head{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:var(--paper);padding:12px 0 10px;z-index:2;border-bottom:1px solid var(--line);margin-bottom:10px}
 .fl-head .fl-title{margin:0;flex:1;min-width:0;font-family:var(--display);font-size:1.05rem;line-height:1.35;overflow-wrap:anywhere}
 .fl-x{flex:none;box-sizing:border-box;width:32px;height:32px;padding:0!important;border-radius:8px!important;border:1px solid var(--line)!important;background:var(--paper)!important;color:var(--ink-soft)!important;font-size:1rem;cursor:pointer}
-.fl-hand{flex:none;height:32px;padding:0 12px;font-size:.84rem;white-space:nowrap}
 .fl-x:hover{border-color:var(--ink-soft)!important;color:var(--ink)!important}
 .fl-card{border:0!important;box-shadow:none!important;padding:0!important;background:transparent!important}
 .fl-card>.title-row{display:none}

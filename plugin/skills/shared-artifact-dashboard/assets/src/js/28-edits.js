@@ -3,7 +3,7 @@
      So this device keeps only the FIELDS it changed, with what they were before:
        {{LS}}_local3 = {items:{id:{t,n,s:{field:ackTime},d:{field:new},b:{field:[known values]}}}, releases, log, projects, deleted, deletedRel}
      A change by someone else to another field is always shown and never overwritten. */
-  var LKEY='{{LS}}_local3',LTEXT={note:1,desc:1,answer:1,accept:1,proof:1,back:1},ACK_MS=15000;
+  var LKEY='{{LS}}_local3',LTEXT={note:1,desc:1,answer:1,accept:1,proof:1,back:1,rec:1},ACK_MS=15000;
   /* storage that is full or blocked: the saved copy of the data makes room, and if that is not enough the edits stay in memory */
   var lsMem=null;
   function lsGet(){try{return JSON.parse(lsMem||localStorage.getItem(LKEY)||'{}')}catch(e){return {}}}

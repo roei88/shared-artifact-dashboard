@@ -91,7 +91,8 @@
    "archived": false,
    "createdAt": "@-37!",
    "updatedAt": "@-17!",
-   "createdBy": "Noa"
+   "createdBy": "Noa",
+   "next": "Write the part on coupons, from the questions in KITE-1"
   },
   "d04": {
    "num": 4,
@@ -190,7 +191,18 @@
    "archived": false,
    "createdAt": "@-33!",
    "updatedAt": "@-13!",
-   "createdBy": "Noa"
+   "createdBy": "Noa",
+   "options": [
+    {
+     "label": "The one the shop has now",
+     "means": "No new contract; one more fee on each sale"
+    },
+    {
+     "label": "A cheaper one",
+     "means": "Two weeks of paperwork, hard to undo"
+    }
+   ],
+   "rec": "The one the shop has now: it can be changed after the launch"
   },
   "d08": {
    "num": 8,
@@ -998,6 +1010,17 @@
    "title": "",
    "action": "Note dismissed",
    "details": "The pay button wakes up only after the price is counted again"
+  },
+  "l36": {
+   "at": "@-1!",
+   "who": "Noa",
+   "by": "",
+   "col": "items",
+   "itemId": "d01",
+   "key": "KITE-1",
+   "title": "Checkout button stays grey after coupon",
+   "action": "Answer recorded",
+   "details": "Asked in the weekly call"
   }
  },
  "kb": {

@@ -27,7 +27,7 @@ The team already works in an issue tracker everyone can use; people must edit wi
 
 ## Updating tickets
 
-Always through `scripts/board_write.py`. Never write operations by hand: hand-written timestamps were wrong in about a third of the writes on a real board, and an entry from the future hides people's own edits.
+Always through `scripts/board_write.py`. A choice only a person can make goes to the board as a `request`: see "Questions for people" below. Never write operations by hand: hand-written timestamps were wrong in about a third of the writes on a real board, and an entry from the future hides people's own edits.
 
 Which board? In a repository, `.claude/board.json` names it: `url` is the artifact, `config` its `board.config.json`. Run `board_write.py` from inside that repository, by its full path, and it finds the config by itself. No such file: ask for the link, and add `--config <file>` to the commands below. A `src/` folder next to the config that the board is built from: add `--src <folder>` too.
 
@@ -41,6 +41,14 @@ Which board? In a repository, `.claude/board.json` names it: `url` is the artifa
 4. **Write**: pass `ops` and `idempotencyKey` from `plan.json` to `db_write` exactly as they are, right away. Refused because a document changed? Someone edited meanwhile: start again from step 1.
 5. **Verify**: read `items` and `log` again and run `py board_write.py verify --plan plan.json --items <new file> --log <new file>`. Only `VERIFIED` means done.
 6. **Report** the keys and that they were verified. Do not republish the page: a publish reloads it for everyone and data does not need it.
+
+### Questions for people
+
+- **Decide yourself** what is easy to undo: write on the ticket what you chose and why, and go on. **Ask** only when it is hard to undo, when users will see it, when it costs money, or when it is a matter of taste, and only after you looked whether the answer is already written.
+- Ask before you start, everything at once, one question in each request: `options` (2 to 4, each with what it means), `rec` (which one you suggest and why) and `blocks` (the tickets that wait for it). "Something else" is always there. Nothing is chosen in advance.
+- The person answered you in the conversation? Record it the same day: `{ "decide": "PRJ-9", "by": "<key>", "said": "<their words>", "choice": "<option>" }`. Never record an answer nobody gave.
+- No answer yet: do not decide for them. Take another ticket.
+- An open ticket that moves from one person to another needs `next`: one line, what that person does first. Put the details in the line itself ("open the store page on an iPhone and look at the language"), not "see the note".
 
 No config for this board yet? Make one from `assets/board.config.example.json` with the values the board itself shows, and check it with `validate_data.py`. Deleting is not supported; archiving needs the person's explicit request and `--allow-archive`. Before changing more than 10 tickets, keep the dumps from step 1.
 

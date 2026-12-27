@@ -27,6 +27,7 @@
     if(query&&relOf(i)!==selRel)kl.appendChild(el('span','pill',relName(relOf(i))));
     t.appendChild(kl);var h3=el('h3','ttl',i.title||'');h3.title=i.title||'';h3.dir='auto';t.appendChild(h3);tr.appendChild(t);
     tr.appendChild(el('span','pill st-'+i.status,i.archived?T('card.archived'):(i.type==='request'&&i.answer&&i.status==='new'?T('req.answered'):(ST[i.status]||i.status))));c.appendChild(tr);
+    if(i.next&&OPEN[i.status]){var nx=el('p','nextl');nx.append(el('b',null,T('card.next')+' '),document.createTextNode(i.next));nx.title=i.next;nx.dir='auto';c.appendChild(nx)}
     var m=el('div','row tight small');
     if(i.type!=='request')m.appendChild(el('span','pill sev'+(i.sev||4),SEV[i.sev]||''));
     if(i.owner&&i.owner!=='none'){var op0=el('span','pill',OWN[i.owner]);op0.title=T('field.owner');m.appendChild(op0)}
@@ -62,6 +63,8 @@
     d.appendChild(g);
     var tl=textField(i,'title','e-title-'+i.id,T('field.title'));tl.style.marginTop='8px';d.appendChild(tl);
     d.appendChild(textField(i,'desc','e-desc-'+i.id,T('field.desc')));
+    if((working()||i.next)&&i.type!=='request')d.appendChild(textField(i,'next','e-next-'+i.id,FIELD.next[0]+' '+T('field.next_hint')));
+    if(i.type==='request'){d.appendChild(optsField(i));d.appendChild(textField(i,'rec','e-rec-'+i.id,FIELD.rec[0]+' '+T('field.rec_hint')))}
     if(working()&&i.type!=='request')['accept','proof'].forEach(function(k){d.appendChild(textField(i,k,'e-'+k+'-'+i.id,FIELD[k][0]+(k==='accept'?' '+T('field.accept_hint'):'')))});
     if(i.type==='request')d.appendChild(textField(i,'answer','e-ans-'+i.id,T('field.answer'),T('action.answer_edited'),function(){return {answeredAt:now(),answeredBy:meName()}}));
     d.appendChild(textField(i,'note','e-note-'+i.id,T('field.notes'),T('action.note_added')));
@@ -78,6 +81,9 @@
     }
   }
 
+  /* one choice on each line: "name: what it means" */
+  function optsField(i){var l=document.createElement('label'),t=document.createElement('textarea'),show=function(L){return L.map(function(o){return o.label+(o.means?': '+o.means:'')}).join('\n')};l.htmlFor=t.id='e-opts-'+i.id;l.textContent=T('field.options')+' '+T('field.options_hint');t.dir='auto';t.value=show(optsOf(i));
+    t.addEventListener('change',function(){var L=[],seen={};t.value.split('\n').forEach(function(x){var n=x.indexOf(':'),a=(n<0?x:x.slice(0,n)).trim();if(a&&!seen[a]){seen[a]=1;L.push({label:a,means:n<0?'':x.slice(n+1).trim()})}});if(L.length===1||L.length>6){toast(T('msg.options'),6000);return}patch('items',i.id,{options:L})});l.appendChild(t);return l}
   function closeOtherCards(keep){Object.keys(openDetails).forEach(function(k){if(k!==keep)openDetails[k]=false});
     Array.prototype.forEach.call(document.querySelectorAll('#items .card.item>details[open]'),function(dd){var cc=dd.parentNode;if(cc&&cc.dataset.id!==keep)dd.open=false})}
   function openCardDetails(){return document.querySelector('#items .card.item>details[open]')}

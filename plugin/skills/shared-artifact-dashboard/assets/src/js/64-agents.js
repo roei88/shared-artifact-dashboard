@@ -28,8 +28,8 @@
       end:function(){res(out)}})})}
   function isReady(i){return (i.status==='new'||i.status==='approved')&&(i.owner||'none')==='none'&&!i.archived&&!blockersOf(i).length}
   function handText(i){var P=curP(),L=[T('hand.task',{key:keyOf(i),name:P.name,title:i.title||''})];if(BOARD_URL)L.push(T('hand.board',{url:BOARD_URL}));
-    L.push(P.id===PROJ0.id?T('hand.claim',{key:keyOf(i)}):T('hand.elsewhere'));var w=working(),n=linesOf(i.back).length;if(w)L.push(T('hand.ask'),T('hand.done_work'),T('hand.learn'));else L.push(T('hand.done'));if(w&&!i.accept)L.push(T('hand.no_accept'));if(w&&n)L.push(T('hand.returned',{n:n}));
-    [[T('hand.text'),[i.desc,i.note].filter(Boolean).join('\n\n')],[T('hand.accept'),w&&i.accept],[T('hand.back'),w&&i.back],[T('hand.kb'),w&&kbText(i)],[T('hand.notes'),NOTES[curProj]]].forEach(function(x){if(x[1])L.push('',x[0],String(x[1]).split('\n').map(function(l){return '> '+l}).join('\n'))});
+    L.push(P.id===PROJ0.id?T('hand.claim',{key:keyOf(i)}):T('hand.elsewhere'));var w=working(),n=linesOf(i.back).length;if(w)L.push(T('hand.ask'),T('hand.decide'),T('hand.done_work'),T('hand.learn'));else L.push(T('hand.done'));if(w&&!i.accept)L.push(T('hand.no_accept'));if(w&&n)L.push(T('hand.returned',{n:n}));
+    [[T('hand.text'),[i.desc,i.note].filter(Boolean).join('\n\n')],[T('hand.accept'),w&&i.accept],[T('hand.back'),w&&i.back],[T('hand.next'),i.next],[T('hand.kb'),w&&kbText(i)],[T('hand.notes'),NOTES[curProj]]].forEach(function(x){if(x[1])L.push('',x[0],String(x[1]).split('\n').map(function(l){return '> '+l}).join('\n'))});
     return L.join('\n')}
   /* a dialog with one text to write or to change. go(field, close, message): the main button; end(): it was closed, whichever way */
   function textBox(o){var prev=document.activeElement,back=el('div','cf-back hand'+(o.text?'':' ask')),d=el('div','cf-dlg cf-wide'),h=el('h3','cf-title',o.title),t=el('textarea'),row=el('div','cf-row'),cp=el('button','primary',o.ok),x=el('button',null,o.no||T('common.cancel')),m=el('p','small muted',o.about);

@@ -187,6 +187,35 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     const n = await p.until(() => document.querySelectorAll('#bk2-diff .bk-d').length); await p.click('#bk2-all'); await p.click('#bk2-diff .danger'); await p.until(() => document.querySelector('.cf-dlg')); await p.click('.cf-dlg .danger');
     const x = await p.until(kbDb, ['k1']); ok(n === 1 && x && x.text === 'text one' && x.state === 'current', '84 the notes are in the backup, and one that is gone comes back from it');
   });
+  // requests: one place for every version, choices, and what an answer sets free
+  const asking = (more = {}) => { const s4 = data.items.s4, i = data.items; return { ...data, releases: { ...data.releases, '9.9': { ...data.releases['1.0'], name: '9.9', status: 'planned', order: 99 } }, items: { ...i, s1: { ...i.s1, blockedBy: ['far'] },
+    far: { ...s4, num: 90, release: '9.9', title: 'Which plan?', owner: 'omer', createdAt: ago(3), options: [{ label: 'Monthly', means: 'easy to change' }, { label: '<i>Yearly</i>', means: '' }], rec: 'Monthly: easy to change later', ...more }, late: { ...s4, num: 91, release: '', title: 'No version', createdAt: ago(9) } } }; };
+  t('86', { data: asking() }, async p => {
+    await p.until(cards); await p.click('#tt-inbox'); const r = await p.run(() => ({ n: document.querySelector('#tt-inbox-n').textContent, ids: [...document.querySelectorAll('#inbox .ask')].map(c => c.dataset.id), far: document.querySelector('#inbox [data-id="far"]').textContent }));
+    ok(r.n === '3' && r.ids[0] === 'far' && r.ids[1] === 's4' && r.ids[2] === 'late' && r.far.includes('9.9') && r.far.includes(T['req.holds'].replace('{n}', 1)) && r.far.includes(T['req.waits_days.other'].replace('{n}', 3)), '86 requests of every version wait in one place: first what holds up a task, then the oldest ' + JSON.stringify(r.ids));
+  });
+  t('87', { data: asking() }, async p => {
+    await p.until(cards); const blk = () => !!document.querySelector('#items [data-id="s1"] .blk'), held = await p.run(blk); await p.click('#tt-inbox'); const a = await p.run(() => ({ on: document.querySelectorAll('#inbox .opts :checked').length, rows: document.querySelectorAll('#inbox [data-id="far"] .opt-row').length, safe: !document.querySelector('#inbox i') }));
+    await p.click('#inbox [data-id="far"] .primary'); await sleep(150); const none = await p.run(() => window.__m.writes.filter(w => w[1] === 'items').length);
+    await p.click('#inbox [data-id="far"] .opt-row:nth-of-type(1) input'); await p.run(() => { document.activeElement.blur(); window.__m.emit('items'); }); await sleep(300); const kept = await p.run(() => document.querySelector('#inbox [data-id="far"] :checked') && document.querySelector('#inbox [data-id="far"] :checked').value);
+    await p.type('#inb-far', 'from March'); await p.click('#inbox [data-id="far"] .primary'); const w = await p.until(() => window.__m.writes.filter(w => w[1] === 'items' && w[2] === 'far')[0]); await p.click('#tt-items'); const free = await p.until(() => !document.querySelector('#items [data-id="s1"] .blk'));
+    ok(held && a.on === 0 && a.rows === 3 && a.safe && none === 0 && kept === 'Monthly' && w[3].answer === 'Monthly\nfrom March' && w[3].choice === 'Monthly' && free, '87 choices: nothing is chosen in advance, a choice stays through an update, and the answer frees the task that waited ' + JSON.stringify({ held, ...a, none, kept, w: w[3], free }));
+  });
+  t('87', { data: asking() }, async p => {
+    await p.until(cards); await p.click('#tt-inbox'); await p.click('#inbox [data-id="far"] .opt-row:last-of-type input'); await p.click('#inbox [data-id="far"] .primary'); await sleep(150); const none = await p.run(() => window.__m.writes.filter(w => w[1] === 'items').length);
+    await p.type('#inb-far', 'both'); await p.click('#inbox [data-id="far"] .primary'); const w = await p.until(() => window.__m.writes.filter(w => w[1] === 'items' && w[2] === 'far')[0]);
+    ok(none === 0 && w[3].answer === 'both' && w[3].choice === '', '87 "something else" needs words, and they are the answer');
+  });
+  t('88', { data: asking({ options: [] }) }, async p => {
+    await p.until(cards); await p.click('#tt-inbox'); await p.click('#inbox [data-id="far"] .fl-open'); await p.until(() => document.querySelector('#fl-e-opts-far')); const put = async v => { await p.run(v => { const t = document.querySelector('#fl-e-opts-far'); t.focus(); t.value = v; t.dispatchEvent(new Event('change')); }, v); await sleep(150); };
+    await put('Only one'); const one = await p.run(() => window.__m.writes.filter(w => w[1] === 'items').length); await put('A: first: with colon\nB\nB'); const w = await p.until(() => window.__m.writes.filter(w => w[1] === 'items' && w[2] === 'far')[0]);
+    ok(one === 0 && JSON.stringify(w[3].options) === JSON.stringify([{ label: 'A', means: 'first: with colon' }, { label: 'B', means: '' }]), '88 a person writes the choices, one on each line ' + JSON.stringify(w[3].options));
+  });
+  t('89', { data: { ...data, items: { ...data.items, s1: { ...data.items.s1, owner: 'dana', status: 'new', next: 'Open the page on a slow network' } } } }, async p => {
+    await p.until(cards); const card = () => { const n = document.querySelector('#items [data-id="s1"] .nextl'); return n && n.textContent; }, a = await p.run(card); await p.click('#items [data-id="s1"] .fl-open'); await p.select('#fl-e-status-s1', 'doing'); await p.until(() => window.__m.writes.filter(w => w[1] === 'items').length === 1); const b = await p.run(card);
+    await p.select('#fl-e-owner-s1', 'omer'); const w = await p.until(() => window.__m.writes.filter(w => w[1] === 'items')[1]); const c = await p.run(card);
+    ok(a === T['card.next'] + ' Open the page on a slow network' && b === a && w[3].next === '' && !c, '89 the next step shows on the card, stays when work starts, and goes when the task moves to somebody else ' + JSON.stringify({ a, b, c }));
+  });
   t('83', { data: withKb({ k1: note({}, 'one') }, false) }, async p => {
     await p.until(cards); await sleep(300); const off = await p.run(() => document.querySelector('#tt-kb').hidden); await p.click('#tt-set'); await p.until(() => !document.querySelector('#ag-mode').disabled); await p.click('#ag-mode'); const on = await p.until(() => !document.querySelector('#tt-kb').hidden);
     await p.click('#set-done'); await p.click('#tt-kb'); await p.click('#tt-set'); await p.until(() => !document.querySelector('#ag-mode').disabled); await p.click('#ag-mode'); const back = await p.until(() => document.querySelector('#tt-kb').hidden);

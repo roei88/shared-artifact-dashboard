@@ -21,7 +21,7 @@
     document.addEventListener('keydown',key2,true);document.body.appendChild(back);bs[0].focus()})}
   function textField(i,k,id,label,action,extra){var multi=!!LTEXT[k],dk='c:'+i.id+':'+k,dr=drafts[dk],cur=String(i[k]||''),base=cur,l=document.createElement('label');l.htmlFor=id;l.textContent=label;
     var t=document.createElement(multi?'textarea':'input');if(!multi)t.type='text';t.id=id;t.dir='auto';t.value=cur;
-    function commit(){var v=multi?t.value:t.value.trim();if(!multi&&!v){t.value=base;saveDraft(dk,'');return}var b=base;base=v;saveText(i,k,v,b,action,extra?extra():null)}
+    function commit(){var v=multi?t.value:t.value.trim();if(k==='title'&&!v){t.value=base;saveDraft(dk,'');return}var b=base;base=v;saveText(i,k,v,b,action,extra?extra():null)}
     t.addEventListener('input',function(){saveDraft(dk,t.value===base?'':{v:t.value,b:base,t:Date.now()})});t.addEventListener('change',commit);l.appendChild(t);
     if(dr&&typeof dr==='object'&&dr.v!==cur){t.value=dr.v;base=dr.b;var n=el('span','draft-note',T('draft.unsaved'));var s=el('button','link',T('common.save')),x=el('button','link',T('common.delete'));tap(s,function(e){e.preventDefault();commit()});tap(x,function(e){e.preventDefault();saveDraft(dk,'');t.value=cur;base=cur;n.remove()});n.appendChild(s);n.appendChild(x);l.appendChild(n)}
     return l}

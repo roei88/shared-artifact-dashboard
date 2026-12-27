@@ -28,7 +28,7 @@ details.mgr[open]>summary.mgr-btn{background:var(--brand-deep);color:var(--paper
 .pane.tasks .card.item .row.tight{gap:3px}
 /* closed card: the details link shares the last line with the tags, however long its text is */
 .pane.tasks .card.item:has(>details:not([open])){flex-flow:row wrap}
-.pane.tasks .card.item:has(>details:not([open]))>:is(.title-row,.answer){flex:0 0 100%;min-width:0;box-sizing:border-box}
+.pane.tasks .card.item:has(>details:not([open]))>:is(.title-row,.answer,.nextl){flex:0 0 100%;min-width:0;box-sizing:border-box}
 .pane.tasks .card.item>.row.tight.small{min-height:17px;min-width:0}
 .pane.tasks .card.item:has(>details:not([open]))>.row.tight.small{flex:1 1 0}
 /* an open card is a column: there the same sizes would be heights */
@@ -37,6 +37,7 @@ details.mgr[open]>summary.mgr-btn{background:var(--brand-deep);color:var(--paper
 .pane.tasks .card.item>details>summary{font-size:.7rem}
 .pane.tasks .card.item>details:not([open]){margin-inline-start:auto;align-self:flex-end;line-height:1.55}
 .pane.tasks .card.item>details[open]{border-top:1px dashed var(--line);padding-top:4px;font-size:.9rem}
+.pane.tasks .card.item .nextl{font-size:.76rem;line-height:1.4;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pane.tasks .card.item.is-open .nextl,.fl-card .nextl{white-space:normal!important}
 .pane.tasks .card.item .answer{font-size:.74rem;padding:3px 7px;line-height:1.4}
 .pane.tasks .card.item .answer.clamp{max-height:4.3em}
 .pane.tasks .card.mini:not(.is-open) .answer{max-height:2.9em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 55%,transparent)}

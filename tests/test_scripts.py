@@ -786,6 +786,65 @@ class Live(unittest.TestCase):
         self.assertEqual(self.check('<!doctype html><body>\n<title>Board</title>\n<p>two</p></body>'), 1)
 
 
+class Decisions(unittest.TestCase):
+    ASK = {'type': 'request', 'title': 'Which plan?', 'owner': 'dana', 'release': '', 'options': [{'label': 'Monthly', 'means': 'easy to change'}, {'label': 'Yearly'}], 'rec': 'Monthly: easy to change'}
+
+    def setUp(self):
+        self.items = docs('items')
+
+    def plan(self, *changes):
+        self.p = board_write.Planner(board_config.load_config(CONFIG), self.items, docs('log', 1), docs('releases'), NOW)
+        return self.p.plan({'changes': list(changes)})['ops']
+
+    def refused(self, text, *changes):
+        with self.assertRaises(board_write.Bad) as e:
+            self.plan(*changes)
+        self.assertIn(text, str(e.exception))
+
+    def test_a_question_holds_its_tasks_until_it_is_answered(self):
+        up, _, ask, _ = self.plan({'create': {**self.ASK, 'blocks': ['PRJ-1']}})
+        i = ask['path'].split('/')[1]
+        self.assertEqual((up['path'], up['ifVersion'], up['data']['blockedBy']), ('items/s1', 4, [i]))
+        self.assertNotIn('blocks', ask['data'])
+        self.items[i] = {'data': ask['data'], 'version': 1, 'updatedAt': ''}
+        self.items['s1']['data']['blockedBy'] = [i]
+        self.assertTrue(self.p.blockers(self.items['s1']['data']))
+        key = self.p.key(ask['data'])
+        op, log = self.plan({'decide': key, 'by': 'dana', 'said': 'go, from March', 'choice': 'Monthly'})
+        self.assertEqual({k: op['data'][k] for k in ('answer', 'choice', 'answeredBy', 'recordedBy')},
+                         {'answer': 'Monthly\ngo, from March', 'choice': 'Monthly', 'answeredBy': 'Dana', 'recordedBy': 'Claude'})
+        self.assertEqual(log['data']['action'], 'Answer recorded')
+        self.items[i]['data'].update(op['data'])
+        self.assertFalse(self.p.blockers(self.items['s1']['data']))
+        self.assertTrue([x for x in self.p.open_tasks() if x.startswith(key) and '(Answered)' in x])
+        self.refused('has an answer already', {'decide': key, 'by': 'dana', 'said': 'no'})
+
+    def test_what_is_refused(self):
+        self.refused('2 to 4', {'create': {**self.ASK, 'options': [{'label': 'A'}]}})
+        self.refused('2 to 4', {'create': {**self.ASK, 'options': [{'label': 'A'}, {'label': 'a '}]}})
+        self.refused('type "request"', {'create': {**self.ASK, 'type': 'task'}})
+        self.refused('no such task', {'create': {**self.ASK, 'blocks': ['PRJ-99']}})
+        self.refused('twice', {'key': 'PRJ-1', 'set': {'sev': 1}}, {'create': {**self.ASK, 'blocks': ['PRJ-1']}})
+        self.refused('not an open request', {'decide': 'PRJ-1', 'by': 'dana', 'said': 'x'})
+        self.refused('the person who decided', {'decide': 'PRJ-4', 'by': 'someone', 'said': 'x'})
+        self.refused('the words of that person', {'decide': 'PRJ-4', 'by': 'dana', 'said': ' '})
+        self.refused('it has none', {'decide': 'PRJ-4', 'by': 'dana', 'said': 'x', 'choice': 'A'})
+        self.plan({'create': {**self.ASK, 'desc': 'And when? Who pays?'}})
+        self.assertIn('more than one question', self.p.warn[0])
+
+    def test_a_task_that_changes_hands_says_what_comes_next(self):
+        self.items['s1']['data'].update(owner='dana', status='doing')
+        self.refused('"next"', {'key': 'PRJ-1', 'set': {'owner': 'omer'}})
+        self.refused('one line', {'key': 'PRJ-1', 'set': {'owner': 'omer', 'next': 'x' * 121}})
+        self.assertEqual(self.plan({'key': 'PRJ-1', 'set': {'owner': 'omer', 'next': 'Run the login test'}})[0]['data']['next'], 'Run the login test')
+        self.items['s1']['data'].update(next='old')
+        self.assertEqual(self.plan({'key': 'PRJ-1', 'set': {'status': 'fixed', 'branch': 'x'}})[0]['data']['next'], '')
+        self.assertNotIn('next', self.plan({'key': 'PRJ-1', 'set': {'sev': 1}})[0]['data'])
+        self.items['s1']['data'].update(owner='none')
+        self.assertNotIn('next', self.plan({'key': 'PRJ-1', 'set': {'sev': 1, 'owner': 'none'}})[0]['data'])
+        self.assertTrue(self.plan({'key': 'PRJ-1', 'set': {'owner': 'omer'}}))
+
+
 class Notes(unittest.TestCase):
     LEARN = {'title': 'Login on a slow network', 'text': 'The button waits for the token.', 'when': 'Changing the login', 'where': 'src/login.js, npm test login', 'from': ['PRJ-1']}
 

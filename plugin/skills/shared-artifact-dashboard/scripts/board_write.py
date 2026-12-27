@@ -27,6 +27,13 @@ and that no open task blocks.
 "accept" says when the task is done, one check on each line. A task that has it goes to review only with "proof" in the same change (what was
 checked, how and what came out; what was not checked), and comes back from review only with "back", one line that says why.
 "blockedBy" (in set, append or create) is a list of keys: ["PRJ-2"]. It is stored as document ids.
+"next" is the next step, one line of up to 120 characters for whoever has the task now. An open task that moves from one person to another needs it.
+A question for a person is a task of type "request", one question in each. "options" gives 2 to 4 choices, "rec" says which one you suggest and why, and
+"blocks" (in create only) names the tasks that wait for the answer:
+    { "create": {"type": "request", "title": "Which plan do we start with?", "owner": "dana", "options": [{"label": "Monthly", "means": "..."},
+      {"label": "Yearly", "means": "..."}], "rec": "Monthly: easy to change later", "blocks": ["PRJ-5"]} }
+{ "decide": "PRJ-9", "by": "dana", "said": "their words", "choice": "Monthly" } records an answer that this person gave you in a conversation. Only what they
+said, never what you expect them to say. "choice" is one of the options, or left out. An answered request holds nobody up.
 Notes of the project, collection `kb`; these changes also need --kb, for plan and for verify:
     { "learn": {"title": "...", "text": "...", "when": "when it applies", "where": "what to check: a file, a command, a link", "from": ["PRJ-5"]} }
 proposes a note, and a person approves it on the board; "replaces": "<id>" offers it instead of an older one. { "doubt": "<id>", "why": "..." } marks a
@@ -35,14 +42,15 @@ note that turned out wrong. `notes` prints the approved ones; --all also those t
 import argparse, datetime as dt, json, os, re, secrets, sys, time
 from board_config import enums, fill, find_board, load_config, load_docs, load_lang, read_json, use_source
 
-LOGGED = ('status', 'sev', 'owner', 'type', 'release', 'reporters', 'note', 'due', 'archived', 'answer', 'files', 'title', 'desc', 'labels', 'branch', 'blockedBy', 'accept', 'proof', 'back')
-TEXT = ('note', 'desc', 'answer', 'accept', 'proof', 'back')
+LOGGED = ('status', 'sev', 'owner', 'type', 'release', 'reporters', 'note', 'due', 'archived', 'answer', 'files', 'title', 'desc', 'labels', 'branch', 'blockedBy', 'accept', 'proof', 'back', 'next', 'options', 'rec')
+TEXT = ('note', 'desc', 'answer', 'accept', 'proof', 'back', 'rec')
 ENUM = ('type', 'status', 'owner', 'pkg', 'source')
 SETTABLE = set(LOGGED) | {'pkg', 'source', 'screen', 'device'}
 OPEN, FREE = ('new', 'approved', 'doing', 'fixed'), ('new', 'approved')  # the statuses of an open task, and of one that nobody started
 OPS_MAX = 50
 NOTE = {'title': 120, 'text': 800, 'when': 200, 'where': 300}  # as KBF on the page
 NOTE_DAYS = 90
+NEXT = 120
 
 
 class Bad(Exception):
@@ -119,7 +127,8 @@ class Planner:
     def blockers(self, d):
         """keys of the open tasks that this one waits for; the same rule as blockersOf() on the page"""
         docs = [self.items[i]['data'] for i in blocked_ids(d) if i in self.items]
-        return ', '.join(self.key(x) for x in docs if self.mine(x) and not x.get('archived') and x.get('status') in OPEN)
+        return ', '.join(self.key(x) for x in docs if self.mine(x) and not x.get('archived') and x.get('status') in OPEN
+                         and not (x.get('type') == 'request' and str(x.get('answer') or '').strip()))
 
     def next_num(self):
         nums = [d['data'].get('num') or 0 for d in self.items.values() if self.mine(d['data'])]
@@ -152,6 +161,12 @@ class Planner:
             raise Bad(f'{where}: archived must be true or false')
         if k == 'labels' and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
             raise Bad(f'{where}: labels must be a list of texts')
+        if k == 'options' and v and not (isinstance(v, list) and 2 <= len(v) <= 4 and all(isinstance(o, dict) and set(o) <= {'label', 'means'} and isinstance(o.get('label'), str)
+                                         and 0 < len(o['label'].strip()) <= 60 and isinstance(o.get('means', ''), str) and len(o.get('means', '')) <= 200 for o in v)
+                                         and len({o['label'].strip().casefold() for o in v}) == len(v)):
+            raise Bad(f'{where}: options are 2 to 4 different choices, {{"label": up to 60 characters, "means": up to 200}}. "Something else" is always there, do not add it')
+        if k == 'next' and (not isinstance(v, str) or len(v) > NEXT or '\n' in v):
+            raise Bad(f'{where}: next is one line of up to {NEXT} characters')
         if k == 'files' and not (isinstance(v, list) and all(isinstance(x, dict) and re.match(r'^[0-9a-f]{32}$', str(x.get('id'))) for x in v)):
             raise Bad(f'{where}: files must be a list of {{id, name, type}} with the 32-character asset id')
         if k in TEXT + ('title', 'branch', 'screen', 'device') and not isinstance(v, str):
@@ -169,6 +184,8 @@ class Planner:
             return ', '.join(v or []) or '-'
         if k == 'blockedBy':
             return ', '.join(self.key(self.items[i]['data']) for i in blocked_ids({k: v}) if i in self.items) or '-'
+        if k == 'options':
+            return ' / '.join(o['label'] for o in v or []) or '-'
         if k == 'files':
             return fill(self.t, 'count.files', n=len(v or []))
         if k in self.e:
@@ -218,6 +235,13 @@ class Planner:
             if need and not str(new.get(need) or '').strip():
                 raise Bad(f'{key}: it says when it is done, so this move needs "append": {{"{need}": "..."}}: ' + (
                     'what was checked, how and what came out, and what was not checked' if need == 'proof' else 'one line, why it comes back'))
+        had, gets = cur.get('owner') or 'none', new.get('owner')
+        if gets and 'none' not in (had, gets) and gets != had and new.get('status', was) in OPEN and new.get('type', cur.get('type')) != 'request' and not str(new.get('next') or '').strip():
+            raise Bad(f'{key}: it moves from {had} to {gets}, so it needs "next" in the same change: one line, what {gets} does first')
+        if (new.get('options') or new.get('rec')) and new.get('type', cur.get('type')) != 'request':
+            raise Bad(f'{key}: options and rec belong to a task of type "request"')
+        if cur.get('next') and 'next' not in new and (gets and gets != had or to and to != was and (to == 'fixed' or to not in OPEN)):
+            new['next'] = ''  # as patch() on the page: it was written for whoever had the task, or for this round of work
         self.waits[i] = new.get('blockedBy', self.waits[i])
         return self.write(key, i, new, ch.get('action') or self.t['action.updated'])
 
@@ -235,6 +259,26 @@ class Planner:
         details = ' · '.join(fill(self.t, 'log.change', field=self.t['field.' + k], old=self.show(k, cur.get(k)), new=self.show(k, v)) for k, v in new.items() if k in LOGGED)
         return [{'op': 'update', 'path': 'items/' + i, 'data': data, 'ifVersion': ver},
                 self.log_op(i, {**cur, **new}, action, details)]
+
+    def decide(self, ch):
+        """an answer that a person gave in a conversation: their words, in their name, and a mark that it was written down for them"""
+        key, by, said, choice = ch['decide'], ch.get('by'), ch.get('said'), ch.get('choice', '')
+        i = self.find(key)
+        cur = self.items[i]['data']
+        if cur.get('type') != 'request' or cur.get('archived') or cur.get('status') not in OPEN:
+            raise Bad(f'{key}: it is not an open request')
+        if str(cur.get('answer') or '').strip():
+            raise Bad(f'{key}: it has an answer already. A person changes it on the board, or "append" adds to it')
+        if by not in self.e['owner'] or by == 'none':
+            raise Bad(f'{key}: "by" is the person who decided, one of {", ".join(k for k in self.e["owner"] if k != "none")}')
+        if not isinstance(said, str) or not said.strip():
+            raise Bad(f'{key}: "said" holds the words of that person')
+        labels = [o.get('label') for o in cur.get('options') or [] if isinstance(o, dict)]
+        if choice and choice not in labels:
+            raise Bad(f'{key}: choice {choice!r} is not one of {", ".join(map(repr, labels)) or "the options, it has none"}')
+        said = said.strip()
+        return self.write(key, i, {'answer': f'{choice}\n{said}' if choice and said != choice else said, 'choice': choice, 'answeredAt': iso(self.now), 'answeredBy': self.e['owner'][by],
+                                   'recordedBy': self.who}, self.t['action.decided'])
 
     def claim(self, ch):
         """start work on a task that nobody has. Two sessions with the same read: the database takes the first write only (ifVersion)"""
@@ -275,12 +319,13 @@ class Planner:
         def state(x):
             b = self.blockers(x)
             n = len(str(x.get('back') or '').split('\n')) if x.get('back') else 0
-            return self.show('status', x['status']) + (f" ({fill(self.t, 'card.returned', n=n)})" if n else '') + (f" ({fill(self.t, 'card.blocked', keys=b)})" if b else '')
+            return self.show('status', x['status']) + (f" ({self.t['req.answered']})" if x.get('type') == 'request' and str(x.get('answer') or '').strip() else '') + (f" ({fill(self.t, 'card.returned', n=n)})" if n else '') + (f" ({fill(self.t, 'card.blocked', keys=b)})" if b else '')
         return [' | '.join([self.key(x), state(x), self.show('sev', x.get('sev')), self.show('owner', x.get('owner') or 'none'),
                             self.show('due', x['due']) if x.get('due') else '-', ' '.join(str(x.get('title') or '').split())]) for x in rows]
 
     def create(self, ch, num):
         f = dict(ch['create'])
+        blocks = f.pop('blocks', [])
         if not isinstance(f.get('title'), str):
             raise Bad('create: a title is required')
         where = f'create "{f["title"][:40]}"'
@@ -293,12 +338,26 @@ class Planner:
             f['blockedBy'] = self.block_ids(f['blockedBy'], where)
         for k, v in f.items():
             self.check(k, v, where)
+        if f.get('type') != 'request' and (f.get('options') or f.get('rec') or blocks):
+            raise Bad(f'{where}: options, rec and blocks belong to a task of type "request"')
+        if f.get('type') == 'request' and (str(f.get('desc') or '') + f['title']).count('?') > 1:
+            self.warn.append(f'{where}: it seems to ask more than one question; a request with several tends to stay open. One question in each')
+        self.block_ids(blocks, where)
         t = iso(self.now)
         doc = {'project': self.p['id'], 'num': num, 'type': 'task', 'sev': 3, 'pkg': 'general', 'status': 'new', 'owner': 'none', 'labels': [],
                'reporters': 1, 'archived': False, 'files': [], 'note': '', 'screen': '', 'device': '', 'source': 'other', 'due': '', 'desc': '',
                'by': '', 'createdBy': self.who, **f, 'createdAt': t, 'updatedAt': t}
         i = 'c' + uid(self.now)
-        return [{'op': 'set', 'path': 'items/' + i, 'data': doc},
+        held = []
+        for k in blocks:
+            if k in self.seen:
+                raise Bad(f'{k} appears twice; join the changes')
+            self.seen.add(k)
+            b = self.find(k)
+            old = self.items[b]['data']
+            held += [{'op': 'update', 'path': 'items/' + b, 'ifVersion': self.items[b]['version'], 'data': {'blockedBy': blocked_ids(old) + [i], 'updatedAt': stamp_after(self.now, old.get('updatedAt'))}},
+                     self.log_op(b, old, self.t['action.updated'], fill(self.t, 'log.change', field=self.t['field.blockedBy'], old=self.show('blockedBy', old.get('blockedBy')), new=self.key(doc)))]
+        return held + [{'op': 'set', 'path': 'items/' + i, 'data': doc},
                 self.log_op(i, doc, ch.get('action') or self.t['action.created'], f"{self.e['type'][doc['type']]} · {self.show('release', doc['release'])}")]
 
     def note(self, i):
@@ -368,21 +427,22 @@ class Planner:
         if extra or not isinstance(req.get('changes'), list) or not req['changes']:
             raise Bad(f'request needs "changes" and optionally "who"; unknown: {sorted(extra)}')
         self.who, ops, num, seen = req.get('who') or 'Claude', [], self.next_num(), set()
+        self.seen = seen
         for ch in req['changes']:
             extra = set(ch) - {'key', 'set', 'append', 'create', 'action'}
             if set(ch) == {'learn'} or 'doubt' in ch and not set(ch) - {'doubt', 'why'}:
                 ops += self.learn(ch) if 'learn' in ch else self.doubt(ch)
                 continue
-            if 'claim' in ch and not {'key', 'create'} & set(ch):
+            if 'claim' in ch and not {'key', 'create'} & set(ch) or 'decide' in ch and not set(ch) - {'decide', 'by', 'said', 'choice'}:
                 extra = set()
             elif extra or ('key' in ch) == ('create' in ch) or ('create' in ch and ('set' in ch or 'append' in ch)):
                 raise Bad(f'each change has either "key" (with set/append), "create" or "claim"; unknown: {sorted(extra)}')
             if 'create' not in ch:
-                key = ch.get('key', ch.get('claim'))
+                key = ch.get('key', ch.get('claim', ch.get('decide')))
                 if key in seen:
                     raise Bad(f'{key} appears twice; join the changes')
                 seen.add(key)
-                ops += self.claim(ch) if 'claim' in ch else self.update(ch)
+                ops += self.claim(ch) if 'claim' in ch else self.decide(ch) if 'decide' in ch else self.update(ch)
             else:
                 ops += self.create(ch, num)
                 num += 1

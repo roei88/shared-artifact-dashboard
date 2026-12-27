@@ -23,6 +23,7 @@ A board built from its own copy of the source (`build_board.py --src <folder>`) 
 ```
 
 - `set`: status, sev (a number), owner, type, pkg, source, release, due (`YYYY-MM-DD`, or `""`), title, branch, reporters, labels, files, screen, device, blockedBy. `note`, `desc`, `answer`, `accept` and `proof` only while they are empty.
+- `next`, and on a request `options` and `rec`: see the top of `board_write.py`.
 - `append`: note, desc, answer, accept, proof, back (added as new lines), labels, blockedBy, files (`{id, name, type}`, where `id` is the 32-character asset id).
 - `create`: `title` is required. Without `release` it goes to the version in development; `""` means no version.
 - `blockedBy`: the tasks this one waits for, as a list of keys: `["PRJ-2"]`. `set` replaces the list (`[]` empties it), `append` adds. The script stores document ids, because a number can change; without the script, write ids and not keys. Refused: a key that does not exist in the project, and a task that would wait for itself, also through others. A task created in the same request has no key yet: link it in the next request.
@@ -54,8 +55,9 @@ A board built from its own copy of the source (`build_board.py --src <folder>`) 
 
 - Work done and pushed: `status: fixed` (for review) with `branch`, in one write. `fixed` without a branch means a decision is waiting: say which in the note.
 - The task has `accept` (done when): the script takes the move to review only with `proof` in the same change, and a move back from review only with `back`.
+- The ticket moves to another person: `next`, one line with the details in it.
 - Something a later task needs and nobody can see in the code: propose a note (`learn`, with `--kb` for plan and verify), at most one or two for a task. `where` names what a reader checks before relying on it.
-- Someone must answer: make them the owner and move the ticket to review, or create a `request`. A note alone is not seen: closed cards do not show it.
+- Someone must answer: create a `request` with choices that `blocks` the ticket. A note alone is not seen: closed cards do not show it.
 - Screenshots: upload as an asset of the artifact, then `append` to `files`.
 
 ## Limits

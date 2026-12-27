@@ -17,6 +17,7 @@
 .inbox-panel .card.ask .desc{margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
 .inbox-panel .card.ask textarea{margin:0;min-height:84px;resize:vertical;box-sizing:border-box;width:100%}
 .inbox-panel .card.ask .ask-acts{margin:0}
+.opts{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;min-width:0}.opts legend{padding:0;margin-bottom:4px;color:var(--ink-soft)}.opt-row{display:flex;flex-direction:row;align-items:flex-start;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:400;color:var(--ink)}.opt-row:hover,.opt-row:has(:checked){border-color:var(--brand)}.opt-row:has(:checked){background:color-mix(in srgb,var(--brand) 10%,transparent)}.opt-row input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--brand-deep)}.opt-row>span{display:flex;flex-direction:column;gap:1px;min-width:0;overflow-wrap:anywhere}.opts .rec{margin:2px 0 0;overflow-wrap:anywhere}
 .inbox-panel .card.ask.is-answered{border-inline-start-color:var(--brand)}
 .inbox-panel .ask-answer{background:color-mix(in srgb,var(--brand) 10%,transparent);border-inline-start:3px solid var(--brand);border-radius:6px;padding:6px 10px}
 .inbox-panel .ask-answer-h{font-family:var(--display);font-size:.78rem;font-weight:700;color:var(--brand-deep);margin-bottom:2px}

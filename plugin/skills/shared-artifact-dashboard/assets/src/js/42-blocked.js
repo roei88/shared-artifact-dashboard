@@ -3,7 +3,9 @@
      Whether a task is blocked is worked out here from what the other tasks are now. It is never stored, so it cannot go stale. */
   function blockDocs(ids){return (Array.isArray(ids)?ids:[]).map(function(id){return allItems.filter(function(x){return x.id===id})[0]}).filter(Boolean)}
   function keysText(l){return l.map(keyOf).join(', ')}
-  function blockersOf(i){function on(x){return OPEN[x.status]&&!x.archived&&projOf(x)===projOf(i)}return on(i)?blockDocs(i.blockedBy).filter(on):[]}
+  function blockersOf(i){function on(x){return OPEN[x.status]&&!x.archived&&projOf(x)===projOf(i)&&!(x!==i&&isAnswered(x))}return on(i)?blockDocs(i.blockedBy).filter(on):[]}
+  /* the open tasks that wait for this one */
+  function blocksOf(i){return items.filter(function(x){return blockersOf(x).indexOf(i)>=0})}
   function waitsFor(i,id,seen){if(i.id===id)return true;if(seen[i.id])return false;seen[i.id]=1;return blockDocs(i.blockedBy).some(function(x){return waitsFor(x,id,seen)})}
   /* the field shows keys. An id that it does not show (a deleted task) stays in the list; what someone else added meanwhile stays too */
   function blockField(i){var l=document.createElement('label'),n=document.createElement('input'),was=blockDocs(i.blockedBy).filter(function(x){return projOf(x)===projOf(i)}),ids=was.map(function(x){return x.id});

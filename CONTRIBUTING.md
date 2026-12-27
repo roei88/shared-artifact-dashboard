@@ -10,20 +10,17 @@ Say what you did, what you expected and what happened, with the language of the 
 
 Python 3.9+, Node 22+ and Chrome, Edge or Chromium. No packages to install. On Mac and Linux use `python3` for `py`.
 
-## Before a pull request, run all of these
+## Before a pull request
 
 ```
-py -m unittest discover -s tests
-node tests/test_writer_on_page.js
-node tests/test_lang_on_page.js
-node tests/test_live_demo.js
-py plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.json board.html
-node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board.html
-py plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.he.json board-he.html
-node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board-he.html
+py tests/pick.py --run
 ```
 
-For a change of Markdown files only, it is enough to run `py -m unittest tests/test_docs.py tests/test_demo.py tests/test_repo_clean.py tests/test_size.py`. A pull request can be merged into `main` only after the check "tests passed" is green.
+It looks at what you changed and runs the tests that depend on it, side by side. `--since main` counts a whole branch, `--all` runs everything, and without `--run` it only says what it would run. Which file needs which test stands in `RULES` at the top of `tests/pick.py`: a new test or script gets a line there, and a file without one runs everything.
+
+GitHub makes the same choice for every push, counted from the last commit of the pull request that passed. A pull request can be merged into `main` only after the check "tests passed" is green.
+
+To run a few numbered tests of the page, build it and name them: `node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board.html --only 7,58`.
 
 ## Rules
 

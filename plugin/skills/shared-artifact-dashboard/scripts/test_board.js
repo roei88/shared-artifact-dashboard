@@ -1,10 +1,11 @@
 // Tests of a built board in a real browser with a pretend database.
-//   node test_board.js <built.html> [data folder] [--src <the folder the board was built from>]        (default: the skill's sample data and source)
+//   node test_board.js <built.html> [data folder] [--src <the folder the board was built from>] [--only 7,58]
+// Without them: the skill's sample data and source, and every test.
 // Add one numbered test per behaviour you change. A test must be able to fail: break the feature once and see it.
 const fs = require('fs'), path = require('path');
 const { launch, loadData, sleep } = require('./board_browser.js');
-const args = process.argv.slice(2), at = args.indexOf('--src'), own = at < 0 ? '' : args.splice(at, 2)[1], built = args[0];
-if (!built || own === undefined) { console.log('usage: node test_board.js <built.html> [data folder] [--src <folder>]'); process.exit(2); }
+const args = process.argv.slice(2), option = name => { const at = args.indexOf(name); return at < 0 ? '' : args.splice(at, 2)[1]; }, own = option('--src'), only = option('--only'), built = args[0];
+if (!built || own === undefined || only === undefined) { console.log('usage: node test_board.js <built.html> [data folder] [--src <folder>] [--only <numbers>]'); process.exit(2); }
 // the page says which language it was built in; what the tests look for on it comes from that language's file
 const lang = (/var LANGS=\[\["([\w-]+)"/.exec(fs.readFileSync(built, 'utf8')) || [])[1] || 'en';
 const texts = f => JSON.parse(fs.readFileSync(f, 'utf8')), ownTexts = path.join(own, 'lang', lang + '.json');
@@ -17,7 +18,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
 
 (async () => {
   const b = await launch(built, data);
-  // every test has its own browser profile and data, so they run side by side (5 at a time)
+  // every test has its own browser profile and data, so they run side by side (5 at a time, and those that only wait)
   const queue = [], t = (...a) => queue.push(a);
   const run = async ([name, opt, fn]) => { let p; try { p = await b.open(opt); await p.run(() => { try { localStorage.setItem('test_mark', '1'); } catch (e) {} }); await fn(p); if (p.errors.length) ok(false, name + ': page error ' + p.errors[0].slice(0, 300)); } catch (e) { ok(false, name + ': ' + e.message.slice(0, 300)); } if (p) await p.close().catch(() => {}); };
 
@@ -814,8 +815,10 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
       ok(egg === !less && n === 0, '48 the last button of the tour ' + (less ? 'plays nothing when less motion is asked' : 'plays an animation and changes no task') + ' ' + JSON.stringify({ egg, n }));
     });
   }
-  queue.reverse();   // the longest waits are last in the file: start them first
-  await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
+  if (only) { const want = only.split(','), none = want.filter(n => !queue.some(x => x[0] === n)); if (none.length) { console.log('there is no test ' + none.join(', ')); await b.close(); process.exit(2); } queue.splice(0, queue.length, ...queue.filter(x => want.includes(x[0]))); }
+  // these mostly wait, for a minute without data or for a second try: they run beside the others and take nobody's place
+  const WAITS = ['10', '13', '17', '18', '24', '26', '27', '41', '49'], slow = queue.filter(x => WAITS.includes(x[0])), rest = queue.filter(x => !WAITS.includes(x[0])).reverse();
+  await Promise.all([...slow.map(run), ...[1, 2, 3, 4, 5].map(async () => { while (rest.length) await run(rest.shift()); })]);
   await b.close();
   console.log(fails ? 'FAILED ' + fails + ', passed ' + passed : 'ALL PASSED (' + passed + ', ' + lang + ')'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

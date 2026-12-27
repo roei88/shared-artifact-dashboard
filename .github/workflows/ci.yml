@@ -1,7 +1,7 @@
 name: tests
 
-# When only Markdown files changed, it runs just the tests that read documents, once. Anything else runs everything.
-# "tests passed" is the one check that main requires, so it always runs and always reports.
+# Runs the tests that a change needs: tests/pick.py knows which files each test depends on, and counts from the last commit of
+# the pull request that passed. Run by hand it runs everything. "tests passed" is the one check that main requires, so it always reports.
 on:
   push:
     branches: [main]
@@ -19,8 +19,14 @@ jobs:
   scope:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read        # which commit passed last
+      pull-requests: read  # which pull request a push to main came from
     outputs:
-      full: ${{ steps.files.outputs.full }}
+      python: ${{ steps.pick.outputs.python }}
+      node: ${{ steps.pick.outputs.node }}
+      page: ${{ steps.pick.outputs.page }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,31 +35,51 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - name: Which files changed
-        id: files
+      - name: What this change needs
+        id: pick
         env:
-          BASE: ${{ github.event.pull_request.base.sha && 'HEAD^1' || github.event.before }}
-        run: |
-          full=true   # when in doubt, everything
-          if [ -n "$BASE" ] && changed=$(git diff --name-only --no-renames "$BASE" HEAD) && [ -n "$changed" ]; then
-            echo "$changed"
-            if ! grep -qv '\.md$' <<< "$changed"; then full=false; fi
-          fi
-          echo "full=$full" | tee -a "$GITHUB_OUTPUT"
-      - name: Tests that read documents, when nothing else changed
-        if: steps.files.outputs.full == 'false'
-        run: python -m unittest -v tests/test_docs.py tests/test_demo.py tests/test_repo_clean.py tests/test_size.py
+          GH_TOKEN: ${{ github.token }}
+        run: python tests/pick.py --ci
+      - name: Documents, sizes and the choice itself
+        run: python -m unittest -v tests/test_docs.py tests/test_repo_clean.py tests/test_size.py tests/test_pick.py
 
-  test:
+  python:
     needs: scope
-    if: needs.scope.outputs.full == 'true'
+    if: needs.scope.outputs.python != ''
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-24.04]
         python: ['3.9', '3.12']
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      # no packages to install; the browser is the runner's own Chrome
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Python tests
+        env:
+          TESTS: ${{ needs.scope.outputs.python }}
+        shell: bash
+        run: python -m unittest -v $TESTS
+
+  # the page does not depend on the version of Python, so it is built once for each system
+  browser:
+    needs: scope
+    if: needs.scope.outputs.node != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     env:
       PYTHON: python
     steps:
@@ -62,42 +88,67 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ matrix.python }}
+          python-version: '3.12'
+      # no packages to install; the browser is the runner's own Chrome
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      # no packages to install; the browser is the runner's own Chrome. File sizes are part of the Python tests.
-      - name: Python tests
-        run: python -m unittest discover -s tests -v
-      - name: Script and page in both languages
-        run: node tests/test_writer_on_page.js
-      - name: Every text from the language file
-        run: node tests/test_lang_on_page.js
-      - name: Live demo
-        run: node tests/test_live_demo.js
-      - name: Board tests, English
+      - name: Scripts, languages and live demo
+        env:
+          TESTS: ${{ needs.scope.outputs.node }}
+        shell: bash
         run: |
-          python plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.json board.html
-          node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board.html
-      - name: Board tests, Hebrew
-        if: ${{ !cancelled() }}
+          bad=0
+          for t in $TESTS; do echo "== $t"; node "tests/test_$t.js" || bad=1; done
+          exit $bad
+
+  page:
+    needs: scope
+    if: needs.scope.outputs.page != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+        config: [board.config.example.json, board.config.example.he.json]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      SKILL: plugin/skills/shared-artifact-dashboard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      # no packages to install; the browser is the runner's own Chrome
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: The board in a browser
+        shell: bash
         run: |
-          python plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.he.json board-he.html
-          node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board-he.html
+          python "$SKILL/scripts/build_board.py" "$SKILL/assets/${{ matrix.config }}" board.html
+          node "$SKILL/scripts/test_board.js" board.html
 
   passed:
     name: tests passed
-    needs: [scope, test]
+    needs: [scope, python, browser, page]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Every test that had to run has passed
         env:
-          SCOPE: ${{ needs.scope.result }}
-          FULL: ${{ needs.scope.outputs.full }}
-          TEST: ${{ needs.test.result }}
+          NEEDS: ${{ toJSON(needs) }}
+        # a part may be left out only when the choice says so
         run: |
-          echo "scope: $SCOPE, full: $FULL, test: $TEST"
-          [ "$SCOPE" = success ]
-          if [ "$FULL" = false ]; then [ "$TEST" = skipped ]; else [ "$TEST" = success ]; fi
+          python3 - <<'END'
+          import json, os
+          n = json.loads(os.environ['NEEDS'])
+          print(json.dumps(n, indent=1))
+          want = n['scope']['outputs']
+          good = n['scope']['result'] == 'success' and all(
+              n[job]['result'] == ('success' if want.get(out) else 'skipped') for job, out in (('python', 'python'), ('browser', 'node'), ('page', 'page')))
+          raise SystemExit(0 if good else 1)
+          END

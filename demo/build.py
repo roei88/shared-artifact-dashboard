@@ -18,7 +18,7 @@ HEAD = ('<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><meta na
 
 
 def build():
-    demo = SKILL / 'assets' / 'demo'
+    demo = ROOT / 'demo' / 'project'
     data = (demo / 'data.en.json').read_text('utf-8')
     made = {'clip.gif': ('image/gif', (demo / 'clip.gif').read_bytes()), 'screen.png': ('image/png', make_demo.png()),
             'steps.txt': ('text/plain', b'1. Add a coupon\n2. Press pay\n')}

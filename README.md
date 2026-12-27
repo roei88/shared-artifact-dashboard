@@ -6,7 +6,7 @@ A shared task board for a small team, inside one claude.ai Artifact. Claude buil
 
 Made-up tasks, nothing to install. Your changes stay in your own tab.
 
-[![The demo board in English, with made-up data: four status columns, a version bar and filters](plugin/skills/shared-artifact-dashboard/assets/demo/board.en.png)](https://roei88.github.io/shared-artifact-dashboard/)
+[![The demo board in English, with made-up data: four status columns, a version bar and filters](demo/project/board.en.png)](https://roei88.github.io/shared-artifact-dashboard/)
 
 ## Start
 

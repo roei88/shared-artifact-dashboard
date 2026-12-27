@@ -59,8 +59,9 @@ function mock(data, opt) {
 }
 
 function findChrome() {
-  const env = process.env, c = [env.CHROME];
-  for (const r of [env['ProgramFiles'], env['ProgramFiles(x86)'], env.LOCALAPPDATA]) if (r) c.push(path.join(r, 'Google/Chrome/Application/chrome.exe'), path.join(r, 'Microsoft/Edge/Application/msedge.exe'));
+  // only the variables that say where a browser is
+  const c = [process.env.CHROME];
+  for (const r of [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA]) if (r) c.push(path.join(r, 'Google/Chrome/Application/chrome.exe'), path.join(r, 'Microsoft/Edge/Application/msedge.exe'));
   c.push('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser');
   const hit = c.find(p => p && fs.existsSync(p));
   if (!hit) need('Chrome, Edge or Chromium was not found: install one, or set CHROME=<path to it>');
@@ -76,7 +77,7 @@ async function launch(builtFile, data) {
   const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + path.join(dir, 'profile'), '--no-first-run', '--no-default-browser-check',
     '--disable-extensions', '--disable-background-networking', '--hide-scrollbars', '--force-device-scale-factor=1', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const url = await new Promise((ok, no) => { let s = ''; const t = setTimeout(() => no(new Error('Chrome did not start: ' + s.slice(0, 300))), 20000);
-    proc.stderr.on('data', d => { s += d; const m = /ws:\/\/\S+/.exec(s); if (m) { clearTimeout(t); ok(m[0]); } }); proc.on('error', no); });
+    proc.stderr.on('data', d => { s += d; const m = /DevTools listening on (\S+)/.exec(s); if (m) { clearTimeout(t); ok(m[1]); } }); proc.on('error', no); });
   const ws = new WebSocket(url); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
   let n = 0; const wait = new Map(), on = new Map();
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { const w = wait.get(m.id); wait.delete(m.id); if (typeof w === 'function') w(m); } else { const f = on.get(m.sessionId); if (typeof f === 'function') f(m); } };

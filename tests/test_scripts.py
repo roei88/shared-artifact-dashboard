@@ -553,7 +553,11 @@ class EvalFiles(unittest.TestCase):
                 r = subprocess.run([git_bash(), os.path.join(evals, name, 'place-files.sh').replace(os.sep, '/')], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d)
                 self.assertEqual((r.returncode, sorted(os.listdir(d))), (0, files), r.stderr)
                 if 'items.jsonl' in files:
-                    self.assertEqual(len(board_config.load_docs(os.path.join(d, 'items.jsonl'))), 5)
+                    sample = os.path.join(ROOT, 'plugin', 'skills', 'shared-artifact-dashboard', 'assets', 'sample-data')
+                    for col in ('items', 'log', 'releases'):
+                        ours, there = ({k: v['data'] for k, v in board_config.load_docs(p).items()} for p in (os.path.join(d, col + '.jsonl'), os.path.join(sample, col)))
+                        self.assertTrue(there)
+                        self.assertEqual(ours, there, col + ': write the sample data into place-files.sh again')
 
 
 class PatchUtil(unittest.TestCase):

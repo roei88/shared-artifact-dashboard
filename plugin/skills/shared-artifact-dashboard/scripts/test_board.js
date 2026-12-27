@@ -562,7 +562,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(said && tried > was[1] && JSON.stringify(left) === JSON.stringify(was), '60 a backup that failed in the middle says so and leaves no parts behind ' + JSON.stringify({ said, was, left, tried }));
   });
   // ---- where the board's data may go: nothing written by people may make the page load, open or run something elsewhere ----
-  const far = { ...data, projects: { ...(data.projects || {}), px: { name: 'Far', symbol: 'FAR', icon: 'https://example.com/track.png', createdAt: '2026-01-01T00:00:00.000Z' } },
+  const far = { ...data, projects: { ...(data.projects || {}), px: { name: 'Far', symbol: 'FAR', icon: 'http://127.0.0.1:9/track.png', createdAt: '2026-01-01T00:00:00.000Z' } },
     items: { ...data.items, s1: { ...data.items.s1, branch: '../../../someone/else', files: [{ id: '../../track', name: 'a.png', type: 'image/png' }] } } };
   t('62', { data: far }, async p => {
     await p.until(cards); await openCard(p, 'e-note-s1'); await p.click('#pp-btn'); await sleep(200);

@@ -1,6 +1,6 @@
 """Build the demo board: the page, its documents with dates counted from today, and small made-up files to attach.
 
-    py make_demo.py --lang en --out <folder>
+    py demo/make_demo.py --lang en --out <folder>
 
 <folder> gets index.html, items/, releases/, projects/ and log/ (one <id>.json per document), assets/, and
 board.config.json with .claude/board.json, so that board_write.py finds the demo board from inside <folder>.
@@ -11,7 +11,8 @@ After the documents are in the database, open the board and create one manual ba
 import argparse, datetime as dt, json, os, re, shutil, struct, subprocess, sys, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEMO = os.path.join(HERE, '..', 'assets', 'demo')
+DEMO = os.path.join(HERE, 'project')
+SCRIPTS = os.path.join(HERE, '..', 'plugin', 'skills', 'shared-artifact-dashboard', 'scripts')
 REL = re.compile(r'^@(-?\d+)(!?)$')
 
 
@@ -53,7 +54,7 @@ def make(lang, out, now=None):
     os.makedirs(os.path.join(out, '.claude'), exist_ok=True)
     with open(os.path.join(out, '.claude', 'board.json'), 'w', encoding='utf-8') as f:
         json.dump({'url': 'https://claude.ai/artifact/demo', 'config': 'board.config.json'}, f)
-    subprocess.run([sys.executable, os.path.join(HERE, 'build_board.py'), os.path.join(DEMO, f'board.config.{lang}.json'),
+    subprocess.run([sys.executable, os.path.join(SCRIPTS, 'build_board.py'), os.path.join(DEMO, f'board.config.{lang}.json'),
                     os.path.join(out, 'index.html')], check=True)
 
 

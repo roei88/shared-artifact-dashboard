@@ -19,7 +19,7 @@ A Claude plan with artifact data storage, and an account for every person on the
 
 ## What is here
 
-- `skills/`: the skill, with its scripts, page source, demo project and references.
-- `evals/`: example tasks with graders, for `claude plugin eval`.
+- `skills/`: the skill, with its scripts, page source and references.
+- `evals/`: example tasks with graders.
 
 MIT license, see [LICENSE](LICENSE).

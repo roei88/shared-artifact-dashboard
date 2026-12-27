@@ -7,7 +7,7 @@ What the [README](../README.md) leaves out.
 From the root of a local copy of this repository. Nothing is published.
 
 ```
-py plugin/skills/shared-artifact-dashboard/scripts/make_demo.py --lang en --out ../board-demo
+py demo/make_demo.py --lang en --out ../board-demo
 node plugin/skills/shared-artifact-dashboard/scripts/measure_layout.js ../board-demo/index.html --data ../board-demo --widths 1280 --shots ../board-demo/shot
 py plugin/skills/shared-artifact-dashboard/scripts/board_write.py list --config ../board-demo/board.config.json --items ../board-demo/items
 ```
@@ -58,13 +58,12 @@ Reported by others about Claude itself:
 
 ## What is in the repository
 
-`plugin/` is what gets installed: the skill, its evals, a short README and the license. The tests and the CI stay outside it. `plugin/evals/` holds example tasks with graders.
+`plugin/` is what gets installed: the skill, its evals, a short README and the license. The tests and the CI stay outside it. `plugin/evals/` holds example tasks with graders. `demo/` holds the made-up demo project and what builds it.
 
 The other paths are inside `plugin/skills/shared-artifact-dashboard/`.
 
 - `SKILL.md`: what Claude reads.
 - `assets/src/`: the board's page, styles and code, with placeholders.
 - `assets/board.config.example.json`: the one file you fill in per board; `assets/board.config.example.he.json` is the same in Hebrew.
-- `assets/demo/`: the made-up demo project. `scripts/make_demo.py` builds it.
 - `scripts/`: build, write, check and measure. To change the look or behaviour of one board, copy `assets/src/` and pass the copy with `--src`.
 - `references/`: how it works, sharing, publishing, pitfalls, UI patterns, testing, easter eggs.

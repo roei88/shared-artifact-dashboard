@@ -2,6 +2,8 @@
 
 `node test_board.js <built.html>` opens the built page in the installed Chrome over a pretend database and acts like a person: real mouse clicks (a covered or hidden button fails), typing, writes, dropped connections, failed saves. It looks for the texts of the language the page was built in, so run it on a board in each language. Build that board from an example config (`board.config.example.json`, `board.config.example.he.json`): many expectations name its key prefix and fit its names, so on another config some tests fail without a fault in the page. Tests run side by side and take about a minute, because two of them wait for real timeouts. `py -m unittest` in the repository's `tests/` covers the scripts, and `tests/test_writer_on_page.js` the way from a request to an open board. `tests/test_lang_on_page.js` opens the board in every language and in a made-up left-to-right one, and checks direction, menus, arrow keys, and that the page and `board_write.py` write the same log text.
 
+While you work on one thing, `--only 7,58` runs just the tests with these numbers. Run all of them before you publish.
+
 ## The pretend database (`board_browser.js`)
 
 `open({width, dark, data, noDb, canWrite, owner, mute, tour})` gives a page with `run`, `until`, `click`, `type`, `key`, `select`, `shot`, `errors`. In the page, `window.__m` has `store`, `writes`, `failWrites`, `mute`, `emit(col, fromCache)`, `drop(col)` and `apply(ops)`, which follows the version rules of `db_write`. `data()` is frozen, as on the platform. The tour of a first visit stays closed unless `tour: true`.

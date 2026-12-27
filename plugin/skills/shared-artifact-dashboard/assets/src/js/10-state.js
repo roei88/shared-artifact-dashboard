@@ -13,10 +13,10 @@
   var PKG={{js:PKG}};
   var SRC={{js:SRC}};
   var ST={new:T('status.new'),approved:T('status.approved'),doing:T('status.doing'),fixed:T('status.fixed'),closed:T('status.closed'),wont:T('status.wont')};
-  /* two classes on the root: dk = dark (what the viewer chose here, else in claude.ai, else what the computer says), ed = the look of a code editor.
+  /* classes on the root: dk = dark (what the viewer chose here, else in claude.ai, else what the computer says), ed = the look of a code editor, gr = the green look.
      The config names the look of the board, and each viewer may choose another one in this browser */
-  var LOOK='{{j:THEME}}',MODE='auto';try{LOOK=localStorage.getItem('{{LS}}_look')||LOOK;MODE=localStorage.getItem('{{LS}}_mode')||MODE}catch(e){}var lookNow;
-  (function(){var r=document.documentElement,q=matchMedia('(prefers-color-scheme:dark)');function f(){var t=MODE==='auto'?r.dataset.theme:MODE,d=t==='dark'||t!=='light'&&q.matches;r.classList.toggle('dk',d);r.classList.toggle('ed',LOOK==='editor'||LOOK!=='fields'&&d)}lookNow=f;f();q.addEventListener('change',f);new MutationObserver(f).observe(r,{attributes:true,attributeFilter:['data-theme']})})();
+  var LOOK='{{j:THEME}}',MODE='{{j:MODE}}';try{LOOK=localStorage.getItem('{{LS}}_look')||LOOK;MODE=localStorage.getItem('{{LS}}_mode')||MODE}catch(e){}var lookNow;
+  (function(){var r=document.documentElement,q=matchMedia('(prefers-color-scheme:dark)');function f(){var t=MODE==='auto'?r.dataset.theme:MODE==='device'?'':MODE,d=t==='dark'||t!=='light'&&q.matches;r.classList.toggle('dk',d);r.classList.toggle('gr',LOOK==='green');r.classList.toggle('ed',LOOK==='editor'||LOOK!=='fields'&&LOOK!=='green'&&d)}lookNow=f;f();q.addEventListener('change',f);new MutationObserver(f).observe(r,{attributes:true,attributeFilter:['data-theme']})})();
   var COLS=[['todo',T('col.todo'),['new','approved']],['doing',T('col.doing'),['doing']],['review',T('col.review'),['fixed']],['done',T('col.done'),['closed','wont']]];
   var OWN={{js:OWN}};
   var RST={planned:T('release_status.planned'),active:T('release_status.active'),released:T('release_status.released'),archived:T('release_status.archived')};

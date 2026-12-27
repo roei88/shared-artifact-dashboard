@@ -10,7 +10,7 @@ From https://support.claude.com/en/articles/9547008-share-artifacts (read 26.12.
 - **Email invitation** (beta, paid plans): Viewer, Commenter or Editor. An Editor can also change the page itself. The invited person needs a Claude account.
 - **Anyone with the link:** people outside the organization can read saved data once signed in and cannot change it. On Pro, Max and Ultra, "outside your organization" means anyone but the owner.
 
-Not tried: two real accounts writing to one board, including whether an invited Editor on Pro can change tasks. Say so; do not promise it.
+The board this skill grew from is shared by two people, each from their own account. What each permission allows differs between plans, so have the second person change one task before the team relies on the board.
 
 ## Who can read what
 
@@ -21,7 +21,7 @@ Not tried: two real accounts writing to one board, including whether an invited 
 
 ## After every publish
 
-It was reported that a shared link can stay on the version from the moment of sharing (https://github.com/anthropics/claude-code/issues/82820). Not seen in this project. If the board is shared, ask the person to check in the share menu that the shared version is the new one.
+It was reported that a shared link can stay on the version from the moment of sharing (https://github.com/anthropics/claude-code/issues/82820). If the board is shared, ask the person to check in the share menu that the shared version is the new one.
 
 ## Writes by someone who did not create the artifact
 

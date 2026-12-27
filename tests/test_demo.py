@@ -1,7 +1,5 @@
 """The demo project and its documents keep up with the code: names are read from the source, not typed here."""
-import contextlib
 import datetime as dt
-import json
 import os
 import pathlib
 import re
@@ -12,12 +10,14 @@ import tempfile
 import unittest
 
 SKILL = pathlib.Path(__file__).resolve().parents[1] / 'plugin' / 'skills' / 'shared-artifact-dashboard'
+DEMO = pathlib.Path(__file__).resolve().parents[1] / 'demo' / 'project'
 ENGINE = (SKILL / 'assets' / 'src' / 'js' / '20-eggs.js').read_text(encoding='utf-8')
 
 sys.path.insert(0, str(SKILL / 'scripts'))
 from board_config import enums, fill, load_config, load_docs, load_lang  # noqa: E402
-from make_demo import make  # noqa: E402
 from validate_data import validate  # noqa: E402
+sys.path.insert(0, str(DEMO.parent))
+from make_demo import make  # noqa: E402
 
 
 def scene_names():
@@ -30,7 +30,7 @@ class DemoConfig(unittest.TestCase):
         triggers = set(re.findall(r"kind===['\"](\w+)['\"]\)return", ENGINE)) | set(re.findall(r'!o\.(\w+)', ENGINE))
         self.assertEqual(len(triggers), 5, triggers)
         for lang in ('en', 'he'):
-            rules = load_config(str(SKILL / 'assets' / 'demo' / ('board.config.%s.json' % lang)))['eggs']['rules']
+            rules = load_config(str(DEMO / ('board.config.%s.json' % lang)))['eggs']['rules']
             used = {k for r in rules for k in r['on']}
             self.assertEqual(triggers - used, set(), lang)
             self.assertEqual(set(scene_names()) - {r['scene'] for r in rules}, set(), lang)
@@ -40,7 +40,7 @@ class DemoData(unittest.TestCase):
         now = dt.datetime.now().astimezone()
         today = now.strftime('%Y-%m-%d')
         for lang in ('en', 'he'):
-            cfg = load_config(str(SKILL / 'assets' / 'demo' / ('board.config.%s.json' % lang)))
+            cfg = load_config(str(DEMO / ('board.config.%s.json' % lang)))
             with tempfile.TemporaryDirectory() as out:
                 make(lang, out, now)
                 items, log, releases, projects = (load_docs(str(pathlib.Path(out, c))) for c in ('items', 'log', 'releases', 'projects'))
@@ -85,7 +85,7 @@ const [skill, out] = process.argv.slice(2), { launch, loadData, sleep } = requir
 (async () => {
   let fails = 0;
   for (const lang of ['en', 'he']) {
-    const dir = path.join(out, lang), rules = JSON.parse(fs.readFileSync(path.join(skill, 'assets/demo/board.config.' + lang + '.json'), 'utf8')).eggs.rules;
+    const dir = path.join(out, lang), rules = JSON.parse(fs.readFileSync(path.join(dir, 'board.config.json'), 'utf8')).eggs.rules;
     const b = await launch(path.join(dir, 'index.html'), loadData(dir));
     try {
       for (const rule of rules) for (const less of [false, true]) {

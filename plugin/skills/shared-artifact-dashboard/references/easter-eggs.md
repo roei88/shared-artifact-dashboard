@@ -2,7 +2,17 @@
 
 Small decorations that answer something a person just did. There are no timers, and live data from other people starts nothing. Source: `assets/src/js/20-eggs.js`.
 
-A board without `eggs.rules` is built without the engine, and the switch and the "run" button stay hidden.
+A board without `eggs` is built without the engine, and the switch and the "run" button stay hidden.
+
+## Ready to use
+
+```json
+"eggs": { "preset": "dogs" }
+```
+
+Two drawn dogs chase each other when a task is done, or after 5 quick clicks on the logo. The build puts their pictures (`assets/eggs/`) into the page, about 215 KB; nothing to upload. Rules of your own can stand beside the preset in `rules`, and they come first. An actor of your rules can name these pictures too: `{"img": "dog-black.webp"}`, `{"img": "dog-tan.webp"}`.
+
+## Rules of your own
 
 ```json
 "eggs": {

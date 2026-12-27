@@ -13,7 +13,7 @@ Publish only when the code or the config changed. Each publish reloads the board
      { "path": "backup_parts", "read": "interact", "write": "interact" } ] }
    ```
 
-   Check: `db_list` of `backups` with `asLevel: "view"` gives nothing. (Tried on a private board, 26.12.26.)
+   Check: `db_list` of `backups` with `asLevel: "view"` gives nothing.
 5. Read the live page again and run `verify_live.py <this build> <live file>`.
 6. Report what is live, with the link. A build that was not published is not done.
 

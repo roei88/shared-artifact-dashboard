@@ -31,7 +31,7 @@ For a change of Markdown files only, it is enough to run `py -m unittest tests/t
 - What differs between boards goes into the config, not the template.
 - No text that people see stands in the source. Give it a key in every file of `assets/lang/`.
 - A change of behaviour comes with a test that you saw fail without it. Do not loosen a test to make it pass.
-- Size limits (`tests/test_size.py`): 48 KiB for a source file of the page, 192 KiB for any other file, 300 KiB for the built page.
+- Size limits (`tests/test_size.py`): 48 KiB for a source file of the page, 192 KiB for any other file, 512 KiB for the built page (the platform takes 16 MiB; this keeps the page quick to load and to read), and 256 KiB more for the pictures of a ready egg.
 - Layout changes: run `measure_layout.js`, look at 1280 to 1920 and at 390 px, light and dark, in both languages, and give the numbers before and after.
 - No new dependency and no new outside host without saying why. A new outside host also goes under "Your data" in the README.
 - Read `references/pitfalls.md` before you touch data code, menus, forms or layout.

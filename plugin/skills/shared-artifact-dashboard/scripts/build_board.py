@@ -4,8 +4,8 @@
 
 The page is code only: tasks live in the artifact's shared database and never enter the file.
 """
-import argparse, html, json, re, sys
-from board_config import js_text as j, load_config, languages, load_lang, pick, read_source, symbol_icon, translate, use_source
+import argparse, base64, html, json, os, re, sys
+from board_config import EGGS, js_text as j, load_config, languages, load_lang, pick, read_source, symbol_icon, translate, use_source
 
 
 def h(s):
@@ -14,6 +14,21 @@ def h(s):
 
 def js(v):
     return json.dumps(v, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+
+
+def egg_rules(rules):
+    """The rules as code. A picture of assets/eggs, named by its file, goes into the page once, however many rules use it."""
+    names = [n for n in sorted(os.listdir(EGGS)) if n.endswith('.webp') and f'"img":"{n}"' in js(rules)]
+    if not names:
+        return js(rules)
+    code = js(rules)
+    for i, n in enumerate(names):
+        code = code.replace(f'"img":"{n}"', f'"img":p[{i}]')
+    pics = []
+    for n in names:
+        with open(os.path.join(EGGS, n), 'rb') as f:
+            pics.append('data:image/webp;base64,' + base64.b64encode(f.read()).decode())
+    return f'(function(p){{return {code}}})({js(pics)})'
 
 
 def in_language(cfg, code):
@@ -48,9 +63,10 @@ def values(cfg, codes):
         'js:PKG': js(cfg['packages']), 'js:SRC': js(cfg['sources']),
         'j:REPO': j(cfg['repo_url'].rstrip('/')), 'j:MIRROR': j(cfg['mirror_doc']),
         'MIRROR_NOTE': h(t['backup.mirror_note']) if cfg['mirror_doc'] else '',
-        'js:EGGS': js(cfg['eggs'].get('rules', [])), 'h:EGG_LABEL': h(cfg['eggs'].get('label', t['egg.label'])),
+        'js:EGGS': egg_rules(cfg['eggs'].get('rules', [])),
+        'h:EGG_LABEL': h(cfg['eggs'].get('label') or (t['egg.dogs'] if cfg['eggs'].get('preset') == 'dogs' else t['egg.label'])),
         'EGG_HIDDEN': '' if cfg['eggs'].get('rules') else ' hidden',
-        'j:THEME': cfg['theme'], 'js:REL_TPL': js(cfg['release_template']),
+        'j:THEME': cfg['theme'], 'j:MODE': cfg['mode'], 'js:REL_TPL': js(cfg['release_template']),
         'h:TITLE_EX': h(hi['title_example']), 'h:DEVICE_LABEL': h(hi['device_label']), 'h:DEVICE_EX': h(hi['device_example']), 'h:LABEL_EX': h(hi['label_example']),
         'j:BRANCH_EX': j(hi['branch_example']), 'j:NOREL_EX': j(hi['no_release_example']), 'j:PRIVACY': j(hi['privacy']),
     }
@@ -101,6 +117,7 @@ def build(cfg, template):
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')  # a folder can have a name that the console of Windows cannot write
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('config')
     ap.add_argument('out')

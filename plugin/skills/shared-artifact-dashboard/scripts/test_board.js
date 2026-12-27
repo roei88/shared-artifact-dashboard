@@ -66,6 +66,21 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     await p.click('#set-done'); const shut = await p.run(() => !document.querySelector('#lp-set').offsetWidth && document.querySelector('#items').offsetWidth > 0 && document.activeElement.id === 'tt-set'); await again(p); await p.until(cards); const d = await p.run(look);
     ok(a === 'false,true' && b === 'true,true' && e === b && c === 'false,false' && d === c && shut, '68 the settings: a viewer chooses the look and light or dark; it changes at once and stays after a reload ' + JSON.stringify({ a, b, e, c, d, shut }));
   });
+  t('78', {}, async p => {
+    await p.until(cards); await p.click('#tt-set'); await p.click('#set-look [data-v="green"]'); await p.click('#set-done'); if (await p.run(() => !document.querySelector('#items.is-board'))) await p.click('#view .opt:last-child');
+    const see = () => p.run(() => { const c = [...document.querySelectorAll('.col')].map(e => getComputedStyle(e)), n = f => new Set(c.map(f)).size; return { cls: ['gr', 'ed'].map(k => document.documentElement.classList.contains(k)).join(), cols: c.length, fields: n(x => x.backgroundColor), lines: n(x => x.borderTopColor), drawn: c.every(x => x.backgroundImage.startsWith('url(')) && getComputedStyle(document.body).backgroundImage.startsWith('url(') }; });
+    const a = await see(); await p.click('#tt-set'); await p.click('#set-mode [data-v="dark"]'); await p.click('#set-done'); const b = await see();
+    ok([a, b].every(r => r.cls === 'true,false' && r.cols === 4 && r.drawn) && a.fields === 4 && b.lines === 4, '78 the green look: a drawing behind everything, and every column keeps the colour of its stage, light and dark ' + JSON.stringify({ a, b }));
+  });
+  t('85', { data: { ...data, items: { ...data.items, s1: { ...data.items.s1, createdBy: 'Claude' } } } }, async p => {
+    await p.until(cards); const by = await p.run(() => document.querySelector('#items [data-id="s1"] .opener').textContent);
+    ok(by === T['card.opened_by'].replace('{name}', T['person.claude']), '85 what Claude wrote is signed in the language of the viewer ' + by);
+  });
+  t('79', { dark: true }, async p => {
+    const dk = () => p.run(() => document.documentElement.classList.contains('dk'));
+    await p.until(cards); await p.run(() => { document.documentElement.dataset.theme = 'light'; }); await sleep(50); const a = await dk(); await p.click('#tt-set'); await p.click('#set-mode [data-v="device"]'); const b = await dk();
+    ok(a === false && b === true, '79 a dark device while claude.ai is light: the board follows claude.ai, or the device when the viewer says so ' + JSON.stringify({ a, b }));
+  });
   t('69', {}, async p => {
     await before(p, () => { window.claude.hot = { data: {}, snapshot() {} }; });   // claude.ai hands over an empty state
     const now = () => p.run(() => ({ lang: document.documentElement.lang, dir: getComputedStyle(document.body).direction, tab: document.getElementById('pane-tasks').dataset.tt, on: [...document.querySelectorAll('#set-lang [aria-pressed="true"]')].map(b => b.dataset.v).join(), type: document.getElementById('f-title').value }));
@@ -158,14 +173,14 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(r.n > 0 && !r.out && !r.over && !r.side && !r.noStart, '14 at ' + width + ': nothing sticks out of a card or sits under the details link of a card, a cut title keeps its first words and its side in both directions ' + JSON.stringify(r));
   });
   // every other size, from half a screen to a very wide one: no control leaves the screen or is cut, and the tasks start high
-  for (const [width, height] of [[1000, 700], [1024, 768], [1100, 800], [1179, 820], [1180, 820], [1280, 600], [1366, 768], [1536, 864], [2560, 1440], [3440, 1440]]) for (const look of ['fields', 'editor']) t('72', { width, height, dark: look === 'editor' }, async p => {
+  for (const [width, height] of [[1000, 700], [1024, 768], [1100, 800], [1179, 820], [1180, 820], [1280, 600], [1366, 768], [1536, 864], [2560, 1440], [3440, 1440]]) for (const look of ['fields', 'green', 'editor']) t('72', { width, height, dark: look === 'editor' }, async p => {
     await p.until(cards); await p.click('#tt-set'); await p.click(`#set-look [data-v="${look}"]`); await p.click('#set-done'); await p.select('#flt-type', 'bug');   // with "clear" in the row too
     const r = await p.run(() => { const R = e => e.getBoundingClientRect(), all = [...document.querySelectorAll('.tasks-actions>*, #view .opt, #fbar .fdd, #flt-clear, .thead .ltab, .verbar button, .pp-btn, .ovr-top h1')].filter(e => e.offsetWidth);
       return { over: document.documentElement.scrollWidth > innerWidth, out: all.filter(e => R(e).left < -1 || R(e).right > innerWidth + 1).map(e => e.id || e.className), hit: all.filter(e => { const b = R(e), t = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !t || !(e.contains(t) || t.contains(e)); }).map(e => e.id || e.className), top: Math.round(R(document.querySelector('#items .card.item')).top), view: !!document.querySelector('#view').offsetWidth }; });
     ok(!r.over && !r.out.length && !r.hit.length && r.top <= 215 && r.view, '72 at ' + width + 'x' + height + ', ' + look + ': every control is whole and in reach, and the tasks start near the top ' + JSON.stringify(r));
   });
   // phones and tablets: little stands before the first task, everything is on the screen and big enough for a finger
-  for (const width of [320, 360, 393, 430, 600, 768, 960]) for (const look of ['fields', 'editor']) t('71', { width, height: 800, dark: look === 'fields', data: full }, async p => {
+  for (const width of [320, 360, 393, 430, 600, 768, 960]) for (const look of ['fields', 'green', 'editor']) t('71', { width, height: 800, dark: look === 'fields', data: full }, async p => {
     await p.until(cards); await p.click('#tt-set'); await p.click(`#set-look [data-v="${look}"]`); await p.click('#set-done'); const tasks = await p.run(cards), bad = [];
     const see = () => p.run(() => { const all = [...document.querySelectorAll('.shell>.tabs .opt, .tasks-head button, .tasks-head select, .tasks-head input')].filter(e => e.offsetWidth && !e.closest('#createbox')), R = e => e.getBoundingClientRect();
       return { over: document.documentElement.scrollWidth > innerWidth, out: all.filter(e => R(e).left < 0 || R(e).right > innerWidth + 1).map(e => e.id), small: all.filter(e => R(e).height < 36).map(e => e.id || e.className), zoom: all.filter(e => /INPUT|SELECT/.test(e.tagName) && parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id), top: Math.round(R(document.querySelector('#items .card.item')).top) }; });
@@ -547,7 +562,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(said && tried > was[1] && JSON.stringify(left) === JSON.stringify(was), '60 a backup that failed in the middle says so and leaves no parts behind ' + JSON.stringify({ said, was, left, tried }));
   });
   // ---- where the board's data may go: nothing written by people may make the page load, open or run something elsewhere ----
-  const far = { ...data, projects: { ...(data.projects || {}), px: { name: 'Far', symbol: 'FAR', icon: 'https://example.com/track.png', createdAt: '2026-01-01T00:00:00.000Z' } },
+  const far = { ...data, projects: { ...(data.projects || {}), px: { name: 'Far', symbol: 'FAR', icon: 'http://127.0.0.1:9/track.png', createdAt: '2026-01-01T00:00:00.000Z' } },
     items: { ...data.items, s1: { ...data.items.s1, branch: '../../../someone/else', files: [{ id: '../../track', name: 'a.png', type: 'image/png' }] } } };
   t('62', { data: far }, async p => {
     await p.until(cards); await openCard(p, 'e-note-s1'); await p.click('#pp-btn'); await sleep(200);

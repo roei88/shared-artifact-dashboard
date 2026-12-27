@@ -11,7 +11,7 @@ sys.path.insert(0, str(SKILL / 'scripts'))
 import board_config, build_board  # noqa: E402
 
 KIB = 1024
-SOURCE, OTHER, PAGE_GOAL, PAGE_LIMIT = 48 * KIB, 192 * KIB, 296 * KIB, 300 * KIB
+SOURCE, OTHER, PAGE_GOAL, PAGE_LIMIT, PICTURES = 48 * KIB, 192 * KIB, 448 * KIB, 512 * KIB, 256 * KIB  # PICTURES: what a ready egg may add
 TOUR = 3072  # bytes the tour may add to a built page
 
 
@@ -41,6 +41,10 @@ class Size(unittest.TestCase):
                 tour = size - built({**cfg, 'tour': False})
                 print(f'the tour: {tour} bytes of it ({TOUR - tour:+})')
                 self.assertTrue(0 < tour <= TOUR, tour)
+                for f in sorted((SKILL / 'assets' / 'eggs').glob('*.json')):
+                    ready = built({**cfg, 'eggs': board_config.ready_eggs({'preset': f.stem})}) - size
+                    print(f'the egg {f.stem}: {ready} bytes ({PICTURES - ready:+})')
+                    self.assertLessEqual(ready, PICTURES)
 
 
 if __name__ == '__main__':

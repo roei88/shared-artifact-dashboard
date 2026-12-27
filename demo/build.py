@@ -4,7 +4,7 @@
 
 .github/workflows/pages.yml runs this and puts the result online. Nothing that is built is kept in the repository.
 """
-import base64, hashlib, json, re, sys
+import base64, hashlib, json, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,13 +18,13 @@ HEAD = ('<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><meta na
 
 
 def build():
-    demo = SKILL / 'assets' / 'demo'
+    demo = ROOT / 'demo' / 'project'
     data = (demo / 'data.en.json').read_text('utf-8')
     made = {'clip.gif': ('image/gif', (demo / 'clip.gif').read_bytes()), 'screen.png': ('image/png', make_demo.png()),
             'steps.txt': ('text/plain', b'1. Add a coupon\n2. Press pay\n')}
     files = {}
     for name, (kind, body) in made.items():
-        i = hashlib.md5(name.encode()).hexdigest()
+        i = hashlib.sha256(name.encode()).hexdigest()[:32]
         data = data.replace('@asset:' + name, i)
         files[i] = f'data:{kind};base64,' + base64.b64encode(body).decode()
     if '@asset:' in data:
@@ -40,6 +40,7 @@ def build():
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     out = Path(sys.argv[1])

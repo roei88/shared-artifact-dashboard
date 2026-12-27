@@ -460,7 +460,7 @@ class Build(unittest.TestCase):
             'board_url': 'https://claude.ai/artifact/zz', 'storage_prefix': 'zz', 'logo': 'data:zz', 'byline': {'icon': 'data:zz', 'text': 'by zz'}, 'repo_url': 'https://example.com/zz',
             'mirror_doc': 'zz', 'packages': {**cfg['packages'], 'zz': 'Zz'}, 'sources': {**cfg['sources'], 'zz': 'Zz'}, 'eggs': {'label': 'Zz', 'rules': cfg['eggs']['rules']},
             'release_template': [['task', 'Zz {v}', '', 'none']], 'default_owner': 'omer', 'request_owner': 'omer', 'members': [*cfg['members'], {'key': 'zz', 'name': 'Zz', 'user_id': 'u_zz'}],
-            'project': {'id': 'zz', 'name': 'Zz', 'symbol': 'ZZ'}, 'lang': 'he', 'tour': False, 'theme': 'editor'}
+            'project': {'id': 'zz', 'name': 'Zz', 'symbol': 'ZZ'}, 'lang': 'he', 'tour': False, 'theme': 'editor', 'mode': 'device'}
         self.assertEqual(set(board_config.DEFAULTS) | {'project', 'members'}, set(seen) | {'hints'})
         for key, value in [*seen.items(), *(('hints', {**cfg['hints'], h: 'zz hint'}) for h in board_config.HINTS)]:
             with self.subTest(key):
@@ -469,6 +469,24 @@ class Build(unittest.TestCase):
                 self.assertNotEqual(page, base)
                 if 'zz' in json.dumps(value).lower():
                     self.assertGreater(page.lower().count('zz'), base.lower().count('zz'))
+
+    def test_a_ready_egg_brings_its_pictures_once(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(CONFIG, encoding='utf-8') as f:
+                raw = json.load(f)
+            path = os.path.join(d, 'c.json')
+
+            def load(eggs):
+                with open(path, 'w', encoding='utf-8') as f:
+                    json.dump({**raw, 'eggs': eggs}, f)
+                return board_config.load_config(path)
+            cfg = load({'preset': 'dogs', 'rules': raw['eggs']['rules']})
+            page = build_board.build(cfg, board_config.read_source(cfg))
+            self.assertEqual([r['id'] for r in cfg['eggs']['rules']], ['done', 'dogs-done', 'dogs-click'])
+            self.assertEqual((page.count('data:image/webp;base64,'), page.count('"img":p[0]'), page.count('.webp')), (2, 2, 0))
+            self.assertIn('Two dogs', page)
+            with self.assertRaises(SystemExit):
+                load({'preset': 'cats'})
 
     def test_bad_config_is_refused(self):
         with open(CONFIG, encoding='utf-8') as f:
@@ -535,7 +553,36 @@ class EvalFiles(unittest.TestCase):
                 r = subprocess.run([git_bash(), os.path.join(evals, name, 'place-files.sh').replace(os.sep, '/')], capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=d)
                 self.assertEqual((r.returncode, sorted(os.listdir(d))), (0, files), r.stderr)
                 if 'items.jsonl' in files:
-                    self.assertEqual(len(board_config.load_docs(os.path.join(d, 'items.jsonl'))), 5)
+                    sample = os.path.join(ROOT, 'plugin', 'skills', 'shared-artifact-dashboard', 'assets', 'sample-data')
+                    for col in ('items', 'log', 'releases'):
+                        ours, there = ({k: v['data'] for k, v in board_config.load_docs(p).items()} for p in (os.path.join(d, col + '.jsonl'), os.path.join(sample, col)))
+                        self.assertTrue(there)
+                        self.assertEqual(ours, there, col + ': write the sample data into place-files.sh again')
+
+
+class FolderNames(unittest.TestCase):
+    """a console that cannot write Hebrew, as on many Windows computers, does not turn a finished job into an error"""
+
+    def test_a_folder_in_another_alphabet(self):
+        env = {k: v for k, v in os.environ.items() if k != 'PYTHONUTF8'}
+        env['PYTHONIOENCODING'] = 'ascii'
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, 'לוח')
+            os.mkdir(out)
+            css = os.path.join(out, 'a.css')
+            with open(css, 'w', encoding='utf-8') as f:
+                f.write('.a{top:0}\n')
+            for col in ('items', 'log', 'releases', 'projects'):
+                with open(os.path.join(out, col + '.jsonl'), 'w', encoding='utf-8') as f:
+                    f.write('{"id": "x", "data": {"title": "One"}}\n')
+            for args in ([os.path.join(SCRIPTS, 'build_board.py'), CONFIG, os.path.join(out, 'board.html')],
+                         [os.path.join(SCRIPTS, 'import_board.py'), 'make', out, os.path.join(out, 'new')],
+                         [os.path.join(ROOT, 'demo', 'make_demo.py'), '--out', os.path.join(out, 'demo')],
+                         ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import patch_util; patch_util.Patch(sys.argv[2]).add_css("t", ".b{top:0}").save()', SCRIPTS, css]):
+                with self.subTest(os.path.basename(args[0])):
+                    r = subprocess.run([sys.executable, *args], capture_output=True, text=True, encoding='utf-8', env=env)
+                    self.assertEqual(r.returncode, 0, r.stderr[-400:])
+                    self.assertIn('לוח', r.stdout)
 
 
 class PatchUtil(unittest.TestCase):
@@ -718,6 +765,39 @@ class Live(unittest.TestCase):
 
     def test_changed_code_is_not(self):
         self.assertEqual(self.check('<!doctype html><body>\n<title>Board</title>\n<p>two</p></body>'), 1)
+
+
+class ImportBoard(unittest.TestCase):
+    OLD, NEW = 'a' * 32, 'b' * 32
+
+    def run_it(self, *args):
+        return subprocess.run([sys.executable, os.path.join(SCRIPTS, 'import_board.py'), *args], capture_output=True, text=True, encoding='utf-8')
+
+    def dump(self, folder, file_id, title='One'):
+        os.makedirs(folder)
+        docs = {'items': [{'id': 'i1', 'data': {'title': title, 'files': [{'id': file_id, 'name': 'x.png'}]}}], 'log': [{'id': 'l1', 'data': {'key': 'A-1'}}], 'releases': [{'id': 'r1', 'data': {'name': '1.0'}}]}
+        for c, rows in docs.items():
+            with open(os.path.join(folder, c + '.jsonl'), 'w', encoding='utf-8') as f:
+                f.write('\n'.join(map(json.dumps, rows)) + '\n')
+        return folder
+
+    def test_files_get_their_new_ids_and_the_copy_is_checked(self):
+        with tempfile.TemporaryDirectory() as d:
+            a, out, ids = self.dump(os.path.join(d, 'a'), self.OLD), os.path.join(d, 'out'), os.path.join(d, 'ids.json')
+            r = self.run_it('make', a, out)
+            self.assertEqual((r.returncode, os.path.exists(out)), (1, False), r.stdout)
+            with open(ids, 'w', encoding='utf-8') as f:
+                json.dump({self.OLD: self.NEW}, f)
+            self.assertEqual(self.run_it('make', a, out, '--assets', ids).returncode, 0)
+            with open(os.path.join(out, 'import.json'), encoding='utf-8') as f:
+                docs = json.load(f)
+            self.assertEqual([x['c'] for x in docs], ['releases', 'items', 'log'])
+            self.assertEqual(docs[1]['d']['files'][0]['id'], self.NEW)
+            same, other = self.dump(os.path.join(d, 'b'), self.NEW), self.dump(os.path.join(d, 'c'), self.NEW, 'Two')
+            self.assertEqual(self.run_it('check', a, same, '--assets', ids).returncode, 0)
+            r = self.run_it('check', a, other, '--assets', ids)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn('items/i1', r.stderr)
 
 
 class Validate(unittest.TestCase):

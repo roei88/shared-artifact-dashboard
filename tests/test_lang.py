@@ -113,6 +113,12 @@ class Lang(unittest.TestCase):
         self.assertNotRegex(page.split('<script id="app">')[0], HEBREW)
         self.assertIn('var LANGS=[["en","English","ltr"],["he","' + LANGS['he']['lang.name'] + '","rtl"]]', page)
 
+    def test_hebrew_writes_claude_in_hebrew(self):
+        """the name stays in Latin letters only in what a script or a file reads"""
+        text = {k: v.replace('who:"Claude"', '').replace('createdBy:"Claude"', '') for k, v in LANGS['he'].items()}
+        self.assertEqual([k for k, v in text.items() if 'Claude' in v], [])
+        self.assertEqual((LANGS['en']['person.claude'], LANGS['he']['person.claude']), ('Claude', 'קלוד'))
+
     def test_defaults_turn_with_the_language_and_own_words_stay(self):
         cfg = board_config.load_config(CONFIG)
         cfg['packages'] = {'general': LANGS['en']['default.pkg.general'], 'web': 'My site'}

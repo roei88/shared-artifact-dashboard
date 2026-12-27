@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.1 - 2026-12-27
+
+- A link that opens Claude Code with the request already written, on a phone or a computer, and steps to install without a terminal.
+- A one-line install command, and what to do when Windows answers `EPERM`.
+- A ready easter egg: `"eggs": {"preset": "dogs"}`, two dogs that run when a task is done.
+- A third look, "green": white panels on a drawn background.
+- Light or dark can follow the device, not only claude.ai (`mode` in the config, and in the settings).
+- `import_board.py` and `references/moving.md`: copy a live board into a new one without touching it, and check that every document arrived.
+- The Hebrew texts write Claude in Hebrew letters, also in the change log.
+- The built page may now grow to 512 KiB.
+- Easier with a screen reader: names for the file buttons, the right roles for tabs and buttons, and two labels that were hard to read.
+- On Windows, building a board in a folder with a Hebrew name no longer ends with an error.
+- The demo project moved out of the plugin, to `demo/`.
+- PDF export uses jsPDF 4.2.1. The version before it had known security problems, none in what the board uses.
+- What is known about sharing a board, said more exactly. The limits moved from the README to `docs/details.md`.
+
 ## 0.1.0 - 2026-12-26
 
 First public version.

@@ -23,7 +23,7 @@
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeViewer();return}
     if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&lbState.imgs.length>1){e.preventDefault();e.stopPropagation();lbState.show(lbState.i+(e.key.slice(5).toLowerCase()===(RTL?'left':'right')?1:-1))}},true);
   function uploadButton(label,onFiles){
-    var w=el('span','btn upl',label);var inp=document.createElement('input');inp.type='file';inp.multiple=true;inp.accept='image/*,video/*,.txt,.pdf';
+    var w=el('span','btn upl',label);var inp=document.createElement('input');inp.type='file';inp.setAttribute('aria-label',label);inp.multiple=true;inp.accept='image/*,video/*,.txt,.pdf';
     inp.addEventListener('change',async function(){if(!inp.files.length)return;w.firstChild.textContent=T('files.uploading');var up=await uploadAll(inp.files);inp.value='';w.firstChild.textContent=label;if(up.length)onFiles(up)});
     w.appendChild(inp);return w;
   }

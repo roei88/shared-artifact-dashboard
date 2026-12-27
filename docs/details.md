@@ -7,7 +7,7 @@ What the [README](../README.md) leaves out.
 From the root of a local copy of this repository. Nothing is published.
 
 ```
-py plugin/skills/shared-artifact-dashboard/scripts/make_demo.py --lang en --out ../board-demo
+py demo/make_demo.py --lang en --out ../board-demo
 node plugin/skills/shared-artifact-dashboard/scripts/measure_layout.js ../board-demo/index.html --data ../board-demo --widths 1280 --shots ../board-demo/shot
 py plugin/skills/shared-artifact-dashboard/scripts/board_write.py list --config ../board-demo/board.config.json --items ../board-demo/items
 ```
@@ -27,6 +27,8 @@ The plugin has no hooks and no MCP server.
 
 ## Limits
 
+- There are no notifications, no permissions per task and no public API.
+- On Pro, Max and Ultra, whoever may edit tasks may also change the page: [more on sharing](../plugin/skills/shared-artifact-dashboard/references/sharing.md).
 - Claude writes to the main project of the config only. Projects added from the board itself are edited on the board.
 - If two people change the same single-value field, such as status or owner, the later change stays. An unsent change to such a field is dropped, with a message, when someone else changed it meanwhile.
 - A save that can never succeed, for example because the database is full, is not sent again by itself. The page says so, and the change stays only in that browser.
@@ -52,17 +54,16 @@ Reported by others about Claude itself:
 
 - After a new publish, people with a shared link may still see the old version until the owner moves the shared version forward in the share menu ([report](https://github.com/anthropics/claude-code/issues/82820)).
 - For someone who did not create the artifact, Claude may ask to approve every write, so unattended updates are not guaranteed ([report](https://github.com/anthropics/claude-code/issues/119849)).
-- On Windows, installing or updating a plugin may fail with `EPERM` ([report](https://github.com/anthropics/claude-code/issues/52435)).
+- On Windows, installing or updating a plugin may fail with `EPERM`. Run the same command again ([report](https://github.com/anthropics/claude-code/issues/52435)).
 
 ## What is in the repository
 
-`plugin/` is what gets installed: the skill, its evals, a short README and the license. The tests and the CI stay outside it. `plugin/evals/` holds example tasks with graders.
+`plugin/` is what gets installed: the skill, its evals, a short README and the license. The tests and the CI stay outside it. `plugin/evals/` holds example tasks with graders. `demo/` holds the made-up demo project and what builds it.
 
 The other paths are inside `plugin/skills/shared-artifact-dashboard/`.
 
 - `SKILL.md`: what Claude reads.
 - `assets/src/`: the board's page, styles and code, with placeholders.
 - `assets/board.config.example.json`: the one file you fill in per board; `assets/board.config.example.he.json` is the same in Hebrew.
-- `assets/demo/`: the made-up demo project. `scripts/make_demo.py` builds it.
 - `scripts/`: build, write, check and measure. To change the look or behaviour of one board, copy `assets/src/` and pass the copy with `--src`.
 - `references/`: how it works, sharing, publishing, pitfalls, UI patterns, testing, easter eggs.

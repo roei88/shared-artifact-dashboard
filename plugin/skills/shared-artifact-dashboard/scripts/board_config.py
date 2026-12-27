@@ -8,12 +8,13 @@ if sys.version_info < (3, 9):
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, '..', 'assets', 'src')
 LANG = os.path.join(HERE, '..', 'assets', 'lang')
+EGGS = os.path.join(HERE, '..', 'assets', 'eggs')
 OWN_LANG = None
 KEY = re.compile(r'^[a-z][a-z0-9_]{0,30}$')
 BOARD_URL = re.compile(r'^https://claude\.ai/\S+$')
 DEFAULTS = {
     'board_url': '', 'storage_prefix': '', 'logo': '', 'byline': {}, 'repo_url': '', 'mirror_doc': '',
-    'lang': 'en', 'packages': {}, 'sources': {}, 'eggs': {}, 'tour': True, 'theme': 'fields', 'release_template': [], 'hints': {}, 'default_owner': '', 'request_owner': '',
+    'lang': 'en', 'packages': {}, 'sources': {}, 'eggs': {}, 'tour': True, 'theme': 'fields', 'mode': 'auto', 'release_template': [], 'hints': {}, 'default_owner': '', 'request_owner': '',
 }
 HINTS = ('title_example', 'device_label', 'device_example', 'label_example', 'branch_example', 'no_release_example', 'privacy')
 
@@ -73,6 +74,16 @@ def load_lang(code):
     return t
 
 
+def ready_eggs(eggs):
+    """{"preset": "dogs"}: the rules of assets/eggs/dogs.json come after the board's own"""
+    names = sorted(n[:-5] for n in os.listdir(EGGS) if n.endswith('.json'))
+    if eggs.get('preset') is None:
+        return eggs
+    if eggs['preset'] not in names:
+        fail(f'eggs.preset must be one of {", ".join(names)}')
+    return {**eggs, 'rules': eggs.get('rules', []) + read_json(os.path.join(EGGS, eggs['preset'] + '.json'))['rules']}
+
+
 def load_config(path):
     raw = read_json(path)
     unknown = set(raw) - set(DEFAULTS) - {'project', 'members', '$comment'}
@@ -81,6 +92,7 @@ def load_config(path):
     if 'lang' not in raw:
         print('NOTE: no "lang" in the config, using English. For a board in another language add it, for example "lang": "he"', file=sys.stderr)
     c = {**json.loads(json.dumps(DEFAULTS)), **raw}
+    c['eggs'] = ready_eggs(c['eggs'])
     t = load_lang(c['lang'])
     for f, group in (('packages', 'default.pkg.'), ('sources', 'default.source.')):
         c[f] = c[f] or {k[len(group):]: v for k, v in t.items() if k.startswith(group)}
@@ -112,8 +124,10 @@ def load_config(path):
         fail('storage_prefix: lower-case letters, digits, _')
     if not isinstance(c['tour'], bool):
         fail('tour must be true or false, without quotes')
-    if c['theme'] not in ('auto', 'fields', 'editor'):
-        fail('theme must be auto, fields or editor')
+    if c['theme'] not in ('auto', 'fields', 'green', 'editor'):
+        fail('theme must be auto, fields, green or editor')
+    if c['mode'] not in ('auto', 'device', 'light', 'dark'):
+        fail('mode must be auto (as in Claude), device, light or dark')
     bad = set(c['hints']) - set(HINTS)
     if bad:
         fail(f'unknown hints {sorted(bad)}')

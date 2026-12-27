@@ -22,7 +22,7 @@
     var b=document.createElement('button');b.type='button';b.id='pp-btn';b.className='pp-btn';b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded','false');
     tap(b,function(e){e.stopPropagation();togglePP()});w.appendChild(b);pane.appendChild(w)})();
   function renderProjPick(){var b=$('pp-btn');if(!b)return;var P=curP();b.textContent='';var im=document.createElement('img');im.src=iconOf(P);im.alt='';b.appendChild(im);
-    b.appendChild(el('span','pp-k',T('project.label')));b.appendChild(el('b','pp-sym',P.symbol));b.title=T('project.pick_tip',{name:P.name,symbol:P.symbol});b.setAttribute('aria-label',T('project.pick_label',{name:P.name}))}
+    b.appendChild(el('span','pp-k',T('project.label')));b.appendChild(el('b','pp-sym',P.symbol));b.title=T('project.pick_tip',{name:P.name,symbol:P.symbol});b.setAttribute('aria-label',T('project.pick_label',{name:P.name,symbol:P.symbol}))}
   function closePP(){var m=$('pp-menu');if(m)m.remove();var b=$('pp-btn');if(b)b.setAttribute('aria-expanded','false')}
   function placePP(){var m=$('pp-menu'),b=$('pp-btn');if(!m||!b)return;var rc=b.getBoundingClientRect();m.style.top=Math.round(rc.bottom+4)+'px';m.style.insetInline='auto '+Math.max(8,Math.min(Math.round(sideOf(rc,1)),innerWidth-m.offsetWidth-8))+'px'}
   function togglePP(){if($('pp-menu')){closePP();return}closeVerMenu();var m=el('div','vb-menu pp-menu');m.id='pp-menu';m.setAttribute('role','menu');m.setAttribute('aria-label',T('project.all'));

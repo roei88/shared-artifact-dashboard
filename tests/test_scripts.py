@@ -767,11 +767,40 @@ class Live(unittest.TestCase):
                     f.write(text)
             return subprocess.run([sys.executable, os.path.join(SCRIPTS, 'verify_live.py'), *paths], capture_output=True).returncode
 
+    def test_an_addition_is_reported_also_to_a_console_that_cannot_write_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = [os.path.join(tmp, n) for n in ('build.html', 'live.html')]
+            for p, text in zip(paths, (self.PAGE, self.HEAD + self.PAGE + '<p>\U0001F600</p>' + self.TAIL)):
+                with open(p, 'w', encoding='utf-8') as f:
+                    f.write(text)
+            r = subprocess.run([sys.executable, os.path.join(SCRIPTS, 'verify_live.py'), *paths], capture_output=True, env={**os.environ, 'PYTHONIOENCODING': 'ascii'})
+            self.assertTrue(r.stdout.startswith(b'MISMATCH'), r.stderr[-300:])
+
     def test_renamed_artifact_is_still_the_build(self):
         self.assertEqual(self.check('<!doctype html><body>\n<title>My name for it</title>\n<p>one</p></body>'), 0)
 
     def test_changed_code_is_not(self):
         self.assertEqual(self.check('<!doctype html><body>\n<title>Board</title>\n<p>two</p></body>'), 1)
+
+    # what claude.ai puts around a page, as read back from a published board
+    HEAD = ('<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">'
+            '<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}'
+            'html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}'
+            'img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>\n')
+    PAGE, TAIL = '<title>Board</title>\n<p>one</p>\n', '\n\n</body></html>'
+
+    def test_the_wrapper_of_claude_ai_is_not_an_addition(self):
+        self.assertEqual(self.check(self.HEAD + self.PAGE + self.TAIL), 0)
+
+    def test_nothing_that_runs_or_loads_may_be_added(self):
+        for added in ('<script>x()</script>', '<iframe src=x></iframe>', '<link rel=stylesheet href=x>', '<img src=x onerror=x()>',
+                      '<img/onerror=x() src=x>', '<a href="javascript:x()">y</a>', '<meta http-equiv=refresh content=0>',
+                      '<img title=">" onerror=x()>', '<img src=x>', '<video src=x autoplay></video>', '<style>@import "x.css";</style>',
+                      '<style>body{background:url(x)}</style>', '<style>@\\69mport "x.css";</style>', '<svg><a href="jav&#97;script:x()">y</a></svg>',
+                      '<!--><img src=x onerror=x()>-->', '<style></style/><img src=x onerror=x()></style>', '<body onload=x()>', '<div style="background:url(x)"></div>'):
+            for live in (self.HEAD + added + self.PAGE + self.TAIL, self.HEAD + self.PAGE + added + self.TAIL):
+                with self.subTest(added=added):
+                    self.assertEqual(self.check(live), 1)
 
 
 class ImportBoard(unittest.TestCase):

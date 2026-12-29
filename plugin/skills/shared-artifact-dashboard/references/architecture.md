@@ -8,7 +8,7 @@ Config fields: `project` {id, name, symbol}, `members` [{key, name, user_id?, ow
 
 The build takes every text from `assets/lang/<lang>.json`; `lang` is a config field: `en` when it is missing, and the scripts say so. The same file sets the direction (`page.dir`: `rtl` or `ltr`) and how dates look (`format.date`, `format.time`). `board_write.py` takes its log wording from it too.
 
-The page holds every language in that folder, and `lang` is the one it opens in. The code has each text in all of them (`LG` is the number of the viewer's language, 0 is the board's own); the markup of the others waits in the script. A choice in the settings is kept in the browser and loads the page again. Labels of packages, sources and hints that were left to the defaults turn too; what the config says in its own words stays. What a person saves, also a log entry, stays in the language they read the board in.
+The page holds every language in that folder, and `lang` is the one it opens in. The code has each text in all of them (`LG` is the number of the viewer's language, 0 is the board's own); the markup of the others waits in the script. A choice in the settings is kept in the browser and loads the page again; drafts and unsent edits come along in `history.state`, never in `window.name`, which any site can set. Labels of packages, sources and hints that were left to the defaults turn too; what the config says in its own words stays. What a person saves, also a log entry, stays in the language they read the board in.
 
 No side is fixed in the source: use `inset-inline-*`, `padding-inline`, `border-inline-*`, `text-align:start`. Where CSS has no such form, use `var(--start)` and `var(--end)` (`left` or `right`); in JS, `RTL` is the direction and `sideOf(rect)` gives the distance for a floating panel. To compare a saved name with "not named", use `named()`: it knows the wording of every language.
 
@@ -35,16 +35,18 @@ The look "fields" asks Google Fonts for Assistant and Secular One; "editor" uses
 
 1. Draw this browser's saved copy, if any (`CACHE`), and say it is a saved copy.
 2. `use('db')`, then `get()` and `onSnapshot()` per collection. `liveFresh[col]` is true only after an answer that is not `fromCache`. An unconfirmed answer never replaces a confirmed one, and an empty unconfirmed one says nothing. According to the platform's types, a collection too large to read whole also stays `fromCache`; the size is not given. On a published board, 500 tasks and 2,000 log entries were confirmed.
-3. A dropped subscription is opened again after 2, 4, 8... up to 30 seconds. The count resets on confirmed data, and it reconnects at once when the tab is shown or the network returns.
+3. A dropped subscription is opened again after 2, 4, 8... up to 30 seconds. The count resets on confirmed data, and it reconnects at once when the tab is shown or the network returns. claude.ai may report nothing while the network is gone, so `offline` marks all data as unconfirmed (what was confirmed stays on the screen, without the older saved copy), and `online` reads each collection until the answer is confirmed.
 4. A quiet mark after about 10 seconds without confirmed data; a banner after a visible minute.
 
 ## Edits
 
-- `patch()` keeps the edit in the browser field by field, draws it, writes a log entry, then updates only those fields. Writes to one document go one at a time.
+- `patch()` keeps the edit in the browser field by field, draws it, then updates only those fields. The log entry waits beside the edit (`holdLog()`, `settle()`) and is written when the database is seen to have the change, also after a reload; a change that gave way, or was refused and then replaced, gets none. A refused change that is saved after a reload gets its entry then. It keeps the time of the change, not of the save. Writes to one document go one at a time.
 - An edit stays in the browser until confirmed data shows it. `flushLocal()` sends it again after a failure, first reading what is there now. Text that two people changed is merged by lines; when that is impossible the person sees both and chooses.
 - `invalid_argument`, `quota_exceeded` and `transform_error` cannot succeed on another try: `saveFailed()` says so, and `stuck` keeps `flushLocal()` from sending that document until it is changed again or the page is reloaded. The edit stays in the browser.
 - Merged: free text (note, desc, answer) and lists (files, labels). In any other field the later change wins: `merged()` drops an unsent one that someone else overtook, and says which. While its own save is still on the way it is kept. Before it saves text or a list, `patch()` reads the document once.
 - `patch()` on a document that is gone writes nothing and logs nothing. What was typed stays as a draft.
+- An edit that waits for a document somebody else deleted: its unsent text and lists, and no other field, move to `aside` in the same browser storage, and `renderAside()` shows a line for each. They go back to the edits when the document is there again. A deletion by this person drops them, but only once the database is seen to have it.
+- A text or list that was just saved is watched for 5 seconds (`TWICE_MS`): two pages that both read before they wrote would lose the earlier line. A value nobody here has seen is merged and sent again; a return to the earlier value, after the saved one was seen in the database (`seen`), is a newer change and is kept. The price: a correction of your line by someone else within those seconds comes out as both lines.
 - A deletion that is still not in the database after a minute did not get there: the document is shown again.
 - `createItem()` takes the highest number over items, unsaved items and the log. Only the log remembers a deleted task, so the first task after the page opened waits for it, 4 seconds at most. If two were created at the same moment, `fixNumbers()` on the page that created one of them moves the later one. That page may be gone, or the writer may be a script: `settleTwins()` on any open page does it after 14 to 24 seconds, only when one of the two is from the last week.
 - `relOf()` says which version a task is shown under. A task whose version is not there (deleted while someone else added the task) is shown under "No release"; the document keeps the old id until someone picks a version.
@@ -54,7 +56,7 @@ The look "fields" asks Google Fonts for Assistant and Secular One; "editor" uses
 
 ## Backups
 
-Once a day, by whichever page is open first, only if something changed. 14 daily and 8 weekly copies, plus manual ones, compressed next to the data. The parts are saved first and the entry that names them last; when that fails, the parts are removed. Restore shows what would change first. They live in the same artifact, so deleting the artifact deletes them: export a file now and then.
+Once a day, by whichever page is open first, only if something changed. 14 daily and 8 weekly copies, plus manual ones, compressed next to the data. The parts are saved first and the entry that names them last; when that fails, the parts are removed. Restore shows what would change first, and reads the chosen documents again before it writes: if one is no longer what was shown, nothing is written. They live in the same artifact, so deleting the artifact deletes them: export a file now and then.
 
 ## Tour
 

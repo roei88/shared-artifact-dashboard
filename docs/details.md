@@ -31,11 +31,13 @@ The plugin has no hooks and no MCP server.
 - On Pro, Max and Ultra, whoever may edit tasks may also change the page: [more on sharing](../plugin/skills/shared-artifact-dashboard/references/sharing.md).
 - Claude writes to the main project of the config only. Projects added from the board itself are edited on the board.
 - If two people change the same single-value field, such as status or owner, the later change stays. An unsent change to such a field is dropped, with a message, when someone else changed it meanwhile.
+- If two people change the same line of a note or description within about 5 seconds, both versions of the line stay, one under the other. Delete the one you do not want.
 - A save that can never succeed, for example because the database is full, is not sent again by itself. The page says so, and the change stays only in that browser.
 - If a task is deleted while you type in it, you are told that it was not saved. The text waits as a draft in your browser for two weeks and shows again only if the task is restored from a backup.
+- If a task is deleted while a text you already saved is still waiting to be sent, a line above the board lets you copy or delete that text. It stays in your browser until you do, or until the task is back.
 - The status, type and severity lists are fixed in the page. People, packages and sources are yours to set.
 - The board translates its own words only. Tasks stay as they were written, and a log entry stays in the language of the person who made the change.
-- The log gets one document per change and is never trimmed. By default an artifact holds up to 25,000 documents and 100 MB ([help page](https://support.claude.com/en/articles/17153992-create-and-use-artifacts)). The log view shows the latest 300 entries.
+- The log gets one document per change, when the change is saved, and is never trimmed. By default an artifact holds up to 25,000 documents and 100 MB ([help page](https://support.claude.com/en/articles/17153992-create-and-use-artifacts)). The log view shows the latest 300 entries.
 - Tried with 500 tasks and 2,000 log entries: about 1 second to load on a desktop.
 - Two tasks created at the same moment can share a number for up to half a minute. An open board then gives the later one the next number.
 - The daily backup is made by an open board. On a day when nobody opens it there is none.

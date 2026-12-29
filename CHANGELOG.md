@@ -1,16 +1,18 @@
 # Changelog
 
+What is new in each version, with pictures: [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+
 ## 0.1.2 - 2026-12-29
 
 **The license changes.** From this version the skill is free for personal and other noncommercial use, under the PolyForm Noncommercial License 1.0.0. Using it in or for a business, selling it, or building a product or service from it needs a written permission. Versions up to 0.1.1 are MIT and stay so.
 
 Fixes only. A board that was already built has them after it is built and published again.
 
-- A text that waited to be saved could be lost until now: it was thrown away when somebody else deleted its task. It is kept, a line above the board lets you copy or delete it, and it is written when the task is back.
+- A text that waited to be saved could be lost until now: it was thrown away when somebody else deleted its task. It is kept, a line above the board lets you copy or delete it, and it is written when the task is back. A deletion that fails also keeps it.
 - Two people who add to one note or list at the same moment both keep their line.
 - The change log tells only what was saved.
 - Another site can no longer put data into the board before it opens (the language switch carried it in the name of the window).
-- The board no longer says "Connected, synced" while the device is offline.
+- The board no longer says "Connected, synced" while the device is offline, and a task that was deleted no longer comes back on the screen while there is no connection.
 - A file that is refused keeps the form of a new task open and says why, instead of making the task without it.
 - `board_write.py` no longer offers a question for a person (`request`) as free work, and does not claim it.
 - `verify_live.py` says MISMATCH when anything that claude.ai's own wrapper is not made of was added around the build.

@@ -808,6 +808,21 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(n === 4, '124 a refusal that will not change is not asked again and again ' + n);
   });
 
+  t('125', {}, async p => {
+    await p.until(cards);
+    // a place for files that refuses a .mov, and fails once for a passing reason on shot.pdf
+    await before(p, () => { const use = window.claude.use; window.__up = []; window.claude.use = async k => k !== 'assets' ? use(k) : { upload: async (b, o) => { window.__up.push(o.type); if (/quicktime/.test(o.type)) throw { code: 'unsupported_type' }; if (/pdf/.test(o.type) && !window.__once) { window.__once = 1; throw { code: 'store_unavailable' }; } return { id: String(window.__up.length).repeat(32), contentType: o.type }; } }; });
+    await p.until(cards); await p.click('#btn-create'); await p.type('#f-title', 'with files');
+    await p.run(() => { const dt = new DataTransfer(); [['good.txt', 'text/plain'], ['clip.mov', 'video/quicktime'], ['shot.pdf', 'application/pdf']].forEach(([n, type]) => dt.items.add(new File(['x'], n, { type }))); const i = document.getElementById('f-files'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); });
+    await p.click('#f-submit'); await sleep(800);
+    const first = await p.run(() => ({ open: !document.getElementById('createbox').hidden, title: document.getElementById('f-title').value, said: document.getElementById('f-result').textContent, made: window.__m.writes.filter(w => w[0] === 'set' && w[1] === 'items').length }));
+    await p.click('#f-submit'); await p.until(() => window.__m.writes.some(w => w[0] === 'set' && w[1] === 'items')); await sleep(800);
+    const r = await p.run(() => ({ made: window.__m.writes.filter(w => w[0] === 'set' && w[1] === 'items').map(w => w[3].files.map(f => f.name)), sent: window.__up, said: document.getElementById('f-result').textContent }));
+    ok(first.open && first.title === 'with files' && first.made === 0 && first.said.includes('clip.mov') && first.said.includes('mp4') && first.said.includes('shot.pdf')
+      && JSON.stringify(r.made) === '[["good.txt","shot.pdf"]]' && r.sent.filter(x => x === 'text/plain').length === 1 && r.said.includes('clip.mov'),
+      '125 a file that is refused keeps the form open with the reason; "Save" again makes one task without it, names it, and sends nothing twice ' + JSON.stringify({ first, r }));
+  });
+
   // a comparison of a backup on the screen: s1 has another title since, s2 was deleted
   const compare = async p => {
     await p.until(cards); await p.click('#tt-tools'); await p.click('#bk2-now'); await p.until(() => document.querySelectorAll('#bk2-list .bk-row').length === 1);

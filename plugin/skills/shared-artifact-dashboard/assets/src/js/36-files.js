@@ -9,11 +9,15 @@
   }
   /* a photo from a phone can hold the place and the device: drawing it again leaves only the picture, the right way up */
   async function clean(f){if(fileType(f)!=='image/jpeg')return f;var b=await createImageBitmap(f),c=document.createElement('canvas');c.width=b.width;c.height=b.height;c.getContext('2d').drawImage(b,0,0);return await new Promise(function(ok,no){c.toBlob(function(x){x?ok(x):no(new Error('image'))},'image/jpeg',.92)})}
-  async function uploadAll(fileList){
-    var out=[];if(!assets){toast(T('files.no_permission'));return out}
+  /* failed: given by a form that stays open for a file that did not go up, and filled with the file and the reason. A file that did go up is remembered on it, so another try does not send it twice */
+  async function uploadAll(fileList,failed){
+    var out=[];function no(f,why,said){if(failed)failed.push({f:f,why:why});else toast(said||why)}
     for(var i=0;i<fileList.length;i++){var f=fileList[i];
-      if(/\.zip$/i.test(f.name)){toast(T('files.no_zip'));continue}
-      try{var r=await assets.upload(await clean(f),{type:fileType(f)});out.push({id:r.id,name:f.name,type:r.contentType})}catch(e){toast(T('files.upload_failed',{name:f.name}))}}
+      if(f.up){out.push(f.up);continue}
+      if(/\.zip$/i.test(f.name)){no(f,T('files.no_zip'));continue}
+      if(!assets){no(f,T('files.no_permission'));continue}
+      try{var r=await assets.upload(await clean(f),{type:fileType(f)});out.push(f.up={id:r.id,name:f.name,type:r.contentType})}
+      catch(e){no(f,(e&&e.code)==='unsupported_type'?(/^video\//.test(fileType(f))?T('files.not_accepted_video'):T('files.not_accepted')):T('files.why_code',{why:(e&&e.code)||(e&&e.message)||T('common.error')}),T('files.upload_failed',{name:f.name}))}}
     return out;
   }
   /* files: inside claude.ai a link that opens a new tab is blocked ("this link cannot be opened here"),

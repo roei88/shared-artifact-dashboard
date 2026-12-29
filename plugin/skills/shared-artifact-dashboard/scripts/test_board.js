@@ -775,6 +775,39 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(!r.written && r.key === null && r.lang === lang && lang2 === lang, '123 nothing that another site put in the name of the window reaches the board ' + JSON.stringify({ ...r, lang2 }));
   });
 
+  t('124', {}, async p => {
+    const says = k => p.until(s => document.getElementById('sync').textContent === s, [T[k]], 3000);
+    await p.until(cards); const start = await says('sync.ok');
+    const net = offline => p.send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await p.send('Network.enable'); await p.run(() => { window.__m.mute = true; }); await net(true);
+    const off = await says('sync.saved_copy'), n = await p.run(cards);
+    await p.run(() => { window.__m.mute = false; }); await net(false); const back = await says('sync.ok');
+    ok(start && off && n > 0 && back, '124 without a network the board says it shows a saved copy, and "connected" again when it is back ' + JSON.stringify({ start, off, n, back }));
+  });
+
+  // back online, what the database hands over may be a saved copy, or nothing for a while: the board asks until it has the real thing
+  for (const [what, cached, failing_] of [['a saved copy first', 1, 0], ['five failures first', 0, 5]]) t('124', {}, async p => {
+    await p.until(cards); const says = k => p.until(s => document.getElementById('sync').textContent === s, [T[k]], 45000);
+    await says('sync.ok');
+    await p.run(async (cached, fails) => {
+      const db = await window.claude.use('db'), old = db.collection, n = {};
+      db.collection = c => { const C = old(c); return { ...C, get: async () => { const k = n[c] = (n[c] || 0) + 1; if (k <= fails) throw { code: 'unavailable' }; const s = await C.get(); return k <= fails + cached ? { ...s, metadata: { fromCache: true } } : s; } }; };
+      window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online'));
+    }, cached, failing_);
+    const back = await says('sync.ok');
+    ok(back, '124 back online with ' + what + ': the board ends up "connected"');
+  });
+  t('124', {}, async p => {
+    await p.until(cards);
+    await p.run(async () => {
+      const db = await window.claude.use('db'), old = db.collection; window.__gets = 0;
+      db.collection = c => ({ ...old(c), get: async () => { window.__gets++; throw { code: 'revoked' }; } });
+      window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online'));
+    });
+    await sleep(7000); const n = await p.run(() => window.__gets);
+    ok(n === 4, '124 a refusal that will not change is not asked again and again ' + n);
+  });
+
   // a comparison of a backup on the screen: s1 has another title since, s2 was deleted
   const compare = async p => {
     await p.until(cards); await p.click('#tt-tools'); await p.click('#bk2-now'); await p.until(() => document.querySelectorAll('#bk2-list .bk-row').length === 1);

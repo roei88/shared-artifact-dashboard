@@ -1,6 +1,6 @@
 {
   "author": "roei88",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "category": "developer-tools",
   "tags": { "he": ["ניהול משימות", "לוח קנבן", "מעקב באגים", "עבודת צוות"], "en": ["task-management", "kanban", "bug-tracker", "artifacts"] },
   "display_name": { "he": "לוח משימות משותף", "en": "Shared Artifact Board" },

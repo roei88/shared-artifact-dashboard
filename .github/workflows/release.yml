@@ -42,6 +42,7 @@ jobs:
           subject-path: |
             plugin/skills/**/SKILL.md
             plugin/skills/**/SKILL_HE.md
+            plugin/skills/**/LICENSE
             plugin/skills/**/metadata.json
             plugin/skills/**/scripts/**
       - name: Make the release

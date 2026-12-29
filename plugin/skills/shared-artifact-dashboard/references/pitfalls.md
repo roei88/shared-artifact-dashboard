@@ -25,6 +25,7 @@ Each of these happened on a real board.
 - Keep form text in a variable and redraw from it; wait with redraws while someone types.
 - "Click outside closes": listen in the capture phase and ignore targets that left the document.
 - Links with `target=_blank` to assets are blocked in claude.ai: show images in the page, save files through `downloads`.
+- "This browser isn't supported" instead of the board: Safari, and other browsers that block cookies of other sites, can refuse an Artifact. On a Mac, turning off "Prevent cross-site tracking" (Safari, Settings, Privacy) helped several people. On an iPhone it did not, so the board may not open there at all. Open issue: https://github.com/anthropics/claude-code/issues/108712
 
 ## Layout
 

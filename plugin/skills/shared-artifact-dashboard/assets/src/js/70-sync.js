@@ -25,18 +25,18 @@
   function pendingWrites(){var l=lsGet(),out=[],t=Date.now();
     ['projects','releases','items','log'].forEach(function(col){if(!liveFresh[col])return;var base={};(live[col]||[]).forEach(function(d){base[d.id]=d});var m=l[col]||{};
       Object.keys(m).forEach(function(id){var e=m[id],cur=base[id];if(t-(e.t||0)<20000||stuck[col+'/'+id])return;
-        if(!cur){if(e.n&&!e.s['*'])out.push({col:col,id:id,data:Object.assign({},e.d),set:true});return}
-        var d=unsaved(e,cur);if(Object.keys(d).length)out.push({col:col,id:id,data:d})})});
+        if(!cur){if(e.n&&!e.s['*'])out.push({col:col,id:id,data:Object.assign({},e.d),set:true,upto:lastHeld(e)});return}
+        var d=unsaved(e,cur);if(Object.keys(d).length)out.push({col:col,id:id,data:d,upto:lastHeld(e)})})});
     return out}
   /* the fields of a local entry that still need saving over the current document: only where nobody else changed that field; text and lists are combined */
   function unsaved(e,cur){var d={};Object.keys(e.d).forEach(function(k){if(k==='updatedAt'||e.s[k]||same(cur[k],e.d[k]))return;if(known(e,k,cur[k]))d[k]=e.d[k];else if(mergeable(k,e.d[k]))d[k]=mergeField(e,k,cur[k])});return d}
   function scheduleFlush(why,ms){clearTimeout(flushDue);flushDue=setTimeout(function(){flushLocal(why)},ms==null?1500:ms)}
   async function flushLocal(why){if(flushBusy||!db||!canWrite)return;var p=pendingWrites();if(!p.length)return;flushBusy=true;step('resending '+p.length+' unsaved change(s) ('+why+')');var done=0;
-    for(var i=0;i<p.length;i++){var w=p[i];try{var ref=db.collection(w.col).doc(w.id);
-      if(w.set){delete w.data.id;await withTimeout(ref.set(w.data),15000);acked(w.col,w.id,w.data)}
-      else{var sn=await withTimeout(ref.get(),15000),e=(lsGet()[w.col]||{})[w.id];if(!e||!sn.exists)continue;var cur=sn.data(),d=unsaved(e,cur);if(!Object.keys(d).length)continue;
-        remember(w.col,w.id,d,cur);if(!(Object.keys(d).length===1&&'rank' in d))d.updatedAt=stampAfter(cur);await withTimeout(ref.update(d),15000);acked(w.col,w.id,d)}
-      done++}catch(er){step('resend '+w.col+' '+w.id+' failed: '+saveFailed(w.col,w.id,er))}}
+    for(var i=0;i<p.length;i++){var w=p[i],upto=w.upto;try{var ref=db.collection(w.col).doc(w.id);
+      if(w.set){delete w.data.id;await withTimeout(ref.set(w.data),15000);acked(w.col,w.id,w.data,upto)}
+      else{var sn=await withTimeout(ref.get(),15000),e=(lsGet()[w.col]||{})[w.id];if(!e||!sn.exists)continue;var cur=sn.data(),d=unsaved(e,cur);if(!Object.keys(d).length)continue;upto=lastHeld(e);
+        w.data=d;remember(w.col,w.id,d,cur);if(!(Object.keys(d).length===1&&'rank' in d))d.updatedAt=stampAfter(cur);await withTimeout(ref.update(d),15000);acked(w.col,w.id,d,upto)}
+      done++}catch(er){step('resend '+w.col+' '+w.id+' failed: '+saveFailed(w.col,w.id,er));if(stuck[w.col+'/'+w.id])giveUp(w.col,w.id,w.data,upto)}}
     flushBusy=false;step('resent '+done+'/'+p.length);
     if(done)toast(T('alert.resent',{n:done}),4000)}
   var bkDue=null;

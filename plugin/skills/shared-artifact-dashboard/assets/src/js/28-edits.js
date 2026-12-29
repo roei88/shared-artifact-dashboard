@@ -20,7 +20,9 @@
   function remember(col,id,data,cur){var l=lsGet(),m=l[col]=l[col]||{},e=m[id]||{d:{},b:{},s:{}};
     Object.keys(data).forEach(function(k){if(k==='id'||k.charAt(0)==='_')return;var was=[];if(k in e.d)was.push(e.d[k]);was.push(cur&&cur[k]!==undefined?cur[k]:null);if(k!=='updatedAt')e.b[k]=(e.b[k]||[]).concat(was);e.d[k]=data[k];delete e.s[k]});
     e.t=Date.now();delete stuck[col+'/'+id];if(!cur)e.n=1;else if(col!=='log')e.name=col==='items'?keyOf(Object.assign({id:id},cur))+' '+(cur.title||''):cur.name;m[id]=e;lsSet(l)}
-  function acked(col,id,data){var l=lsGet(),e=(l[col]||{})[id];if(!e)return;Object.keys(data).forEach(function(k){if(k in e.d&&same(e.d[k],data[k]))e.s[k]=Date.now()});if(e.n)e.s['*']=Date.now();lsSet(l)}
+  function acked(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id],due=[];if(!e)return;Object.keys(data).forEach(function(k){if(k in e.d&&same(e.d[k],data[k]))e.s[k]=Date.now();settle(e,k,true,upto,due)});if(e.n)e.s['*']=Date.now();lsSet(l);due.forEach(logSend)}
+  /* refused for good: what the log was going to say about these fields is not said */
+  function giveUp(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id],due=[];if(!e)return;Object.keys(data).forEach(function(k){settle(e,k,false,upto,due)});lsSet(l);due.forEach(logSend)}
   function forget(col,id){var l=lsGet();if(l[col])delete l[col][id];if(col==='items'&&l.deleted)delete l.deleted[id];if(col==='releases'&&l.deletedRel)delete l.deletedRel[id];lsSet(l)}
   /* a deletion hides the document at once; what still waits for it stays until the deletion is seen in the database, so a deletion that fails loses nothing */
   function tombstoneRel(id){var l=lsGet();l.deletedRel=l.deletedRel||{};l.deletedRel[id]=now();lsSet(l)}
@@ -33,7 +35,7 @@
     texts:unsent(e).map(function(k){var v=e.d[k];return [FIELD[k]?FIELD[k][0]:k,!Array.isArray(v)?String(v):k==='files'?v.map(function(x){return x.name}).join(', '):k==='blockedBy'?keysText(blockDocs(v)):v.join(', ')]})}})}
   function asideDrop(key){var l=lsGet();if(l.aside)delete l.aside[key];lsSet(l)}
   function merged(col){
-    var map={},all=lsGet(),dead=all.deleted||{},l=all[col]||{},fresh=!!liveFresh[col],changed=false,t=Date.now();
+    var map={},all=lsGet(),dead=all.deleted||{},l=all[col]||{},fresh=!!liveFresh[col],changed=false,t=Date.now(),due=[];
     /* a deletion that is still not in the database after a minute did not get there: show the document again */
     function over(at){return fresh&&t-Date.parse(at)>60000}
     var off=col==='items'?dead:col==='releases'?all.deletedRel||{}:{};
@@ -42,7 +44,7 @@
     Object.keys(l).forEach(function(id){var e=l[id],cur=map[id];
       if(!cur){if(fresh&&off[id]){delete l[id];changed=true}else if(e.n&&!(fresh&&e.s['*']&&t-e.s['*']>ACK_MS))map[id]=Object.assign({id:id},e.d);else if(fresh){if(unsent(e).length){all.aside=all.aside||{};all.aside[col+'/'+id]=e}delete l[id];changed=true}return}
       var shown=false;
-      Object.keys(e.d).forEach(function(k){if(k==='updatedAt')return;var drop=false,v=cur[k];
+      Object.keys(e.d).forEach(function(k){if(k==='updatedAt')return;var drop=false,lost=false,v=cur[k];
         /* two people who both read and then both wrote: the later write took the other one's line away. A saved text or list is watched
            for a few seconds, and a value that nobody here has seen is combined with it and sent again. Not for a document made just now: nobody could have read it before */
         if(fresh&&e.s[k]&&mergeable(k,e.d[k])&&t-e.s[k]<TWICE_MS&&!same(v,e.d[k])&&!known(e,k,v)&&!(e.n&&(e.b[k]||[]).every(function(x){return x===null}))){delete e.s[k];e.t=0;changed=true;scheduleFlush('two at once')}
@@ -50,14 +52,15 @@
           else if(e.s[k]&&(t-e.s[k]>ACK_MS||!known(e,k,v)))drop=true;                /* it was saved, and later someone changed it again */
           else if(known(e,k,v)){if(!same(e.b[k][0],v)){e.b[k].unshift(v);changed=true}}
           else if(!e.s[k]&&mergeable(k,e.d[k])){var m=mergeField(e,k,v);e.b[k]=[v===undefined?null:v,e.d[k]];e.d[k]=m;changed=true}
-          else if(!e.s[k]&&!busyDocs[col+'/'+id]){drop=true;step('not kept: '+col+' '+id+'.'+k+' was changed by someone else');if(FIELD[k])toast(T('msg.not_kept',{field:FIELD[k][0],name:cur.title||cur.name}),9000)}}
-        if(drop){delete e.d[k];delete e.b[k];delete e.s[k];changed=true;return}
+          else if(!e.s[k]&&!busyDocs[col+'/'+id]){drop=lost=true;step('not kept: '+col+' '+id+'.'+k+' was changed by someone else');if(FIELD[k])toast(T('msg.not_kept',{field:FIELD[k][0],name:cur.title||cur.name}),9000)}}
+        if(drop){settle(e,k,!lost,undefined,due);delete e.d[k];delete e.b[k];delete e.s[k];changed=true;return}
         cur[k]=e.d[k];shown=true});
       if(!Object.keys(e.d).some(function(k){return k!=='updatedAt'})){delete l[id];changed=true}
       else if(shown&&String(e.d.updatedAt||'')>String(cur.updatedAt||''))cur.updatedAt=e.d.updatedAt});
     if(col==='items')Object.keys(dead).forEach(function(id){if((fresh&&!map[id])||over(dead[id])){delete dead[id];changed=true}else delete map[id]});
     var deadR=all.deletedRel||{};if(col==='releases')Object.keys(deadR).forEach(function(id){var cur=map[id];if((fresh&&!cur)||over(deadR[id])||(cur&&String(cur.createdAt||'')>String(deadR[id]||''))){delete deadR[id];changed=true}else delete map[id]});
     if(changed){all[col]=l;all.deleted=dead;all.deletedRel=deadR;lsSet(all)}
+    due.forEach(logSend);
     return Object.keys(map).map(function(k){return map[k]});
   }
   /* edits left behind by the previous version of this page (whole documents in {{LS}}_local2) become field edits once, then the old key goes away */

@@ -728,6 +728,43 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
 
   // what the database's log says, only the entries that hold this text
   const told = (p, mark) => p.run(mark => Object.values(window.__m.store.log || {}).map(x => x.d.details).filter(d => String(d).includes(mark)), mark);
+  t('122', {}, async p => {
+    await p.until(cards); await hook(p, 'items', (real, op, d) => d && d.note === 'REFUSED' ? Promise.reject({ code: 'invalid_argument' }) : real());
+    await change(p, 'e-note-s1', 'REFUSED'); await sleep(1500); const refused = await told(p, 'REFUSED');
+    await change(p, 'e-note-s2', 'AT-ONCE'); await sleep(1500); const once = await told(p, 'AT-ONCE');
+    await sleep(33000); const still = await told(p, 'REFUSED');
+    ok(!refused.length && !still.length && once.length === 1, '122 the log says nothing about a change the database refused, and once about one saved at once ' + JSON.stringify({ refused, still, once }));
+  });
+  t('122', {}, async p => {
+    await p.until(cards); await failing(p, true); await change(p, 'e-note-s2', 'LATER'); await sleep(800); const before0 = await told(p, 'LATER');
+    await again(p); await p.until(cards); await p.until(() => window.__m.store.items.s2.d.note === 'LATER', [], 75000); await sleep(12000); const after = await told(p, 'LATER');
+    ok(!before0.length && after.length === 1, '122 a change saved only later, also after a reload, has one entry in the log ' + JSON.stringify({ before0, after }));
+  });
+  t('122', {}, async p => {
+    // the write arrives, the answer does not
+    await p.until(cards); await hook(p, 'items', (real, op, d) => d && d.note === 'NO-ANSWER' ? real().then(() => Promise.reject({ code: 'unavailable' })) : real());
+    await change(p, 'e-note-s2', 'NO-ANSWER'); await sleep(3000); const v = await told(p, 'NO-ANSWER');
+    ok(v.length === 1, '122 a change that was saved without an answer has one entry ' + JSON.stringify(v));
+  });
+  t('122', {}, async p => {
+    await p.until(cards); await failing(p, true); await change(p, 'e-status-s2', 'approved'); await sleep(500); await other(p, 's2', { status: 'closed' }); await failing(p, false); await sleep(35000);
+    const mine = await told(p, T['status.approved']), v = await val(p, 'items', 's2', 'status');
+    ok(!mine.length && v === 'closed', '122 a change that was not kept, because somebody else changed the field, is not in the log ' + JSON.stringify({ mine, v }));
+  });
+
+  t('122', {}, async p => {
+    await p.until(cards); await failing(p, true); await change(p, 'e-note-s2', 'first words'); await sleep(500); await failing(p, false);
+    // the resend of the first change is slow, and while it is on its way a second one is made, which the database then refuses
+    await hook(p, 'items', (real, op, d) => {
+      if (d && d.note === 'first words') { window.__resending = true; return new Promise(ok => setTimeout(ok, 4000)).then(real); }
+      if (d && d.note === 'second words') return new Promise((ok, no) => setTimeout(() => no({ code: 'invalid_argument' }), 8000));
+      return real();
+    });
+    await sleep(20500); await p.run(() => window.dispatchEvent(new Event('online')));
+    const sent = await p.until(() => window.__resending, [], 45000); await change(p, 'e-note-s2', 'second words'); await sleep(11000);
+    const first = await told(p, 'first words'), second = await told(p, 'second words');
+    ok(sent && first.length === 1 && second.length === 0, '122 a change made while an older one is being sent again is not in the log until it is saved itself ' + JSON.stringify({ sent, first, second }));
+  });
   // a comparison of a backup on the screen: s1 has another title since, s2 was deleted
   const compare = async p => {
     await p.until(cards); await p.click('#tt-tools'); await p.click('#bk2-now'); await p.until(() => document.querySelectorAll('#bk2-list .bk-row').length === 1);

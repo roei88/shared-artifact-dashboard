@@ -1,16 +1,30 @@
   /* ---------- writes ---------- */
-  function describe(before,data){
-    return Object.keys(data).filter(function(k){return k!=='updatedAt'&&FIELD[k]}).map(function(k){
+  function describe(before,data){return Object.keys(data).filter(function(k){return k!=='updatedAt'&&FIELD[k]}).map(function(k){return changeText(before,data,k)}).join(' · ')}
+  function changeText(before,data,k){
       var f=FIELD[k],map=f[1],a=before?before[k]:undefined,b=data[k];
       function show(v){if(k==='archived')return v?T('common.yes'):T('common.no');if(k==='due'||k==='targetDate')return v?fmtDate(v):T('common.none');if(k==='release')return relName(v);if(k==='labels')return (v||[]).join(', ')||'-';if(k==='blockedBy')return keysText(blockDocs(v))||'-';if(k==='files')return T('count.files',{n:(v||[]).length});if(map)return map[v]||v||'-';var t=String(v==null?'':v);return t.length>60?t.slice(0,60)+'...':(t||'-')}
       return T('log.change',{field:f[0],old:show(a),new:show(b)});
-    }).join(' · ');
   }
-  function logEvent(action,col,doc,details){
-    var e={id:'l'+uid(),project:(doc&&col!=='projects'&&doc.project)||curProj,at:now(),who:meName(),by:myId||'',col:col,itemId:doc?doc.id:'',key:(col==='items'&&doc&&doc.id)?keyOf(doc):(col==='releases'&&doc?(T('rel.name',{name:doc.name})):''),title:(doc&&col==='items')?(doc.title||''):'',action:action,details:details||''};
+  function logEntry(action,col,doc,details){
+    return {id:'l'+uid(),project:(doc&&col!=='projects'&&doc.project)||curProj,at:now(),who:meName(),by:myId||'',col:col,itemId:doc?doc.id:'',key:(col==='items'&&doc&&doc.id)?keyOf(doc):(col==='releases'&&doc?(T('rel.name',{name:doc.name})):''),title:(doc&&col==='items')?(doc.title||''):'',action:action,details:details||''}}
+  function logEvent(action,col,doc,details){logSend(logEntry(action,col,doc,details))}
+  function logSend(e){
     remember('log',e.id,e,null);
     if(db&&canWrite){var o=Object.assign({},e);delete o.id;retry(function(){return db.collection('log').doc(e.id).set(o)}).then(function(){acked('log',e.id,o)}).catch(function(){step('log write failed')})}
   }
+  /* what a change says in the log waits beside it, field by field, until the database is seen to have it */
+  function holdLog(col,id,ev,cur,data){var l=lsGet(),e=(l[col]||{})[id],parts={};if(!e)return false;
+    Object.keys(data).forEach(function(k){if(k!=='updatedAt')parts[k]=FIELD[k]?changeText(cur,data,k):''});if(!Object.keys(parts).length)return false;
+    (e.log=e.log||[]).push({ev:ev,parts:parts,done:[]});lsSet(l);return true}
+  /* field k is now known to be in the database (saved), or will never be. upto: only changes up to that one ('': none). Entries with nothing left to wait for go to due */
+  function settle(e,k,saved,upto,due){var past=upto==='';if(!e.log)return;
+    e.log=e.log.filter(function(h){if(past)return true;past=h.ev.id===upto;
+      if(k in h.parts){if(saved)h.done.push(h.parts[k]);delete h.parts[k]}
+      if(Object.keys(h.parts).length)return true;
+      if(h.done.length)due.push(Object.assign({},h.ev,{details:h.done.filter(Boolean).join(' · ')}));return false})}
+  /* the last change waiting beside this entry now: a write that is about to go out carries those, and none made after it */
+  function lastHeld(e){var h=e&&e.log;return h&&h.length?h[h.length-1].ev.id:''}
+  function unhold(col,id,evId){var l=lsGet(),e=(l[col]||{})[id];if(e&&e.log){e.log=e.log.filter(function(h){return h.ev.id!==evId});lsSet(l)}}
   /* one write at a time per document, in the order they were made */
   var lanes={},busyDocs={};function inOrder(key,fn){busyDocs[key]=(busyDocs[key]||0)+1;var p=(lanes[key]||Promise.resolve()).then(fn);lanes[key]=p.catch(function(){}).then(function(){busyDocs[key]--});return p}
   /* text and lists: first read what is there now, so a change that has not reached this screen yet is combined and not overwritten */
@@ -30,11 +44,12 @@
     var details=describe(cur,data);
     remember(col,id,data,cur);
     if(col==='items'&&!('archived' in data)&&!quiet)sticky[id]=viewKey();
-    if(!quiet)logEvent(action||T('action.updated'),col,cur,details);
+    var told=!quiet&&logEntry(action||T('action.updated'),col,cur,details);
+    if(told&&!holdLog(col,id,told,cur,data)){logSend(told);told=null}
     refresh();if(!quiet)scheduleMirror();
     eggCheck(col,cur,data);
-    try{await inOrder(col+'/'+id,function(){return sendUpdate(col,id,data)});acked(col,id,data);setTimeout(function(){if((lsGet()[col]||{})[id])scheduleRefresh()},ACK_MS+500);return true}
-    catch(e){step('update '+col+' '+saveFailed(col,id,e));scheduleRefresh();return false}
+    try{await inOrder(col+'/'+id,function(){return sendUpdate(col,id,data)});acked(col,id,data,told&&told.id);setTimeout(function(){if((lsGet()[col]||{})[id])scheduleRefresh()},ACK_MS+500);return true}
+    catch(e){step('update '+col+' '+saveFailed(col,id,e));if(told&&stuck[col+'/'+id])unhold(col,id,told.id);scheduleRefresh();return false}
   }
   /* eggs answer only to this person's own action, so they start here and not from the live data */
   function eggCheck(col,cur,data){var next=Object.assign({},cur,data);

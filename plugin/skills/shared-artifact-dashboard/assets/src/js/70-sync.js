@@ -70,11 +70,11 @@
       if(!FINAL.test(c)){var k=subN[col]||0,d=Math.min(30000,2000*Math.pow(2,k))+Math.floor(Math.random()*1000);clearTimeout(subTimer[col]);subTimer[col]=setTimeout(function(){subTimer[col]=null;step('live '+col+' resubscribe #'+(k+1));sub(col,k+1)},d)}})}catch(e){step('live '+col+' throw: '+e.message)}}
   function resubNow(why){scheduleFlush(why,3000);Object.keys(subTimer).forEach(function(col){if(subTimer[col]){clearTimeout(subTimer[col]);subTimer[col]=null;step('live '+col+' resubscribe now ('+why+')');sub(col,subN[col]||0)}})}
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')resubNow('tab visible')});
-  /* claude.ai may say nothing while the network is gone (its contract), so the device is asked: offline, what is shown is a saved copy; back online, each collection is read until the answer is confirmed. Ten saved copies in a row are enough: a collection too large to read whole is never confirmed, and the subscription goes on */
+  /* claude.ai may say nothing while the network is gone (its contract), so the device is asked: offline, what is shown is a saved copy; back online, each collection is read until the answer is confirmed. For one that was never confirmed, perhaps too large to read whole, ten saved copies are enough */
   var reTimer={};
   function reread(col,n,cached){clearTimeout(reTimer[col]);
     function again(){if(!liveFresh[col]&&navigator.onLine!==false){clearTimeout(reTimer[col]);reTimer[col]=setTimeout(function(){if(!liveFresh[col])reread(col,n+1,cached)},Math.min(30000,2000*(n+1)))}}
-    withTimeout(db.collection(col).get(),15000).then(function(s){if(!liveFresh[col])applySnap(col,s);if((cached=(cached||0)+1)<10)again()},function(e){var c=(e&&e.code)||'error';step('get '+col+': '+c);if(!FINAL.test(c))again()})}
+    withTimeout(db.collection(col).get(),15000).then(function(s){if(!liveFresh[col])applySnap(col,s);if((cached=(cached||0)+1)<10||(snapN[col]||{}).confirmed)again()},function(e){var c=(e&&e.code)||'error';step('get '+col+': '+c);if(!FINAL.test(c))again()})}
   window.addEventListener('offline',function(){if(!syncTimer)return;   /* never loaded: the page already says why */
     ['items','releases','log','projects'].forEach(function(col){liveFresh[col]=false});showStale('the device is offline')});
   window.addEventListener('online',function(){resubNow('back online');if(syncTimer)['items','releases','log','projects'].forEach(function(col){reread(col,0)})});

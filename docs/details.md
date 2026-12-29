@@ -37,7 +37,7 @@ The plugin has no hooks and no MCP server.
 - If a task is deleted while a text you already saved is still waiting to be sent, a line above the board lets you copy or delete that text. It stays in your browser until you do, or until the task is back.
 - The status, type and severity lists are fixed in the page. People, packages and sources are yours to set.
 - The board translates its own words only. Tasks stay as they were written, and a log entry stays in the language of the person who made the change.
-- The log gets one document per change, when the change is saved, and is never trimmed. By default an artifact holds up to 25,000 documents and 100 MB ([help page](https://support.claude.com/en/articles/17153992-create-and-use-artifacts)). The log view shows the latest 300 entries.
+- The log gets one document per change, when the change is saved, and is never trimmed. If the page is closed in the moment between a save and its answer, the entry is written on the next visit from the same browser; if someone else changed the same field before that, it is missing. By default an artifact holds up to 25,000 documents and 100 MB ([help page](https://support.claude.com/en/articles/17153992-create-and-use-artifacts)). The log view shows the latest 300 entries.
 - Tried with 500 tasks and 2,000 log entries: about 1 second to load on a desktop.
 - Two tasks created at the same moment can share a number for up to half a minute. An open board then gives the later one the next number.
 - The daily backup is made by an open board. On a day when nobody opens it there is none.

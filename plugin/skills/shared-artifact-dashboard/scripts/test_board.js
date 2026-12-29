@@ -928,14 +928,11 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(both, '121 a line that was sent again after a failure is also kept when somebody writes over it ' + JSON.stringify(await val(p, 'items', 's2', 'note')));
   });
   t('124', {}, async p => {
-    // a collection too large to read whole is never confirmed
+    // a collection too large to read whole is never confirmed, from the first load on
+    await before(p, () => { const use = window.claude.use; window.__asked = 0; const cached = s => ({ ...s, metadata: { fromCache: true } }); window.claude.use = async k => { const db = await use(k); if (k !== 'db' || db.__big) return db; db.__big = 1; const old = db.collection;
+      db.collection = c => { const C = old(c); return c !== 'log' ? C : { ...C, get: async () => { window.__asked++; return cached(await C.get()); }, onSnapshot: (f, e) => C.onSnapshot(s => f(cached(s)), e) }; }; return db; }; });
     await p.until(cards);
-    await p.run(async () => {
-      const db = await window.claude.use('db'), old = db.collection, real = window.setTimeout; window.__asked = 0;
-      window.setTimeout = (f, ms, ...a) => real(f, ms > 1500 && ms <= 30000 ? ms / 200 : ms, ...a);
-      db.collection = c => { const C = old(c); return c !== 'log' ? C : { ...C, get: async () => { window.__asked++; return { ...(await C.get()), metadata: { fromCache: true } }; } }; };
-      window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online'));
-    });
+    await p.run(() => { const real = window.setTimeout; window.setTimeout = (f, ms, ...a) => real(f, ms > 1500 && ms <= 30000 ? ms / 200 : ms, ...a); window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online')); });
     await sleep(3000); const a = await p.run(() => window.__asked); await sleep(3000); const b = await p.run(() => window.__asked);
     ok(a > 1 && a === b, '124 back online, a collection that is never confirmed is not read for ever ' + JSON.stringify({ a, b }));
   });
@@ -945,6 +942,34 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     await p.run(d => { window.__m.store.items.s2 = { v: 9, d }; window.__m.emit('items'); }, { ...data.items.s2, type: 'request', answer: 'old answer', answeredBy: 'Dana', answeredAt: '2026-01-01T10:00:00.000Z' });
     await p.until(() => window.__m.store.items.s2.d.answer === 'new answer', [], 45000); const r = await p.run(() => { const d = window.__m.store.items.s2.d; return [d.answer, d.answeredBy, d.answeredAt.slice(0, 10)]; });
     ok(r.join() === 'new answer,Omer,2026-02-02', '120 an answer that waited for its task comes back with the name and time of whoever wrote it ' + JSON.stringify(r));
+  });
+
+  // ---- found by the third review ----
+  for (const [what, from, mine, theirs, want] of [
+    ['a deleted line', 'a\nb\nc', 'a\nc', 'a\nc\nd', 'a\nc\nd'], ['an added line', 'a\nb', 'a\nb\nmine', 'a\nb\nmine\nmore', 'a\nb\nmine\nmore'], ['a changed line', 'a\nb', 'a\nB2', 'top\na\nB2', 'top\na\nB2'], ['one of two equal lines', 'x\nx\nb', 'x\nb', 'x\nb\nd', 'x\nb\nd']
+  ]) t('121', { data: { ...data, items: { ...data.items, s2: { ...data.items.s2, note: from } } } }, async p => {
+    // a teammate who already sees the saved text goes on from it within the seconds it is watched
+    await p.until(cards); await change(p, 'e-note-s2', mine); await saved(p, 's2', 'note', mine); await sleep(1500); await other(p, 's2', { note: theirs }); await sleep(7000);
+    const v = await val(p, 'items', 's2', 'note'); ok(v === want, '121 ' + what + ', and a teammate goes on from it a moment later: their text stays as it is ' + JSON.stringify(v));
+  });
+  t('124', {}, async p => {
+    // the network is back, but for a long while only saved copies come
+    await p.until(cards); await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']]);
+    await p.run(async () => {
+      const db = await window.claude.use('db'), old = db.collection, real = window.setTimeout, n = {};
+      window.setTimeout = (f, ms, ...a) => real(f, ms > 1500 && ms <= 30000 ? ms / 200 : ms, ...a);
+      db.collection = c => { const C = old(c); return { ...C, get: async () => { const s = await C.get(); return (n[c] = (n[c] || 0) + 1) <= 14 ? { ...s, metadata: { fromCache: true } } : s; } }; };
+      window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online'));
+    });
+    const back = await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']], 15000);
+    ok(back, '124 a board that was confirmed before goes on asking after many saved copies, until it is connected');
+  });
+  t('120', {}, async p => {
+    // the task comes back while the question "delete the kept text?" is open
+    await p.until(cards); await failing(p, true); await change(p, 'e-note-s2', 'not to be written'); await sleep(300); await gone(p, 's2'); await p.until(() => document.querySelector('#aside .aside-del')); await failing(p, false);
+    await p.click('#aside .aside-del'); await p.run(d => { window.__m.store.items.s2 = { v: 9, d }; window.__m.emit('items'); }, data.items.s2); await sleep(1500);
+    await p.click('.cf-dlg .danger.solid'); await sleep(33000); const v = await val(p, 'items', 's2', 'note'), left = (await kept(p)).includes('not to be written');
+    ok(v === '' && !left, '120 a text the person deletes is not written when its task came back during the question ' + JSON.stringify({ v, left }));
   });
 
   queue.reverse();   // the longest waits are last in the file: start them first

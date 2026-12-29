@@ -14,6 +14,9 @@
      b[k][0] is the last value the database was seen to have: what both sides started from */
   function mergeable(k,v){return !!LTEXT[k]||Array.isArray(v)}
   function mergeList(base,mine,theirs){function has(l,x){return l.some(function(y){return same(y,x)})}if(!Array.isArray(base))base=[];if(!Array.isArray(theirs))theirs=[];return theirs.filter(function(x){return !has(base,x)||has(mine,x)}).concat(mine.filter(function(x){return !has(base,x)&&!has(theirs,x)}))}
+  /* theirs already holds what this person changed (every line or entry added is there, every one taken out is not): it was written on top of it, and nothing is to be combined */
+  function builtOn(base,mine,theirs){function parts(v){return Array.isArray(v)?v.map(canon):String(v||'').split('\n')}function n(l,x){return l.filter(function(y){return y===x}).length}
+    var B=parts(base),M=parts(mine),H=parts(theirs);return B.concat(M).every(function(x){var m=n(M,x),d=m-n(B,x);return !d||(d>0?n(H,x)>=m:n(H,x)<=m)})}
   function mergeField(e,k,theirs){var b=(e.b[k]||[])[0];return LTEXT[k]?merge3(String(b||''),String(e.d[k]||''),String(theirs||'')).text:mergeList(b,e.d[k],theirs)}
   /* real time, but never earlier than what the document already carries (another writer's clock may run ahead) */
   function stampAfter(cur){var n=now(),u=cur&&cur.updatedAt?Date.parse(cur.updatedAt):NaN;return !isNaN(u)&&u>=Date.parse(n)?new Date(u+1).toISOString():n}
@@ -35,6 +38,7 @@
   function logName(id){var e=logs.concat(live.log||[]).filter(function(x){return x.itemId===id&&(x.key||x.title)})[0];return e?((e.key||'')+' '+(e.title||'')).trim():''}
   function asideList(){var a=lsGet().aside||{};return Object.keys(a).map(function(p){var e=a[p];return {key:p,title:e.name||e.d.title||e.d.name||logName(p.slice(p.indexOf('/')+1))||T('aside.unnamed'),at:e.t,
     texts:unsent(e).map(function(k){var v=e.d[k];return [FIELD[k]?FIELD[k][0]:k,!Array.isArray(v)?String(v):k==='files'?v.map(function(x){return x.name}).join(', '):k==='blockedBy'?keysText(blockDocs(v)):v.join(', ')]})}})}
+  var asideAsked={};   /* the person is being asked whether to delete it: it stays where it is until the answer */
   function asideDrop(key){var l=lsGet();if(l.aside)delete l.aside[key];lsSet(l)}
   function merged(col){
     var map={},all=lsGet(),dead=all.deleted||{},l=all[col]||{},fresh=!!liveFresh[col],changed=false,t=Date.now(),due=[];
@@ -42,14 +46,14 @@
     function over(at){return fresh&&t-Date.parse(at)>60000}
     var off=col==='items'?dead:col==='releases'?all.deletedRel||{}:{};
     baseOf(col).forEach(function(d){map[d.id]=Object.assign({},d)});
-    if(fresh&&all.aside)Object.keys(all.aside).forEach(function(p){var id=p.slice(col.length+1);if(p.indexOf(col+'/')===0&&map[id]&&!l[id]){l[id]=all.aside[p];delete all.aside[p];changed=true}});
+    if(fresh&&all.aside)Object.keys(all.aside).forEach(function(p){var id=p.slice(col.length+1);if(p.indexOf(col+'/')===0&&map[id]&&!l[id]&&!asideAsked[p]){l[id]=all.aside[p];delete all.aside[p];changed=true}});
     Object.keys(l).forEach(function(id){var e=l[id],cur=map[id];
       if(!cur){if(fresh&&off[id]){delete l[id];changed=true}else if(e.n&&!(fresh&&e.s['*']&&t-e.s['*']>ACK_MS))map[id]=Object.assign({id:id},e.d);else if(fresh){if(unsent(e).length){all.aside=all.aside||{};all.aside[col+'/'+id]=asideOf(e,due)}delete l[id];changed=true}return}
       var shown=false;
       Object.keys(e.d).forEach(function(k){if(k==='updatedAt')return;var drop=false,lost=false,v=cur[k];
         /* two people who both read and then both wrote: the later write took the other one's line away. A saved text or list is watched
            for a few seconds, and a value that nobody here has seen is combined with it and sent again. Not for a document made just now: nobody could have read it before */
-        if(fresh&&e.s[k]&&mergeable(k,e.d[k])&&t-e.s[k]<TWICE_MS&&!same(v,e.d[k])&&!known(e,k,v)&&!(e.n&&(e.b[k]||[]).every(function(x){return x===null}))){delete e.s[k];if(e.seen)delete e.seen[k];e.t=0;changed=true;scheduleFlush('two at once')}
+        if(fresh&&e.s[k]&&mergeable(k,e.d[k])&&t-e.s[k]<TWICE_MS&&!same(v,e.d[k])&&!known(e,k,v)&&!builtOn((e.b[k]||[])[0],e.d[k],v)&&!(e.n&&(e.b[k]||[]).every(function(x){return x===null}))){delete e.s[k];if(e.seen)delete e.seen[k];e.t=0;changed=true;scheduleFlush('two at once')}
         if(fresh){if(same(v,e.d[k])){drop=e.s[k]?!(mergeable(k,e.d[k])&&t-e.s[k]<TWICE_MS):!(livePending[col]||busyDocs[col+'/'+id]);if(!drop&&e.s[k]&&!(e.seen||{})[k]){(e.seen=e.seen||{})[k]=1;changed=true}}   /* this page's own write shows before it is confirmed, and can still fail */
           else if(e.s[k]&&(t-e.s[k]>ACK_MS||!known(e,k,v)||(e.seen||{})[k]))drop=true;   /* it was saved, and later someone changed it again, or took it back */
           else if(known(e,k,v)){if(!same(e.b[k][0],v)){e.b[k].unshift(v);changed=true}}

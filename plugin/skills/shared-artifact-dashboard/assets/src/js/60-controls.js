@@ -102,7 +102,7 @@
     function byHand(){var x=r.querySelector('textarea');if(!x){x=el('textarea');x.readOnly=true;x.value=all;r.appendChild(x)}x.select();toast(T('common.copy_manually'))}
     r.appendChild(el('span',null,T('aside.gone',{name:a.title})));r.appendChild(c);r.appendChild(d);
     tap(c,function(){try{navigator.clipboard.writeText(all).then(function(){toast(T('common.copied'))},byHand)}catch(e){byHand()}});
-    tap(d,async function(){if(!(await confirmBox({title:T('aside.delete_title'),text:T('aside.delete_text'),ok:T('common.delete_yes'),danger:true})))return;asideDrop(a.key);renderAside()});
+    tap(d,async function(){asideAsked[a.key]=1;var yes=await confirmBox({title:T('aside.delete_title'),text:T('aside.delete_text'),ok:T('common.delete_yes'),danger:true});delete asideAsked[a.key];if(yes)asideDrop(a.key);refresh()});
     asideBox.appendChild(r)})}
   var pending=[];
   $('f-files').addEventListener('change',function(e){pending=Array.prototype.slice.call(e.target.files);$('f-files-n').textContent=pending.length?T('form.files_picked',{n:pending.length}):''});

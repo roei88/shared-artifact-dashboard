@@ -14,17 +14,19 @@
   }
   /* what a change says in the log waits beside it, field by field, until the database is seen to have it */
   function holdLog(col,id,ev,cur,data){var l=lsGet(),e=(l[col]||{})[id],parts={};if(!e)return false;
-    Object.keys(data).forEach(function(k){if(k!=='updatedAt')parts[k]=FIELD[k]?changeText(cur,data,k):''});if(!Object.keys(parts).length)return false;
+    var ks=Object.keys(data).filter(function(k){return k!=='updatedAt'}),named=ks.filter(function(k){return FIELD[k]});
+    /* a move also writes the order: the log waits for the fields it names, and for the others only when it names none */
+    (named.length?named:ks).forEach(function(k){parts[k]=FIELD[k]?changeText(cur,data,k):''});if(!ks.length)return false;
     (e.log=e.log||[]).push({ev:ev,parts:parts,done:[]});lsSet(l);return true}
   /* field k is now known to be in the database (saved), or will never be. upto: only changes up to that one ('': none). Entries with nothing left to wait for go to due */
-  function settle(e,k,saved,upto,due){var past=upto==='';if(!e.log)return;
+  function settle(e,k,saved,upto,due){var past=upto==='',last=null;if(!e.log)return;
+    if(!past)e.log.some(function(h){if(k in h.parts)last=h;return h.ev.id===upto});
     e.log=e.log.filter(function(h){if(past)return true;past=h.ev.id===upto;
-      if(k in h.parts){if(saved)h.done.push(h.parts[k]);delete h.parts[k]}
+      if(k in h.parts){if(saved&&(!h.no||h===last))h.done.push(h.parts[k]);delete h.parts[k]}
       if(Object.keys(h.parts).length)return true;
       if(h.done.length)due.push(Object.assign({},h.ev,{details:h.done.filter(Boolean).join(' · ')}));return false})}
   /* the last change waiting beside this entry now: a write that is about to go out carries those, and none made after it */
   function lastHeld(e){var h=e&&e.log;return h&&h.length?h[h.length-1].ev.id:''}
-  function unhold(col,id,evId){var l=lsGet(),e=(l[col]||{})[id];if(e&&e.log){e.log=e.log.filter(function(h){return h.ev.id!==evId});lsSet(l)}}
   /* one write at a time per document, in the order they were made */
   var lanes={},busyDocs={};function inOrder(key,fn){busyDocs[key]=(busyDocs[key]||0)+1;var p=(lanes[key]||Promise.resolve()).then(fn);lanes[key]=p.catch(function(){}).then(function(){busyDocs[key]--});return p}
   /* text and lists: first read what is there now, so a change that has not reached this screen yet is combined and not overwritten */
@@ -49,7 +51,7 @@
     refresh();if(!quiet)scheduleMirror();
     eggCheck(col,cur,data);
     try{await inOrder(col+'/'+id,function(){return sendUpdate(col,id,data)});acked(col,id,data,told&&told.id);setTimeout(function(){if((lsGet()[col]||{})[id])scheduleRefresh()},ACK_MS+500);return true}
-    catch(e){step('update '+col+' '+saveFailed(col,id,e));if(told&&stuck[col+'/'+id])unhold(col,id,told.id);scheduleRefresh();return false}
+    catch(e){step('update '+col+' '+saveFailed(col,id,e));if(told&&stuck[col+'/'+id])refused(col,id,data,told.id);scheduleRefresh();return false}
   }
   /* eggs answer only to this person's own action, so they start here and not from the live data */
   function eggCheck(col,cur,data){var next=Object.assign({},cur,data);

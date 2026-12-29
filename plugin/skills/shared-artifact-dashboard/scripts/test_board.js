@@ -853,6 +853,58 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(r.copies === 1 && note === '', '126 this person\'s own waiting change does not stop a restore ' + JSON.stringify({ r, note }));
   });
 
+  // ---- found by the review of 0.1.2 ----
+  t('124', {}, async p => {
+    // the saved copy of the browser still holds a task that was deleted while the page was open
+    await p.until(cards); await p.until(() => Object.keys(localStorage).some(k => /_cache1$/.test(k)), [], 8000); await again(p); await p.until(cards); await sleep(500);
+    await gone(p, 's2'); const shown = () => p.run(() => !!document.querySelector('#items [data-id="s2"]')); await sleep(800); const online = await shown();
+    await p.run(() => { window.__m.mute = true; window.dispatchEvent(new Event('offline')); }); await failing(p, true); await change(p, 'e-note-s1', 'typed without a network'); await sleep(800); const offline = await shown();
+    ok(!online && !offline, '124 a deleted task does not come back when the network goes ' + JSON.stringify({ online, offline }));
+  });
+  t('124', { noDb: true }, async p => {
+    const said = () => p.run(() => document.getElementById('status').textContent), was = await p.until(() => document.getElementById('status').textContent);
+    await p.run(() => { window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online')); }); await sleep(300); const now = await said();
+    ok(was.includes(T['load.no_access']) && now === was, '124 without access the page goes on saying so after the network was gone ' + JSON.stringify({ was, now }));
+  });
+  t('122', {}, async p => {
+    await p.until(cards); await hook(p, 'items', (real, op, d) => d && d.note === 'NO-ROOM' ? Promise.reject({ code: 'quota_exceeded' }) : real());
+    await change(p, 'e-note-s2', 'NO-ROOM'); await sleep(1500); const refused = await told(p, 'NO-ROOM');
+    await again(p); await p.until(cards); const written = await p.until(() => window.__m.store.items.s2.d.note === 'NO-ROOM', [], 60000); await sleep(1500); const after = await told(p, 'NO-ROOM');
+    ok(!refused.length && written && after.length === 1, '122 a change that was refused, and saved after a reload when there was room again, has one entry ' + JSON.stringify({ refused, written, after }));
+  });
+  t('122', {}, async p => {
+    await p.until(cards); await hook(p, 'items', (real, op, d) => d && d.note === 'TOO-LONG' ? Promise.reject({ code: 'invalid_argument' }) : real());
+    await change(p, 'e-note-s2', 'TOO-LONG'); await sleep(1000); await change(p, 'e-note-s2', 'shorter'); await saved(p, 's2', 'note', 'shorter'); await sleep(1000);
+    const d = await told(p, 'shorter'), n = await p.run(() => Object.keys(window.__m.store.log).length); const was = Object.keys(data.log).length;
+    ok(d.length === 1 && n === was + 1, '122 a refused text that was then replaced has no entry of its own ' + JSON.stringify({ d, added: n - was }));
+  });
+  t('122', {}, async p => {
+    // a move to another column writes the status and the order; somebody else's status wins, the order is saved
+    await before(p, fakeSortable); await p.until(cards); await sleep(300); await failing(p, true); await p.run(() => { window.__n = Object.keys(window.__m.store.log).length; });
+    await drag(p, 's2', 'todo', 0); await sleep(500); const moved = (await kept(p)).includes('"rank"') && (await kept(p)).includes('"status"'); await other(p, 's2', { status: 'closed' }); await failing(p, false); await sleep(36000);
+    const r = await p.run(() => ({ status: window.__m.store.items.s2.d.status, rank: window.__m.store.items.s2.d.rank, added: Object.values(window.__m.store.log).slice(window.__n).map(x => x.d.action + ': ' + x.d.details) }));
+    ok(moved && r.status === 'closed' && r.rank !== undefined && !r.added.length, '122 a move that was not kept is not in the log because its order was saved ' + JSON.stringify({ moved, r }));
+  });
+  t('121', { data: withNote }, async p => {
+    // saved, seen in the database, and then taken back by a teammate: that is their newer change
+    await p.until(cards); await change(p, 'e-note-s2', 'a\nb\nmine'); await saved(p, 's2', 'note', 'a\nb\nmine'); await sleep(2000); await other(p, 's2', { note: 'a\nb' }); await sleep(1500);
+    const local = await kept(p); const v = await val(p, 'items', 's2', 'note');
+    ok(v === 'a\nb' && !local.includes('mine'), '121 a line that a teammate takes back seconds later is not shown on ' + JSON.stringify({ v, local }));
+  });
+  t('120', {}, async p => {
+    await p.until(cards); await failing(p, true); await change(p, 'e-note-s2', 'the text that waits'); await change(p, 'e-status-s2', 'closed'); await sleep(300); await gone(p, 's2'); await p.until(() => document.querySelector('#aside .aside-row')); await failing(p, false);
+    await p.run(d => { window.__m.store.items.s2 = { v: 9, d }; window.__m.emit('items'); }, data.items.s2); const written = await p.until(() => window.__m.store.items.s2.d.note === 'the text that waits', [], 40000); await sleep(1500);
+    const s = await val(p, 'items', 's2', 'status');
+    ok(written && s === data.items.s2.status, '120 a task that is back gets the text that was shown as waiting, and not an old status nobody was told about ' + JSON.stringify({ written, s }));
+  });
+  for (const width of [390, 1280]) t('120', { width, height: 720 }, async p => {
+    await p.until(cards); await before(p, k => { const items = {}; for (let n = 0; n < 9; n++) items['gone' + n] = { t: Date.now(), name: 'PRJ-' + (20 + n) + ' A task with a title of a usual length', d: { note: 'kept ' + n }, b: { note: [''] }, s: {} }; localStorage.setItem(k, JSON.stringify({ items })); }, LS);
+    await p.until(cards); await p.until(() => document.querySelectorAll('#aside .aside-row').length === 9, [], 8000); if (await p.run(() => !document.querySelector('#items.is-board'))) await p.click('#view .opt:last-child').catch(() => {});
+    const h = await p.run(() => ({ board: !!document.querySelector('#items.is-board'), items: Math.round(document.querySelector('#items').getBoundingClientRect().height), pane: Math.round(document.querySelector('#pane-tasks').getBoundingClientRect().height) }));
+    const last = await p.click('#aside .aside-del', 8).then(() => p.run(() => !!document.querySelector('.cf-dlg')), e => e.message);
+    ok(last === true && h.items > h.pane * .35, '120 nine kept texts at ' + width + ' leave room for the tasks, and the last one can be reached ' + JSON.stringify({ ...h, last }));
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

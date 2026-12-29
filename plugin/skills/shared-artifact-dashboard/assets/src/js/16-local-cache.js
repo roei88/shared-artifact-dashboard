@@ -7,7 +7,8 @@
   var db=null, assets=null, perms=null, myId=null, canWrite=false, cacheShown=false, loadNote=false;
   var live={items:null,releases:null,log:null};
   var liveFresh={},livePending={},staleShown=false;
-  function baseOf(col){var lv=live[col],sd=CACHE[col]||[];if(!lv)return sd;if(liveFresh[col])return lv;var m={};sd.forEach(function(d){m[d.id]=d});
+  function baseOf(col){var lv=live[col],sd=CACHE[col]||[];if(!lv)return sd;if(liveFresh[col]||(snapN[col]||{}).confirmed)return lv;   /* once confirmed, never the older saved copy: it still holds what was deleted since */
+    var m={};sd.forEach(function(d){m[d.id]=d});
     lv.forEach(function(d){var s=m[d.id];if(!s||String(d.updatedAt||d.at||'')>=String(s.updatedAt||s.at||''))m[d.id]=d});return Object.keys(m).map(function(k){return m[k]})}
   function updateSyncState(){var fresh=!!(liveFresh.items&&liveFresh.releases);var lg=document.querySelector('.ovr-top .logo');
     if(fresh){if(syncOk())syncBad=0;if(staleShown){staleShown=false;step('live data confirmed again')}if(lg){lg.classList.remove('stale')}setSync(T('sync.ok'))}}

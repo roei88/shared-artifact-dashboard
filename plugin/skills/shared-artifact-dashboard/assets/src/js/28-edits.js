@@ -18,11 +18,11 @@
   /* real time, but never earlier than what the document already carries (another writer's clock may run ahead) */
   function stampAfter(cur){var n=now(),u=cur&&cur.updatedAt?Date.parse(cur.updatedAt):NaN;return !isNaN(u)&&u>=Date.parse(n)?new Date(u+1).toISOString():n}
   function remember(col,id,data,cur){var l=lsGet(),m=l[col]=l[col]||{},e=m[id]||{d:{},b:{},s:{}};
-    Object.keys(data).forEach(function(k){if(k==='id'||k.charAt(0)==='_')return;var was=[];if(k in e.d)was.push(e.d[k]);was.push(cur&&cur[k]!==undefined?cur[k]:null);if(k!=='updatedAt')e.b[k]=(e.b[k]||[]).concat(was);e.d[k]=data[k];delete e.s[k]});
+    Object.keys(data).forEach(function(k){if(k==='id'||k.charAt(0)==='_')return;var was=[];if(k in e.d)was.push(e.d[k]);was.push(cur&&cur[k]!==undefined?cur[k]:null);if(k!=='updatedAt')e.b[k]=(e.b[k]||[]).concat(was);e.d[k]=data[k];delete e.s[k];if(e.seen)delete e.seen[k]});
     e.t=Date.now();delete stuck[col+'/'+id];if(!cur)e.n=1;else if(col!=='log')e.name=col==='items'?keyOf(Object.assign({id:id},cur))+' '+(cur.title||''):cur.name;m[id]=e;lsSet(l)}
   function acked(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id],due=[];if(!e)return;Object.keys(data).forEach(function(k){if(k in e.d&&same(e.d[k],data[k]))e.s[k]=Date.now();settle(e,k,true,upto,due)});if(e.n)e.s['*']=Date.now();lsSet(l);due.forEach(logSend)}
-  /* refused for good: what the log was going to say about these fields is not said */
-  function giveUp(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id],due=[];if(!e)return;Object.keys(data).forEach(function(k){settle(e,k,false,upto,due)});lsSet(l);due.forEach(logSend)}
+  /* refused: the change stays here and may still be saved after a reload, so its words for the log stay too, marked: they are not said when another change takes its place */
+  function refused(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id],past=upto==='';if(!e||!e.log)return;e.log.forEach(function(h){if(past)return;past=h.ev.id===upto;if(Object.keys(data).some(function(k){return k in h.parts}))h.no=1});lsSet(l)}
   function forget(col,id){var l=lsGet();if(l[col])delete l[col][id];if(col==='items'&&l.deleted)delete l.deleted[id];if(col==='releases'&&l.deletedRel)delete l.deletedRel[id];lsSet(l)}
   /* a deletion hides the document at once; what still waits for it stays until the deletion is seen in the database, so a deletion that fails loses nothing */
   function tombstoneRel(id){var l=lsGet();l.deletedRel=l.deletedRel||{};l.deletedRel[id]=now();lsSet(l)}
@@ -30,6 +30,8 @@
   function untomb(col,id){var l=lsGet(),m=col==='items'?l.deleted:l.deletedRel;if(m)delete m[id];lsSet(l)}
   /* a text or list that waited for a document somebody else deleted: put aside, shown to the person, written if the document comes back */
   function unsent(e){return Object.keys(e.d).filter(function(k){return mergeable(k,e.d[k])&&!e.s[k]&&String(e.d[k]).length})}
+  /* only those wait for the document: an old status would come back with it, and nobody was told */
+  function asideOf(e,due){var keep=unsent(e),n={t:e.t,name:e.name||e.d.title||e.d.name,d:{},b:{},s:{}};Object.keys(e.d).forEach(function(k){if(keep.indexOf(k)<0)settle(e,k,!!e.s[k],undefined,due);else{n.d[k]=e.d[k];n.b[k]=e.b[k]}});if(e.log)n.log=e.log;return n}
   function logName(id){var e=logs.concat(live.log||[]).filter(function(x){return x.itemId===id&&(x.key||x.title)})[0];return e?((e.key||'')+' '+(e.title||'')).trim():''}
   function asideList(){var a=lsGet().aside||{};return Object.keys(a).map(function(p){var e=a[p];return {key:p,title:e.name||e.d.title||e.d.name||logName(p.slice(p.indexOf('/')+1))||T('aside.unnamed'),at:e.t,
     texts:unsent(e).map(function(k){var v=e.d[k];return [FIELD[k]?FIELD[k][0]:k,!Array.isArray(v)?String(v):k==='files'?v.map(function(x){return x.name}).join(', '):k==='blockedBy'?keysText(blockDocs(v)):v.join(', ')]})}})}
@@ -42,14 +44,14 @@
     baseOf(col).forEach(function(d){map[d.id]=Object.assign({},d)});
     if(fresh&&all.aside)Object.keys(all.aside).forEach(function(p){var id=p.slice(col.length+1);if(p.indexOf(col+'/')===0&&map[id]&&!l[id]){l[id]=all.aside[p];delete all.aside[p];changed=true}});
     Object.keys(l).forEach(function(id){var e=l[id],cur=map[id];
-      if(!cur){if(fresh&&off[id]){delete l[id];changed=true}else if(e.n&&!(fresh&&e.s['*']&&t-e.s['*']>ACK_MS))map[id]=Object.assign({id:id},e.d);else if(fresh){if(unsent(e).length){all.aside=all.aside||{};all.aside[col+'/'+id]=e}delete l[id];changed=true}return}
+      if(!cur){if(fresh&&off[id]){delete l[id];changed=true}else if(e.n&&!(fresh&&e.s['*']&&t-e.s['*']>ACK_MS))map[id]=Object.assign({id:id},e.d);else if(fresh){if(unsent(e).length){all.aside=all.aside||{};all.aside[col+'/'+id]=asideOf(e,due)}delete l[id];changed=true}return}
       var shown=false;
       Object.keys(e.d).forEach(function(k){if(k==='updatedAt')return;var drop=false,lost=false,v=cur[k];
         /* two people who both read and then both wrote: the later write took the other one's line away. A saved text or list is watched
            for a few seconds, and a value that nobody here has seen is combined with it and sent again. Not for a document made just now: nobody could have read it before */
-        if(fresh&&e.s[k]&&mergeable(k,e.d[k])&&t-e.s[k]<TWICE_MS&&!same(v,e.d[k])&&!known(e,k,v)&&!(e.n&&(e.b[k]||[]).every(function(x){return x===null}))){delete e.s[k];e.t=0;changed=true;scheduleFlush('two at once')}
-        if(fresh){if(same(v,e.d[k]))drop=e.s[k]?!(mergeable(k,e.d[k])&&t-e.s[k]<TWICE_MS):!(livePending[col]||busyDocs[col+'/'+id]);   /* this page's own write shows before it is confirmed, and can still fail */
-          else if(e.s[k]&&(t-e.s[k]>ACK_MS||!known(e,k,v)))drop=true;                /* it was saved, and later someone changed it again */
+        if(fresh&&e.s[k]&&mergeable(k,e.d[k])&&t-e.s[k]<TWICE_MS&&!same(v,e.d[k])&&!known(e,k,v)&&!(e.n&&(e.b[k]||[]).every(function(x){return x===null}))){delete e.s[k];if(e.seen)delete e.seen[k];e.t=0;changed=true;scheduleFlush('two at once')}
+        if(fresh){if(same(v,e.d[k])){drop=e.s[k]?!(mergeable(k,e.d[k])&&t-e.s[k]<TWICE_MS):!(livePending[col]||busyDocs[col+'/'+id]);if(!drop&&e.s[k]&&!(e.seen||{})[k]){(e.seen=e.seen||{})[k]=1;changed=true}}   /* this page's own write shows before it is confirmed, and can still fail */
+          else if(e.s[k]&&(t-e.s[k]>ACK_MS||!known(e,k,v)||(e.seen||{})[k]))drop=true;   /* it was saved, and later someone changed it again, or took it back */
           else if(known(e,k,v)){if(!same(e.b[k][0],v)){e.b[k].unshift(v);changed=true}}
           else if(!e.s[k]&&mergeable(k,e.d[k])){var m=mergeField(e,k,v);e.b[k]=[v===undefined?null:v,e.d[k]];e.d[k]=m;changed=true}
           else if(!e.s[k]&&!busyDocs[col+'/'+id]){drop=lost=true;step('not kept: '+col+' '+id+'.'+k+' was changed by someone else');if(FIELD[k])toast(T('msg.not_kept',{field:FIELD[k][0],name:cur.title||cur.name}),9000)}}

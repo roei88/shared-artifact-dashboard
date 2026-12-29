@@ -36,7 +36,7 @@
       if(w.set){delete w.data.id;await withTimeout(ref.set(w.data),15000);acked(w.col,w.id,w.data,upto)}
       else{var sn=await withTimeout(ref.get(),15000),e=(lsGet()[w.col]||{})[w.id];if(!e||!sn.exists)continue;var cur=sn.data(),d=unsaved(e,cur);if(!Object.keys(d).length)continue;upto=lastHeld(e);
         w.data=d;remember(w.col,w.id,d,cur);if(!(Object.keys(d).length===1&&'rank' in d))d.updatedAt=stampAfter(cur);await withTimeout(ref.update(d),15000);acked(w.col,w.id,d,upto)}
-      done++}catch(er){step('resend '+w.col+' '+w.id+' failed: '+saveFailed(w.col,w.id,er));if(stuck[w.col+'/'+w.id])giveUp(w.col,w.id,w.data,upto)}}
+      done++}catch(er){step('resend '+w.col+' '+w.id+' failed: '+saveFailed(w.col,w.id,er));if(stuck[w.col+'/'+w.id])refused(w.col,w.id,w.data,upto)}}
     flushBusy=false;step('resent '+done+'/'+p.length);
     if(done)toast(T('alert.resent',{n:done}),4000)}
   var bkDue=null;
@@ -72,8 +72,9 @@
   function reread(col,n){clearTimeout(reTimer[col]);
     function again(){if(!liveFresh[col]&&navigator.onLine!==false){clearTimeout(reTimer[col]);reTimer[col]=setTimeout(function(){if(!liveFresh[col])reread(col,n+1)},Math.min(30000,2000*(n+1)))}}
     withTimeout(db.collection(col).get(),15000).then(function(s){if(!liveFresh[col])applySnap(col,s);again()},function(e){var c=(e&&e.code)||'error';step('get '+col+': '+c);if(!FINAL.test(c))again()})}
-  window.addEventListener('offline',function(){['items','releases','log','projects'].forEach(function(col){liveFresh[col]=false});showStale('the device is offline')});
-  window.addEventListener('online',function(){resubNow('back online');if(db)['items','releases','log','projects'].forEach(function(col){reread(col,0)})});
+  window.addEventListener('offline',function(){if(!syncTimer)return;   /* never loaded: the page already says why */
+    ['items','releases','log','projects'].forEach(function(col){liveFresh[col]=false});showStale('the device is offline')});
+  window.addEventListener('online',function(){resubNow('back online');if(syncTimer)['items','releases','log','projects'].forEach(function(col){reread(col,0)})});
   (function(){var a=el('div','sync-alert');a.id='sync-alert';a.setAttribute('role','alert');a.hidden=true;document.body.appendChild(a)})();
 
   tap($('diag-send'),sendDiag);tap($('diag-copy'),copyDiag);

@@ -38,4 +38,4 @@ For a change of Markdown files only, it is enough to run `py -m unittest tests/t
 
 ## License
 
-Contributions are under the MIT license of this repository. Do not copy code that has no clear license.
+The repository is under the [PolyForm Noncommercial License 1.0.0](LICENSE). By opening a pull request you confirm that the work is yours, and you give Roy Cohen a permanent, worldwide, free right to use, change, publish and license it under any terms, commercial ones too. You keep your copyright. Do not copy code that has no clear license.

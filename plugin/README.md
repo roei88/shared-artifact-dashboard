@@ -22,4 +22,6 @@ A Claude plan with artifact data storage, and an account for every person on the
 - `skills/`: the skill, with its scripts, page source and references.
 - `evals/`: example tasks with graders.
 
-MIT license, see [LICENSE](LICENSE).
+## License
+
+Free for personal and other noncommercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE). Use in or for a business, selling it, or putting it into a product or a paid service needs written permission first: open an issue. The code is public, but this is not an open source license. Versions up to 0.1.1 came out under the MIT license. The tasks and files on your board are yours.

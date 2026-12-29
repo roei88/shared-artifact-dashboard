@@ -5,6 +5,6 @@
   "author": { "name": "Roy Cohen" },
   "homepage": "https://roei88.github.io/shared-artifact-dashboard/",
   "repository": "https://github.com/roei88/shared-artifact-dashboard",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "keywords": ["artifact", "kanban", "tasks", "bug-tracker", "hebrew", "rtl"]
 }

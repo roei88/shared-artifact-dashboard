@@ -75,6 +75,13 @@ def values(cfg, codes):
 MARKUP = re.compile(r'<div class="page".*?(?=<script id="app">)', re.S)
 
 
+# the license asks that every copy says whose it is and under which terms; here and not in page.html, so that a board with its own source has it too
+NOTICE = '''<!--
+Required Notice: Copyright (c) 2026 Roy Cohen (https://github.com/roei88/shared-artifact-dashboard)
+The code of this page: PolyForm Noncommercial License 1.0.0, https://polyformproject.org/licenses/noncommercial/1.0.0
+-->'''
+
+
 def build(cfg, template):
     """The page in the language of the config, and beside it the same texts in every other language: each viewer chooses in the settings."""
     codes = [cfg['lang']] + [c for c in languages() if c != cfg['lang']]
@@ -113,7 +120,7 @@ def build(cfg, template):
     out = fill_in(vs[0])(head) + '<script id="app">' + fill_in(vs[0])(code)
     if set(vs[0]) - used:
         sys.exit(f'the page source no longer uses {sorted(set(vs[0]) - used)}')
-    return out
+    return out.replace('</title>', '</title>\n' + NOTICE, 1)
 
 
 if __name__ == '__main__':

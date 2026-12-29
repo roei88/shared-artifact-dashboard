@@ -85,6 +85,24 @@ class Docs(unittest.TestCase):
         self.assertEqual(tops, {'.claude-plugin', 'skills', 'evals', 'README.md', 'LICENSE'})
         self.assertEqual((PLUGIN / 'LICENSE').read_text('utf-8'), (ROOT / 'LICENSE').read_text('utf-8'))
 
+    def test_one_license_everywhere(self):
+        text = (ROOT / 'LICENSE').read_text('utf-8')
+        self.assertTrue(text.startswith('Required Notice: Copyright'))
+        self.assertIn('# PolyForm Noncommercial License 1.0.0', text)
+        for folder in (PLUGIN, SKILL):   # a tool that takes only the skill folder must get the terms too
+            self.assertEqual((folder / 'LICENSE').read_text('utf-8'), text)
+        name = 'PolyForm-Noncommercial-1.0.0'
+        self.assertEqual(json.loads((PLUGIN / '.claude-plugin' / 'plugin.json').read_text('utf-8'))['license'], name)
+        self.assertIn(f'\nlicense: {name}\n', (SKILL / 'SKILL.md').read_text('utf-8'))
+
+    def test_the_built_page_carries_the_notice(self):
+        sys.path.insert(0, str(SKILL / 'scripts'))
+        import board_config, build_board
+        cfg = board_config.load_config(SKILL / 'assets' / 'board.config.example.json')
+        page = build_board.build(cfg, board_config.read_source(cfg))
+        self.assertEqual(page.count((ROOT / 'LICENSE').read_text('utf-8').split('\n')[0]), 1)
+        self.assertEqual(page.count('https://polyformproject.org/licenses/noncommercial/1.0.0'), 1)
+
     def test_evals_are_where_the_tool_looks(self):
         self.assertTrue(list((PLUGIN / 'evals').glob('*/case.yaml')))
         self.assertEqual(list(SKILL.rglob('case.yaml')), [])

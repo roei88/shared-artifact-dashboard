@@ -839,6 +839,20 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     await compare(p); await meanwhile(p); const was = await state(p); await restore(p); const now = await state(p);
     ok(now.writes === was.writes && now.copies === 0 && now.rows === rows && now.said.includes(data.items[id].title), '126 a teammate ' + what + ' after the comparison: nothing is written, and the comparison is drawn again ' + JSON.stringify({ was, now }));
   });
+  t('126', {}, async p => {
+    await compare(p); await other(p, 's1', { note: 'not in the comparison' }, true); await restore(p); await p.until(() => window.__m.store.items.s2, [], 6000); await sleep(400);
+    const r = await p.run(() => { const s = window.__m.store.items; return { title: s.s1.d.title, note: s.s1.d.note, back: !!s.s2 }; });
+    ok(r.title === data.items.s1.title && r.note === 'not in the comparison' && r.back, '126 a change outside the comparison does not stop a restore ' + JSON.stringify(r));
+  });
+  t('126', {}, async p => {
+    // the comparison shows this person's own change that still waits to be saved: it is not somebody else's
+    await p.until(cards); await p.click('#tt-tools'); await p.click('#bk2-now'); await p.until(() => document.querySelectorAll('#bk2-list .bk-row').length === 1);
+    await p.click('#tt-items'); await failing(p, true); await change(p, 'e-note-s1', 'my note that waits'); await sleep(500);
+    await p.click('#tt-tools'); await p.click('#bk2-list .bk-row button'); await p.until(() => document.querySelectorAll('#bk2-diff .bk-d').length === 1); await p.click('#bk2-all'); await failing(p, false); await restore(p);
+    const r = await state(p), note = await val(p, 'items', 's1', 'note');
+    ok(r.copies === 1 && note === '', '126 this person\'s own waiting change does not stop a restore ' + JSON.stringify({ r, note }));
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

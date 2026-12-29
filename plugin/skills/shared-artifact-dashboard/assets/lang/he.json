@@ -436,6 +436,7 @@
 "restore.working": "משחזר...",
 "restore.done.one": "שוחזר פריט אחד",
 "restore.done.other": "שוחזרו {n} פריטים",
+"restore.changed": "{name} השתנה מאז שההשוואה הוצגה, ולכן שום דבר לא שוחזר. כדאי לעבור שוב על ההשוואה ולבחור",
 "restore.failed": "השחזור נעצר: {why}. מה שלא שוחזר נשאר כמו שהיה",
 "project.name": "פרוייקט {name}",
 "project.label": "פרוייקט",

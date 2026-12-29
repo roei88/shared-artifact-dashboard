@@ -436,6 +436,7 @@
 "restore.working": "Restoring...",
 "restore.done.one": "1 item restored",
 "restore.done.other": "{n} items restored",
+"restore.changed": "{name} has changed since this comparison was shown, so nothing was restored. Look at the comparison again and choose",
 "restore.failed": "Restore stopped: {why}. Whatever wasn't restored stays as it was",
 "project.name": "Project {name}",
 "project.label": "Project",

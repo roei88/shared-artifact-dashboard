@@ -173,13 +173,20 @@ class Write(unittest.TestCase):
         self.items['s2']['data']['owner'] = 'none'  # in progress: not free, whoever has it
         self.assertEqual([r[:5] for r in self.rows(free=True)], ['PRJ-1'])
         self.assertTrue(self.rows(free=True)[0].endswith('| two lines | here'))
-        self.assertEqual([r[:5] for r in self.rows('omer', free=True)], ['PRJ-1', 'PRJ-4'])  # nobody's, or already theirs
+        self.assertEqual([r[:5] for r in self.rows('omer', free=True)], ['PRJ-1'])  # nobody's, or already theirs; PRJ-4 is a question
         self.assertEqual([r[:5] for r in self.rows('none')], ['PRJ-1', 'PRJ-2'])
         self.items['s1']['data']['archived'] = True
         self.items['x'] = {'data': {'project': 'other', 'num': 70, 'status': 'new', 'title': 'x'}, 'version': 1, 'updatedAt': ''}
         self.assertEqual(self.rows(free=True), [])
         with self.assertRaises(board_write.Bad):
             self.rows('someone')
+
+    def test_a_question_for_a_person_is_not_work(self):
+        self.assertNotIn('PRJ-4', [r[:5] for r in self.rows('omer', free=True)])
+        self.assertIn('PRJ-4', [r[:5] for r in self.rows('omer')])  # its owner still sees it
+        for extra in ({}, {'takeover': True}):
+            with self.subTest(**extra):
+                self.refused('a question for a person', {'claim': 'PRJ-4', 'owner': 'omer', **extra})
 
     def test_everything_free_can_be_claimed(self):
         """list --owner X --free and claim are the same rule"""

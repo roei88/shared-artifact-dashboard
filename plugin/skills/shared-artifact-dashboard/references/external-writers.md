@@ -31,7 +31,7 @@ A board built from its own copy of the source (`build_board.py --src <folder>`) 
 
 ## Who works on what
 
-- `list` prints key, status, severity, owner, due date and title of every open task. `--owner dana`: only Dana's. `--free`: not started and nobody's; with `--owner dana`, also those already assigned to Dana. Tasks that wait for an open task are marked, and `--free` leaves them out. It needs only the `items` dump and writes nothing.
+- `list` prints key, status, severity, owner, due date and title of every open task. `--owner dana`: only Dana's. `--free`: not started and nobody's; with `--owner dana`, also those already assigned to Dana. Tasks that wait for an open task are marked, and `--free` leaves them out. A question for a person (a task of type `request`) is not free work either: `--free` leaves it out and `claim` refuses it, also with `takeover`. It needs only the `items` dump and writes nothing.
 - `claim` is refused when the task is in progress (also by the same person: it may be another session), belongs to someone else, waits for review, is finished or is archived.
 - `claim` on a blocked task is accepted with a NOTE that names what it waits for: tell the person before you start.
 - `"takeover": true` passes the first two only, and the log says "Taken over".

@@ -235,6 +235,8 @@ class Planner:
             raise Bad(f'{key}: it is in the archive')
         if status not in OPEN:
             raise Bad(f'{key}: it is finished ({self.show("status", status)})')
+        if cur.get('type') == 'request':
+            raise Bad(f'{key}: it is a question for a person, not work; tell the person who it waits for')
         if status not in FREE + ('doing',):
             raise Bad(f'{key}: it waits for review; to work on it again, set its status')
         taken = f'already in progress, owner {has}' if status == 'doing' else f'belongs to {has}' if has not in ('none', owner) else ''
@@ -252,7 +254,7 @@ class Planner:
         rows = [d['data'] for d in self.items.values() if self.mine(d['data']) and not d['data'].get('archived')
                 and d['data'].get('status') in (FREE if free else OPEN)
                 and (owner is None and not free or (d['data'].get('owner') or 'none') in whose)
-                and not (free and self.blockers(d['data']))]
+                and not (free and (d['data'].get('type') == 'request' or self.blockers(d['data'])))]
         rows.sort(key=lambda x: (str(x.get('sev') or 9), x.get('due') or '9', x.get('num') or 0))
         def state(x):
             b = self.blockers(x)

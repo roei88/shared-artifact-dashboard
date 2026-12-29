@@ -3,7 +3,7 @@
      So this device keeps only the FIELDS it changed, with what they were before:
        {{LS}}_local3 = {items:{id:{t,n,s:{field:ackTime},d:{field:new},b:{field:[known values]}}}, releases, log, projects, deleted, deletedRel}
      A change by someone else to another field is always shown and never overwritten. */
-  var LKEY='{{LS}}_local3',LTEXT={note:1,desc:1,answer:1},ACK_MS=15000;
+  var LKEY='{{LS}}_local3',LTEXT={note:1,desc:1,answer:1},ACK_MS=15000,TWICE_MS=5000;
   /* storage that is full or blocked: the saved copy of the data makes room, and if that is not enough the edits stay in memory */
   var lsMem=null;
   function lsGet(){try{return JSON.parse(lsMem||localStorage.getItem(LKEY)||'{}')}catch(e){return {}}}
@@ -43,7 +43,10 @@
       if(!cur){if(fresh&&off[id]){delete l[id];changed=true}else if(e.n&&!(fresh&&e.s['*']&&t-e.s['*']>ACK_MS))map[id]=Object.assign({id:id},e.d);else if(fresh){if(unsent(e).length){all.aside=all.aside||{};all.aside[col+'/'+id]=e}delete l[id];changed=true}return}
       var shown=false;
       Object.keys(e.d).forEach(function(k){if(k==='updatedAt')return;var drop=false,v=cur[k];
-        if(fresh){if(same(v,e.d[k]))drop=!!e.s[k]||!(livePending[col]||busyDocs[col+'/'+id]);   /* this page's own write shows before it is confirmed, and can still fail */
+        /* two people who both read and then both wrote: the later write took the other one's line away. A saved text or list is watched
+           for a few seconds, and a value that nobody here has seen is combined with it and sent again. Not for a document made just now: nobody could have read it before */
+        if(fresh&&e.s[k]&&mergeable(k,e.d[k])&&t-e.s[k]<TWICE_MS&&!same(v,e.d[k])&&!known(e,k,v)&&!(e.n&&(e.b[k]||[]).every(function(x){return x===null}))){delete e.s[k];e.t=0;changed=true;scheduleFlush('two at once')}
+        if(fresh){if(same(v,e.d[k]))drop=e.s[k]?!(mergeable(k,e.d[k])&&t-e.s[k]<TWICE_MS):!(livePending[col]||busyDocs[col+'/'+id]);   /* this page's own write shows before it is confirmed, and can still fail */
           else if(e.s[k]&&(t-e.s[k]>ACK_MS||!known(e,k,v)))drop=true;                /* it was saved, and later someone changed it again */
           else if(known(e,k,v)){if(!same(e.b[k][0],v)){e.b[k].unshift(v);changed=true}}
           else if(!e.s[k]&&mergeable(k,e.d[k])){var m=mergeField(e,k,v);e.b[k]=[v===undefined?null:v,e.d[k]];e.d[k]=m;changed=true}

@@ -708,6 +708,24 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     if (op !== 'update' || id !== 's2' || !d.note || window.__b) return real(); window.__b = 1;
     return real().then(() => { setTimeout(() => { const m = window.__m; m.apply([{ op: 'update', path: 'items/s2', ifVersion: m.store.items.s2.v, data: { note, updatedAt: new Date().toISOString() } }]); window.__over = 1; }, ms); });
   }, ms, note);
+  for (const ms of [0, 30, 150, 600, 2500]) t('121', { data: withNote }, async p => {
+    await p.until(cards); await overwrite(p, ms, 'a\nb\nline of B'); await change(p, 'e-note-s2', 'a\nb\nline of A');
+    const once = n => ['line of A', 'line of B'].every(x => n.split(x).length === 2);
+    await p.until(() => window.__over && ['line of A', 'line of B'].every(x => window.__m.store.items.s2.d.note.includes(x)), [], 40000); const first = await val(p, 'items', 's2', 'note'); await sleep(8000); const later = await val(p, 'items', 's2', 'note');
+    ok(once(first) && first === later, '121 two people add to one note ' + ms + ' ms apart: both lines stay, once ' + JSON.stringify({ first, later }));
+  });
+  t('121', { data: withNote }, async p => {
+    await p.until(cards); await overwrite(p, 8000, 'a\nb\nother'); await change(p, 'e-note-s2', 'a\nb\nline of A'); await p.until(() => window.__over, [], 20000); await sleep(25000);
+    const v = await val(p, 'items', 's2', 'note');
+    ok(v === 'a\nb\nother', '121 a line taken away 8 seconds later stays away ' + JSON.stringify(v));
+  });
+  t('121', {}, async p => {
+    await p.until(cards); await p.click('#btn-create'); await p.type('#f-title', 'made just now'); await p.run(() => { document.getElementById('f-desc').value = 'first words'; }); await p.click('#f-submit');
+    const id = await p.until(() => (window.__m.writes.find(w => w[0] === 'set' && w[1] === 'items') || [])[2]); await sleep(300); await other(p, id, { desc: 'rewritten' }); await sleep(25000);
+    const v = await val(p, 'items', id, 'desc');
+    ok(v === 'rewritten', '121 the description of a task made a second ago, rewritten by somebody else, is not glued to the first one ' + JSON.stringify(v));
+  });
+
   // what the database's log says, only the entries that hold this text
   const told = (p, mark) => p.run(mark => Object.values(window.__m.store.log || {}).map(x => x.d.details).filter(d => String(d).includes(mark)), mark);
   // a comparison of a backup on the screen: s1 has another title since, s2 was deleted

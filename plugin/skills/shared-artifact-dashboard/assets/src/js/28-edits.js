@@ -22,7 +22,7 @@
     e.t=Date.now();delete stuck[col+'/'+id];if(!cur)e.n=1;else if(col!=='log')e.name=col==='items'?keyOf(Object.assign({id:id},cur))+' '+(cur.title||''):cur.name;m[id]=e;lsSet(l)}
   function acked(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id],due=[];if(!e)return;Object.keys(data).forEach(function(k){if(k in e.d&&same(e.d[k],data[k]))e.s[k]=Date.now();settle(e,k,true,upto,due)});if(e.n)e.s['*']=Date.now();lsSet(l);due.forEach(logSend)}
   /* refused: the change stays here and may still be saved after a reload, so its words for the log stay too, marked: they are not said when another change takes its place */
-  function refused(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id],past=upto==='';if(!e||!e.log)return;e.log.forEach(function(h){if(past)return;past=h.ev.id===upto;if(Object.keys(data).some(function(k){return k in h.parts}))h.no=1});lsSet(l)}
+  function refused(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id],past=upto==='';if(!e||!e.log||upto&&!e.log.some(function(h){return h.ev.id===upto}))return;e.log.forEach(function(h){if(past)return;past=h.ev.id===upto;if(Object.keys(data).some(function(k){return k in h.parts}))h.no=1});lsSet(l)}
   function forget(col,id){var l=lsGet();if(l[col])delete l[col][id];if(col==='items'&&l.deleted)delete l.deleted[id];if(col==='releases'&&l.deletedRel)delete l.deletedRel[id];lsSet(l)}
   /* a deletion hides the document at once; what still waits for it stays until the deletion is seen in the database, so a deletion that fails loses nothing */
   function tombstoneRel(id){var l=lsGet();l.deletedRel=l.deletedRel||{};l.deletedRel[id]=now();lsSet(l)}
@@ -30,8 +30,8 @@
   function untomb(col,id){var l=lsGet(),m=col==='items'?l.deleted:l.deletedRel;if(m)delete m[id];lsSet(l)}
   /* a text or list that waited for a document somebody else deleted: put aside, shown to the person, written if the document comes back */
   function unsent(e){return Object.keys(e.d).filter(function(k){return mergeable(k,e.d[k])&&!e.s[k]&&String(e.d[k]).length})}
-  /* only those wait for the document: an old status would come back with it, and nobody was told */
-  function asideOf(e,due){var keep=unsent(e),n={t:e.t,name:e.name||e.d.title||e.d.name,d:{},b:{},s:{}};Object.keys(e.d).forEach(function(k){if(keep.indexOf(k)<0)settle(e,k,!!e.s[k],undefined,due);else{n.d[k]=e.d[k];n.b[k]=e.b[k]}});if(e.log)n.log=e.log;return n}
+  /* only those wait for the document, an answer with its name and time: an old status would come back with it, and nobody was told */
+  function asideOf(e,due){var keep=unsent(e);if(keep.indexOf('answer')>=0)keep.push('answeredBy','answeredAt');var n={t:e.t,name:e.name||e.d.title||e.d.name,d:{},b:{},s:{}};Object.keys(e.d).forEach(function(k){if(keep.indexOf(k)<0)settle(e,k,!!e.s[k],undefined,due);else{n.d[k]=e.d[k];n.b[k]=e.b[k]}});if(e.log)n.log=e.log;return n}
   function logName(id){var e=logs.concat(live.log||[]).filter(function(x){return x.itemId===id&&(x.key||x.title)})[0];return e?((e.key||'')+' '+(e.title||'')).trim():''}
   function asideList(){var a=lsGet().aside||{};return Object.keys(a).map(function(p){var e=a[p];return {key:p,title:e.name||e.d.title||e.d.name||logName(p.slice(p.indexOf('/')+1))||T('aside.unnamed'),at:e.t,
     texts:unsent(e).map(function(k){var v=e.d[k];return [FIELD[k]?FIELD[k][0]:k,!Array.isArray(v)?String(v):k==='files'?v.map(function(x){return x.name}).join(', '):k==='blockedBy'?keysText(blockDocs(v)):v.join(', ')]})}})}

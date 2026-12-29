@@ -905,6 +905,48 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(last === true && h.items > h.pane * .35, '120 nine kept texts at ' + width + ' leave room for the tasks, and the last one can be reached ' + JSON.stringify({ ...h, last }));
   });
 
+  // ---- found by the second review ----
+  t('122', {}, async p => {
+    // the database shows a resent text before it answers; a second text is typed in between, and refused
+    await p.until(cards); await failing(p, true); await change(p, 'e-note-s2', 'first one'); await sleep(500); await failing(p, false);
+    await hook(p, 'items', (real, op, d) => {
+      if (d && d.note === 'first one') return real().then(() => { window.__shown = true; return new Promise(ok => setTimeout(ok, 4000)); });
+      if (d && String(d.note).includes('second one')) return Promise.reject({ code: 'invalid_argument' });
+      return real();
+    });
+    const shown = await p.until(() => window.__shown, [], 60000); await sleep(1200); await change(p, 'e-note-s2', 'second one'); await sleep(7000);
+    const l = await p.run(() => Object.values(window.__m.store.log).map(x => String(x.d.details)));
+    const first = l.filter(x => /first one$/.test(x)).length, second = l.filter(x => /second one$/.test(x)).length;
+    ok(shown && first === 1 && second === 0, '122 a text typed before the answer to a resent one came, and then refused, is not in the log ' + JSON.stringify({ shown, first, second }));
+  });
+  t('121', { data: withNote }, async p => {
+    // the line that is written over was sent again after a failure, and was seen before its answer
+    await p.until(cards); await failing(p, true); await change(p, 'e-note-s2', 'a\nb\nline of A'); await sleep(500); await failing(p, false);
+    await hook(p, 'items', (real, op, d) => d && d.note === 'a\nb\nline of A' && !window.__sent ? (window.__sent = 1, real().then(() => new Promise(ok => setTimeout(ok, 1500)))) : real());
+    await p.until(() => window.__sent, [], 60000); await sleep(2200); await other(p, 's2', { note: 'a\nb\nline of B' });
+    const both = await p.until(() => ['line of A', 'line of B'].every(x => window.__m.store.items.s2.d.note.split(x).length === 2), [], 30000);
+    ok(both, '121 a line that was sent again after a failure is also kept when somebody writes over it ' + JSON.stringify(await val(p, 'items', 's2', 'note')));
+  });
+  t('124', {}, async p => {
+    // a collection too large to read whole is never confirmed
+    await p.until(cards);
+    await p.run(async () => {
+      const db = await window.claude.use('db'), old = db.collection, real = window.setTimeout; window.__asked = 0;
+      window.setTimeout = (f, ms, ...a) => real(f, ms > 1500 && ms <= 30000 ? ms / 200 : ms, ...a);
+      db.collection = c => { const C = old(c); return c !== 'log' ? C : { ...C, get: async () => { window.__asked++; return { ...(await C.get()), metadata: { fromCache: true } }; } }; };
+      window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online'));
+    });
+    await sleep(3000); const a = await p.run(() => window.__asked); await sleep(3000); const b = await p.run(() => window.__asked);
+    ok(a > 1 && a === b, '124 back online, a collection that is never confirmed is not read for ever ' + JSON.stringify({ a, b }));
+  });
+  t('120', { data: { ...data, items: { ...data.items, s2: { ...data.items.s2, type: 'request', answer: 'old answer', answeredBy: 'Dana', answeredAt: '2026-01-01T10:00:00.000Z' } } } }, async p => {
+    await before(p, k => { if (localStorage.getItem('r2')) return; localStorage.setItem('r2', '1'); const t = Date.now() - 60000; localStorage.setItem(k, JSON.stringify({ items: { s2: { t, name: 'PRJ-2 x', d: { answer: 'new answer', answeredBy: 'Omer', answeredAt: '2026-02-02T10:00:00.000Z' }, b: { answer: ['old answer'], answeredBy: ['Dana'], answeredAt: ['2026-01-01T10:00:00.000Z'] }, s: {} } } })); }, LS);
+    await failing(p, true); await p.until(cards); await gone(p, 's2'); await p.until(() => document.querySelector('#aside .aside-row')); await failing(p, false);
+    await p.run(d => { window.__m.store.items.s2 = { v: 9, d }; window.__m.emit('items'); }, { ...data.items.s2, type: 'request', answer: 'old answer', answeredBy: 'Dana', answeredAt: '2026-01-01T10:00:00.000Z' });
+    await p.until(() => window.__m.store.items.s2.d.answer === 'new answer', [], 45000); const r = await p.run(() => { const d = window.__m.store.items.s2.d; return [d.answer, d.answeredBy, d.answeredAt.slice(0, 10)]; });
+    ok(r.join() === 'new answer,Omer,2026-02-02', '120 an answer that waited for its task comes back with the name and time of whoever wrote it ' + JSON.stringify(r));
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

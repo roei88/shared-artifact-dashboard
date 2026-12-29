@@ -31,12 +31,15 @@
   /* the fields of a local entry that still need saving over the current document: only where nobody else changed that field; text and lists are combined */
   function unsaved(e,cur){var d={};Object.keys(e.d).forEach(function(k){if(k==='updatedAt'||e.s[k]||same(cur[k],e.d[k]))return;if(known(e,k,cur[k]))d[k]=e.d[k];else if(mergeable(k,e.d[k]))d[k]=mergeField(e,k,cur[k])});return d}
   function scheduleFlush(why,ms){clearTimeout(flushDue);flushDue=setTimeout(function(){flushLocal(why)},ms==null?1500:ms)}
+  async function resend(w){var ref=db.collection(w.col).doc(w.id),e=(lsGet()[w.col]||{})[w.id];if(!e)return false;
+    if(w.set){if(e.s['*'])return false;w.data=Object.assign({},e.d);delete w.data.id;w.upto=lastHeld(e);await withTimeout(ref.set(w.data),15000)}
+    else{var sn=await withTimeout(ref.get(),15000);e=(lsGet()[w.col]||{})[w.id];if(!e||!sn.exists)return false;var cur=sn.data(),d=unsaved(e,cur);if(!Object.keys(d).length)return false;w.upto=lastHeld(e);
+      w.data=d;remember(w.col,w.id,d,cur);if(!(Object.keys(d).length===1&&'rank' in d))d.updatedAt=stampAfter(cur);await withTimeout(ref.update(d),15000)}
+    acked(w.col,w.id,w.data,w.upto);return true}
   async function flushLocal(why){if(flushBusy||!db||!canWrite)return;var p=pendingWrites();if(!p.length)return;flushBusy=true;step('resending '+p.length+' unsaved change(s) ('+why+')');var done=0;
-    for(var i=0;i<p.length;i++){var w=p[i],upto=w.upto;try{var ref=db.collection(w.col).doc(w.id);
-      if(w.set){delete w.data.id;await withTimeout(ref.set(w.data),15000);acked(w.col,w.id,w.data,upto)}
-      else{var sn=await withTimeout(ref.get(),15000),e=(lsGet()[w.col]||{})[w.id];if(!e||!sn.exists)continue;var cur=sn.data(),d=unsaved(e,cur);if(!Object.keys(d).length)continue;upto=lastHeld(e);
-        w.data=d;remember(w.col,w.id,d,cur);if(!(Object.keys(d).length===1&&'rank' in d))d.updatedAt=stampAfter(cur);await withTimeout(ref.update(d),15000);acked(w.col,w.id,d,upto)}
-      done++}catch(er){step('resend '+w.col+' '+w.id+' failed: '+saveFailed(w.col,w.id,er));if(stuck[w.col+'/'+w.id])refused(w.col,w.id,w.data,upto)}}
+    /* in line with the other writes to the same document: a newer change waits its turn, and what is seen before the answer is not taken for saved */
+    for(var i=0;i<p.length;i++){var w=p[i];try{if(await inOrder(w.col+'/'+w.id,resend.bind(null,w)))done++}
+      catch(er){step('resend '+w.col+' '+w.id+' failed: '+saveFailed(w.col,w.id,er));if(stuck[w.col+'/'+w.id])refused(w.col,w.id,w.data,w.upto)}}
     flushBusy=false;step('resent '+done+'/'+p.length);
     if(done)toast(T('alert.resent',{n:done}),4000)}
   var bkDue=null;
@@ -67,11 +70,11 @@
       if(!FINAL.test(c)){var k=subN[col]||0,d=Math.min(30000,2000*Math.pow(2,k))+Math.floor(Math.random()*1000);clearTimeout(subTimer[col]);subTimer[col]=setTimeout(function(){subTimer[col]=null;step('live '+col+' resubscribe #'+(k+1));sub(col,k+1)},d)}})}catch(e){step('live '+col+' throw: '+e.message)}}
   function resubNow(why){scheduleFlush(why,3000);Object.keys(subTimer).forEach(function(col){if(subTimer[col]){clearTimeout(subTimer[col]);subTimer[col]=null;step('live '+col+' resubscribe now ('+why+')');sub(col,subN[col]||0)}})}
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')resubNow('tab visible')});
-  /* claude.ai may say nothing while the network is gone (its contract), so the device is asked: offline, what is shown is a saved copy; back online, each collection is read once */
+  /* claude.ai may say nothing while the network is gone (its contract), so the device is asked: offline, what is shown is a saved copy; back online, each collection is read until the answer is confirmed. Ten saved copies in a row are enough: a collection too large to read whole is never confirmed, and the subscription goes on */
   var reTimer={};
-  function reread(col,n){clearTimeout(reTimer[col]);
-    function again(){if(!liveFresh[col]&&navigator.onLine!==false){clearTimeout(reTimer[col]);reTimer[col]=setTimeout(function(){if(!liveFresh[col])reread(col,n+1)},Math.min(30000,2000*(n+1)))}}
-    withTimeout(db.collection(col).get(),15000).then(function(s){if(!liveFresh[col])applySnap(col,s);again()},function(e){var c=(e&&e.code)||'error';step('get '+col+': '+c);if(!FINAL.test(c))again()})}
+  function reread(col,n,cached){clearTimeout(reTimer[col]);
+    function again(){if(!liveFresh[col]&&navigator.onLine!==false){clearTimeout(reTimer[col]);reTimer[col]=setTimeout(function(){if(!liveFresh[col])reread(col,n+1,cached)},Math.min(30000,2000*(n+1)))}}
+    withTimeout(db.collection(col).get(),15000).then(function(s){if(!liveFresh[col])applySnap(col,s);if((cached=(cached||0)+1)<10)again()},function(e){var c=(e&&e.code)||'error';step('get '+col+': '+c);if(!FINAL.test(c))again()})}
   window.addEventListener('offline',function(){if(!syncTimer)return;   /* never loaded: the page already says why */
     ['items','releases','log','projects'].forEach(function(col){liveFresh[col]=false});showStale('the device is offline')});
   window.addEventListener('online',function(){resubNow('back online');if(syncTimer)['items','releases','log','projects'].forEach(function(col){reread(col,0)})});

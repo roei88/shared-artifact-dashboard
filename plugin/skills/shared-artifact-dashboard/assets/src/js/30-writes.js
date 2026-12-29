@@ -20,7 +20,7 @@
     (e.log=e.log||[]).push({ev:ev,parts:parts,done:[]});lsSet(l);return true}
   /* field k is now known to be in the database (saved), or will never be. upto: only changes up to that one ('': none). Entries with nothing left to wait for go to due */
   function settle(e,k,saved,upto,due){var past=upto==='',last=null;if(!e.log)return;
-    if(!past)e.log.some(function(h){if(k in h.parts)last=h;return h.ev.id===upto});
+    if(!past){var there=e.log.some(function(h){if(k in h.parts)last=h;return h.ev.id===upto});if(upto&&!there)return}   /* already told, when the change was seen: what waits now came after it */
     e.log=e.log.filter(function(h){if(past)return true;past=h.ev.id===upto;
       if(k in h.parts){if(saved&&(!h.no||h===last))h.done.push(h.parts[k]);delete h.parts[k]}
       if(Object.keys(h.parts).length)return true;

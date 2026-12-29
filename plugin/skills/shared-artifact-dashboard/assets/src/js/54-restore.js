@@ -24,7 +24,7 @@
       go.disabled=true;go.textContent=T('restore.working');try{var n=await restoreRows(rows,at);bkOpen=null;box.textContent='';await listBackups();renderBackups();var m=T('restore.done',{n:n});bkMsg(m);toast(m)}catch(e){bkMsg(T('restore.failed',{why:(e&&e.message)||(e&&e.code)||T('common.error')}));upd()}});box.appendChild(go)}
   async function openBackups(){if(!db)return;try{await listBackups();renderBackups()}catch(e){bkMsg(T('backup.list_failed',{why:(e&&e.code)||T('common.error')}))}}
 
-  function renderAll(){setTimeout(renderFloat,0);numberItems();renderHeader();renderRelPanel();renderInbox();renderFilters();renderItems();renderLog();
+  function renderAll(){setTimeout(renderFloat,0);renderAside();numberItems();renderHeader();renderRelPanel();renderInbox();renderFilters();renderItems();renderLog();
     renderCounts();
     step('render '+items.length)}
 

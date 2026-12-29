@@ -95,6 +95,15 @@
   $('bk2-file').addEventListener('change',function(){var f=this.files&&this.files[0],inp=this;if(!f)return;f.text().then(function(t){var d=cleanBackup(JSON.parse(t));bkOpen=null;renderBackups();renderDiff(d,d.at);bkMsg('')}).catch(function(e){bkMsg(T('backup.unreadable',{why:(e&&e.message)||T('common.error')}))}).then(function(){inp.value=''})});
   tap($('bk-json'),function(){var full=allFresh();saveFile('board-backup_'+stamp()+'.json',backupJson(),'bk-msg').then(function(){if(!full)$('bk-msg').textContent+=' · '+T('load.not_confirmed')})});
   tap($('bk-csv'),function(){saveFile(symOf(curProj).toLowerCase()+'-board-items_'+stamp()+'.csv',backupCsv(),'bk-msg')});
+  /* texts that could not be saved because their task was deleted: a line each, until the task comes back or the person throws the text away */
+  var asideSig='',asideBox=el('div','aside-box');asideBox.id='aside';asideBox.hidden=true;$('items').before(asideBox);
+  function renderAside(){var L=asideList(),sig=JSON.stringify(L);if(sig===asideSig)return;asideSig=sig;asideBox.hidden=!L.length;asideBox.textContent='';L.forEach(function(a){var r=el('div','aside-row'),c=el('button','aside-copy',T('aside.copy')),d=el('button','aside-del danger',T('common.delete'));
+    var all=a.texts.map(function(x){return x[0]+': '+x[1]}).join('\n');
+    function byHand(){var x=r.querySelector('textarea');if(!x){x=el('textarea');x.readOnly=true;x.value=all;r.appendChild(x)}x.select();toast(T('common.copy_manually'))}
+    r.appendChild(el('span',null,T('aside.gone',{name:a.title})));r.appendChild(c);r.appendChild(d);
+    tap(c,function(){try{navigator.clipboard.writeText(all).then(function(){toast(T('common.copied'))},byHand)}catch(e){byHand()}});
+    tap(d,async function(){if(!(await confirmBox({title:T('aside.delete_title'),text:T('aside.delete_text'),ok:T('common.delete_yes'),danger:true})))return;asideDrop(a.key);renderAside()});
+    asideBox.appendChild(r)})}
   var pending=[];
   $('f-files').addEventListener('change',function(e){pending=Array.prototype.slice.call(e.target.files);$('f-files-n').textContent=pending.length?T('form.files_picked',{n:pending.length}):''});
   $('addform').addEventListener('submit',async function(e){

@@ -19,18 +19,28 @@
   function stampAfter(cur){var n=now(),u=cur&&cur.updatedAt?Date.parse(cur.updatedAt):NaN;return !isNaN(u)&&u>=Date.parse(n)?new Date(u+1).toISOString():n}
   function remember(col,id,data,cur){var l=lsGet(),m=l[col]=l[col]||{},e=m[id]||{d:{},b:{},s:{}};
     Object.keys(data).forEach(function(k){if(k==='id'||k.charAt(0)==='_')return;var was=[];if(k in e.d)was.push(e.d[k]);was.push(cur&&cur[k]!==undefined?cur[k]:null);if(k!=='updatedAt')e.b[k]=(e.b[k]||[]).concat(was);e.d[k]=data[k];delete e.s[k]});
-    e.t=Date.now();delete stuck[col+'/'+id];if(!cur)e.n=1;m[id]=e;lsSet(l)}
+    e.t=Date.now();delete stuck[col+'/'+id];if(!cur)e.n=1;else if(col!=='log')e.name=col==='items'?keyOf(Object.assign({id:id},cur))+' '+(cur.title||''):cur.name;m[id]=e;lsSet(l)}
   function acked(col,id,data){var l=lsGet(),e=(l[col]||{})[id];if(!e)return;Object.keys(data).forEach(function(k){if(k in e.d&&same(e.d[k],data[k]))e.s[k]=Date.now()});if(e.n)e.s['*']=Date.now();lsSet(l)}
   function forget(col,id){var l=lsGet();if(l[col])delete l[col][id];if(col==='items'&&l.deleted)delete l.deleted[id];if(col==='releases'&&l.deletedRel)delete l.deletedRel[id];lsSet(l)}
-  function tombstoneRel(id){var l=lsGet();l.deletedRel=l.deletedRel||{};l.deletedRel[id]=now();if(l.releases)delete l.releases[id];lsSet(l)}
-  function tombstone(id){var l=lsGet();l.deleted=l.deleted||{};l.deleted[id]=now();if(l.items)delete l.items[id];lsSet(l)}
+  /* a deletion hides the document at once; what still waits for it stays until the deletion is seen in the database, so a deletion that fails loses nothing */
+  function tombstoneRel(id){var l=lsGet();l.deletedRel=l.deletedRel||{};l.deletedRel[id]=now();lsSet(l)}
+  function tombstone(id){var l=lsGet();l.deleted=l.deleted||{};l.deleted[id]=now();lsSet(l)}
+  function untomb(col,id){var l=lsGet(),m=col==='items'?l.deleted:l.deletedRel;if(m)delete m[id];lsSet(l)}
+  /* a text or list that waited for a document somebody else deleted: put aside, shown to the person, written if the document comes back */
+  function unsent(e){return Object.keys(e.d).filter(function(k){return mergeable(k,e.d[k])&&!e.s[k]&&String(e.d[k]).length})}
+  function logName(id){var e=logs.concat(live.log||[]).filter(function(x){return x.itemId===id&&(x.key||x.title)})[0];return e?((e.key||'')+' '+(e.title||'')).trim():''}
+  function asideList(){var a=lsGet().aside||{};return Object.keys(a).map(function(p){var e=a[p];return {key:p,title:e.name||e.d.title||e.d.name||logName(p.slice(p.indexOf('/')+1))||T('aside.unnamed'),at:e.t,
+    texts:unsent(e).map(function(k){var v=e.d[k];return [FIELD[k]?FIELD[k][0]:k,!Array.isArray(v)?String(v):k==='files'?v.map(function(x){return x.name}).join(', '):k==='blockedBy'?keysText(blockDocs(v)):v.join(', ')]})}})}
+  function asideDrop(key){var l=lsGet();if(l.aside)delete l.aside[key];lsSet(l)}
   function merged(col){
     var map={},all=lsGet(),dead=all.deleted||{},l=all[col]||{},fresh=!!liveFresh[col],changed=false,t=Date.now();
     /* a deletion that is still not in the database after a minute did not get there: show the document again */
     function over(at){return fresh&&t-Date.parse(at)>60000}
+    var off=col==='items'?dead:col==='releases'?all.deletedRel||{}:{};
     baseOf(col).forEach(function(d){map[d.id]=Object.assign({},d)});
+    if(fresh&&all.aside)Object.keys(all.aside).forEach(function(p){var id=p.slice(col.length+1);if(p.indexOf(col+'/')===0&&map[id]&&!l[id]){l[id]=all.aside[p];delete all.aside[p];changed=true}});
     Object.keys(l).forEach(function(id){var e=l[id],cur=map[id];
-      if(!cur){if(e.n&&!(fresh&&e.s['*']&&t-e.s['*']>ACK_MS))map[id]=Object.assign({id:id},e.d);else if(fresh){delete l[id];changed=true}return}
+      if(!cur){if(fresh&&off[id]){delete l[id];changed=true}else if(e.n&&!(fresh&&e.s['*']&&t-e.s['*']>ACK_MS))map[id]=Object.assign({id:id},e.d);else if(fresh){if(unsent(e).length){all.aside=all.aside||{};all.aside[col+'/'+id]=e}delete l[id];changed=true}return}
       var shown=false;
       Object.keys(e.d).forEach(function(k){if(k==='updatedAt')return;var drop=false,v=cur[k];
         if(fresh){if(same(v,e.d[k]))drop=!!e.s[k]||!(livePending[col]||busyDocs[col+'/'+id]);   /* this page's own write shows before it is confirmed, and can still fail */

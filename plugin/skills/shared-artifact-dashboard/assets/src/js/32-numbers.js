@@ -61,11 +61,11 @@
     refresh();
     /* each log entry follows its own deletion, so the log is right also when it stops half way */
     try{if(withItems){for(var j=0;j<its.length;j++){await db.collection('items').doc(its[j].id).delete();logEvent(T('action.deleted'),'items',its[j],T('log.with_release',{name:r.name}))}}await db.collection('releases').doc(r.id).delete();
-      logEvent(T('action.rel_deleted'),'releases',r,n?(withItems?T('log.tasks_deleted',{n:n}):T('log.tasks_moved',{n:n})):'');refresh();scheduleMirror();toast(T('rel.deleted',{name:r.name}))}catch(e){its.forEach(function(i){forget('items',i.id)});forget('releases',r.id);refresh();toast(T('rel.delete_failed',{why:(e&&e.message)||T('common.error')}),6000)}
+      logEvent(T('action.rel_deleted'),'releases',r,n?(withItems?T('log.tasks_deleted',{n:n}):T('log.tasks_moved',{n:n})):'');refresh();scheduleMirror();toast(T('rel.deleted',{name:r.name}))}catch(e){if(withItems)its.slice(j||0).forEach(function(i){untomb('items',i.id)});untomb('releases',r.id);refresh();toast(T('rel.delete_failed',{why:(e&&e.message)||T('common.error')}),6000)}
   }
   async function removeItem(i){
     if(!canWrite||!db){toast(T('msg.no_permission'));return}
     tombstone(i.id);refresh();
-    try{await db.collection('items').doc(i.id).delete();logEvent(T('action.deleted'),'items',i,'');scheduleMirror();toast(T('msg.deleted',{key:keyOf(i)}),5000)}catch(e){forget('items',i.id);refresh();toast(T('msg.delete_failed',{key:keyOf(i)}),6000)}
+    try{await db.collection('items').doc(i.id).delete();logEvent(T('action.deleted'),'items',i,'');scheduleMirror();toast(T('msg.deleted',{key:keyOf(i)}),5000)}catch(e){untomb('items',i.id);refresh();toast(T('msg.delete_failed',{key:keyOf(i)}),6000)}
   }
 

@@ -650,6 +650,82 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
       ok(egg === !less && n === 0, '48 the last button of the tour ' + (less ? 'plays nothing when less motion is asked' : 'plays an animation and changes no task') + ' ' + JSON.stringify({ egg, n }));
     });
   }
+  // ---- 0.1.2: faults that were already out ----
+  const kept = p => p.run(k => localStorage.getItem(k) || '', LS);
+  const gone = (p, id) => p.run(id => { delete window.__m.store.items[id]; window.__m.emit('items'); }, id);
+  const lines = p => p.run(() => [...document.querySelectorAll('#aside:not([hidden]) .aside-row')].map(e => e.textContent));
+  const failing = (p, on) => p.run(on => { window.__m.failWrites = on; }, on);
+  // delete a task the way a person does: in its open card, "Delete", then "Yes"
+  const remove = async (p, id) => { await openCard(p, 'e-note-' + id); await p.run(id => { let e = document.getElementById('e-note-' + id); while (!e.querySelector('button.danger')) e = e.parentElement; e.querySelector('button.danger').click(); e.querySelector('.confirm button.danger').click(); }, id); };
+  const LONG_NOTE = 'This note was typed while nothing could be saved. '.repeat(3) + 'And then the end of a long note';
+
+  t('120', {}, async p => {
+    await p.until(cards); await failing(p, true); await change(p, 'e-note-s2', LONG_NOTE); await sleep(300);
+    await gone(p, 's2'); await sleep(2000);
+    const inBrowser = (await kept(p)).includes('the end of a long note'), said = await lines(p);
+    const btns = await p.run(() => ['.aside-copy', '.aside-del'].map(s => !!document.querySelector('#aside ' + s)).join());
+    await before(p, () => { delete window.__m.store.items.s2; }); await p.until(cards); await sleep(500); const after = await lines(p);
+    await p.run(d => { window.__m.store.items.s2 = { v: 9, d }; window.__m.emit('items'); }, data.items.s2);
+    const written = await p.until(v => window.__m.store.items.s2.d.note === v, [LONG_NOTE], 40000);
+    const cleared = await p.until(() => !document.querySelector('#aside .aside-row'), [], 5000);
+    ok(LONG_NOTE.length > 140 && inBrowser && said.length === 1 && said[0].includes(data.items.s2.title) && btns === 'true,true' && after.length === 1 && written && cleared,
+      '120 a text whose task somebody else deleted is kept, shown also after a reload, and written when the task is back ' + JSON.stringify({ inBrowser, said, btns, after: after.length, written, cleared }));
+  });
+  t('120', {}, async p => {
+    await p.until(cards); await change(p, 'e-note-s1', 'already saved'); await saved(p, 's1', 'note', 'already saved'); await sleep(300); await gone(p, 's1');
+    await failing(p, true); await change(p, 'e-status-s2', 'approved'); await sleep(300); await gone(p, 's2'); await sleep(1500);
+    const quiet = (await lines(p)).length;
+    await change(p, 'e-note-s3', 'waits on a task I delete'); await sleep(300); await remove(p, 's3'); await sleep(1000);
+    const keptAfterFail = (await kept(p)).includes('waits on a task I delete'), still = await val(p, 'items', 's3');
+    await failing(p, false); await p.until(cards); await remove(p, 's3'); await p.until(() => !window.__m.store.items.s3); await sleep(1500);
+    const mine = (await lines(p)).length, left = (await kept(p)).includes('waits on a task I delete');
+    ok(quiet === 0 && keptAfterFail && still && mine === 0 && !left, '120 no line for a change already saved, a status, or a task this person deleted; a deletion that fails keeps the waiting text ' + JSON.stringify({ quiet, keptAfterFail, still, mine, left }));
+  });
+  t('120', {}, async p => {
+    await p.until(cards); await failing(p, true); await change(p, 'e-note-s2', 'thrown away on purpose'); await sleep(300); await gone(p, 's2'); await sleep(1000);
+    await p.click('#aside .aside-del'); await p.click('.cf-dlg .danger.solid'); await sleep(300);
+    const none = (await lines(p)).length === 0, left = await p.run(k => { const l = JSON.parse(localStorage.getItem(k) || '{}'); return JSON.stringify([l.aside, l.items]).includes('thrown away on purpose'); }, LS);
+    ok(none && !left, '120 "Delete" on the line throws the kept text away, after asking ' + JSON.stringify({ none, left }));
+  });
+  t('120', {}, async p => {
+    await p.until(cards); await failing(p, true); await change(p, 'e-note-s2', 'to copy by hand'); await sleep(300); await gone(p, 's2'); await sleep(1500);
+    await p.run(() => { if (navigator.clipboard) navigator.clipboard.writeText = () => Promise.reject(new Error('blocked')); });
+    await p.click('#aside .aside-copy'); await sleep(300);
+    await p.run(() => { window.__box = document.querySelector('#aside textarea'); window.__m.emit('items'); }); await sleep(800);
+    const r = await p.run(() => ({ box: !!window.__box, stays: !!window.__box && window.__box.isConnected, text: !!window.__box && window.__box.value.includes('to copy by hand') }));
+    ok(r.box && r.stays && r.text, '120 the box to copy by hand stays while the board redraws ' + JSON.stringify(r));
+  });
+  // an edit that 0.1.1 left waiting has no name of its task with it: one is taken from the log, and never the id is shown
+  t('120', { data: { ...data, log: { ...data.log, old8: { at: '2026-01-01T10:00:00.000Z', who: 'Dana', col: 'items', itemId: 'gone8', key: 'PRJ-9', title: 'An older task', action: 'x', details: '' } } } }, async p => {
+    await before(p, k => { const e = text => ({ t: Date.now(), d: { note: text }, b: { note: [''] }, s: {} }); localStorage.setItem(k, JSON.stringify({ items: { gone8: e('first kept'), gone9: e('second kept') } })); }, LS);
+    await p.until(cards); await p.until(() => document.querySelectorAll('#aside .aside-row').length === 2, [], 8000);
+    const said = await lines(p), all = said.join(' | ');
+    ok(said.length === 2 && all.includes('PRJ-9 An older task') && all.includes(T['aside.unnamed']) && !/gone[89]/.test(all), '120 a kept text of the version before names its task by the log, or says "a task" ' + JSON.stringify(said));
+  });
+
+  // A saves a line, and B, who read before that, writes over it
+  const overwrite = (p, ms, note) => hook(p, 'items', (real, op, d, id, ms, note) => {
+    if (op !== 'update' || id !== 's2' || !d.note || window.__b) return real(); window.__b = 1;
+    return real().then(() => { setTimeout(() => { const m = window.__m; m.apply([{ op: 'update', path: 'items/s2', ifVersion: m.store.items.s2.v, data: { note, updatedAt: new Date().toISOString() } }]); window.__over = 1; }, ms); });
+  }, ms, note);
+  // what the database's log says, only the entries that hold this text
+  const told = (p, mark) => p.run(mark => Object.values(window.__m.store.log || {}).map(x => x.d.details).filter(d => String(d).includes(mark)), mark);
+  // a comparison of a backup on the screen: s1 has another title since, s2 was deleted
+  const compare = async p => {
+    await p.until(cards); await p.click('#tt-tools'); await p.click('#bk2-now'); await p.until(() => document.querySelectorAll('#bk2-list .bk-row').length === 1);
+    await other(p, 's1', { title: 'changed after the copy' }); await p.run(() => { delete window.__m.store.items.s2; window.__m.emit('items'); }); await sleep(300);
+    await p.click('#bk2-list .bk-row button'); await p.until(() => document.querySelectorAll('#bk2-diff .bk-d').length === 2); await p.click('#bk2-all');
+  };
+  const restore = async p => { await p.click('#bk2-diff .danger.solid'); await p.click('.cf-dlg .danger.solid'); await sleep(1500); };
+  const state = p => p.run(() => ({ writes: window.__m.writes.filter(w => w[1] === 'items' && w[0] !== 'failed').length, copies: Object.values(window.__m.store.backups).filter(b => b.d.kind === 'before').length, rows: document.querySelectorAll('#bk2-diff .bk-d').length, said: document.getElementById('bk2-msg').textContent }));
+  for (const [what, id, meanwhile, rows] of [
+    ['writes the same field', 's1', p => other(p, 's1', { title: 'written meanwhile' }, true), 2],
+    ['deletes the task', 's1', p => p.run(() => { delete window.__m.store.items.s1; }), 2],
+    ['brings the missing task back', 's2', p => p.run(d => { window.__m.store.items.s2 = { v: 9, d }; }, data.items.s2), 1]
+  ]) t('126', {}, async p => {
+    await compare(p); await meanwhile(p); const was = await state(p); await restore(p); const now = await state(p);
+    ok(now.writes === was.writes && now.copies === 0 && now.rows === rows && now.said.includes(data.items[id].title), '126 a teammate ' + what + ' after the comparison: nothing is written, and the comparison is drawn again ' + JSON.stringify({ was, now }));
+  });
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

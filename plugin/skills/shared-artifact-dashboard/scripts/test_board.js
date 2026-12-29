@@ -91,7 +91,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
   });
   t('69', {}, async p => {
     // the page loads again and finds the storage as it was a moment ago: no choice, no draft, no unsent edit
-    await before(p, () => { if (window.name.startsWith('board:')) Object.keys(localStorage).forEach(k => { if (/_(lang|drafts|local3)$/.test(k)) localStorage.removeItem(k); }); else window.name = 'frame'; });
+    await before(p, () => { if (history.state && history.state.board) Object.keys(localStorage).forEach(k => { if (/_(lang|drafts|local3)$/.test(k)) localStorage.removeItem(k); }); else window.name = 'frame'; });
     await p.until(cards); await p.run(() => { window.__m.failWrites = true; }); await p.click('#btn-create'); await p.type('#f-title', 'half a title');
     await p.click('#items [data-id="s2"] .fl-open'); await p.select('#fl-e-status-s2', 'approved'); await p.key('Escape', 27); const unsent = () => Object.keys(localStorage).some(k => /_local3$/.test(k) && localStorage.getItem(k).includes('"approved"')), had = await p.until(unsent);
     await p.click('#tt-set'); const other = await p.run(() => document.querySelectorAll('#set-lang button')[1].dataset.v); await p.click(`#set-lang [data-v="${other}"]`);
@@ -765,6 +765,16 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     const first = await told(p, 'first words'), second = await told(p, 'second words');
     ok(sent && first.length === 1 && second.length === 0, '122 a change made while an older one is being sent again is not in the log until it is saved itself ' + JSON.stringify({ sent, first, second }));
   });
+  t('123', {}, async p => {
+    // another site can name the window before it opens the board
+    await p.until(cards); const far = lang === 'he' ? 'en' : 'he';
+    const evil = 'board:' + JSON.stringify({ lang: far, name: 'done', keep: { [LS]: JSON.stringify({ items: { evil: { t: 0, n: 1, s: {}, b: {}, d: { title: 'written by another site', num: 99, type: 'task', status: 'new', sev: 3, owner: 'none' } } } }), another_sites_key: 'x' } });
+    await before(p, v => { if (window.name !== 'done') window.name = v; }, evil); await p.until(cards); await sleep(35000);
+    const r = await p.run(() => ({ written: !!window.__m.store.items.evil, key: localStorage.getItem('another_sites_key'), lang: document.documentElement.lang }));
+    await again(p); await p.until(cards); await sleep(3000); const lang2 = await p.run(() => document.documentElement.lang);
+    ok(!r.written && r.key === null && r.lang === lang && lang2 === lang, '123 nothing that another site put in the name of the window reaches the board ' + JSON.stringify({ ...r, lang2 }));
+  });
+
   // a comparison of a backup on the screen: s1 has another title since, s2 was deleted
   const compare = async p => {
     await p.until(cards); await p.click('#tt-tools'); await p.click('#bk2-now'); await p.until(() => document.querySelectorAll('#bk2-list .bk-row').length === 1);

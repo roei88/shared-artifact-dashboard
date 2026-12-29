@@ -2,8 +2,8 @@
   /* the languages of this page, [code, name, direction]: first the board's own, then the others. LG is the number of the one this viewer reads.
      The build writes every text of the code in all of them; the markup of the other languages waits in PAGES */
   var LANGS={{js:LANGS}},LG=0,CAME=null;
-  /* a change of language loads the page again. A busy browser can load it before it has stored the last changes, so the choice, drafts and unsent edits come along in the name of the window */
-  try{if(window.name.indexOf('board:')===0){CAME=JSON.parse(window.name.slice(6));window.name=CAME.name;for(var k0 in CAME.keep)localStorage.setItem(k0,CAME.keep[k0])}}catch(e){}
+  /* a change of language loads the page again. A busy browser can load it before it has stored the last changes, so the choice, drafts and unsent edits come along in history.state: only this page can write it, the name of the window could be set by any site before it opened the board */
+  try{var hs=history.state;if(hs&&hs.board){CAME=hs.board;history.replaceState(CAME.was===undefined?null:CAME.was,'');for(var k0 in CAME.keep)if(k0.indexOf('{{LS}}_')===0)localStorage.setItem(k0,CAME.keep[k0])}}catch(e){}
   try{var lang0=CAME?CAME.lang:localStorage.getItem('{{LS}}_lang');LANGS.forEach(function(l,i){if(l[0]===lang0)LG=i})}catch(e){}
   var RTL=LANGS[LG][2]==='rtl';
   if(LG)document.querySelector('.page').outerHTML={{js:PAGES}}[LG-1];

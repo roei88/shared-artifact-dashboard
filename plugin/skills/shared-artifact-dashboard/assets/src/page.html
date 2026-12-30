@@ -6,124 +6,258 @@
 <style>
 @@CSS@@</style>
 <div class="page" dir="{{DIR}}">
-<div class="hero hero-strip" aria-hidden="true"></div>
-
-<main class="shell" id="shell" data-tab="tasks">
-  <div class="banner" id="status" role="status" hidden=""></div>
-  <nav class="tabs" aria-label="{{t:page.areas}}"><button type="button" class="opt" id="tab-side">{{t:rel.all}} <span id="tab-side-n"></span></button><button type="button" class="opt" id="tab-tasks">{{t:tab.items}} <span id="tab-tasks-n"></span></button></nav>
-  <div class="frames-wrap" id="frames-wrap"><div id="frames">
-<div class="frame" data-frame="side" role="region" aria-label="{{t:rel.all}}">
-  <aside class="pane side" aria-label="{{t:page.overview}}">
-  <div class="ovr-top">
-      <div class="brandblk">
-        <img class="logo" src="{{h:LOGO}}" alt="{{h:NAME}}" width="56" height="56">
-        <div class="hero-txt">
-          <h1>{{h:NAME}}</h1>
-          <p class="vline" id="vline"></p>
-          <span class="by">{{BYLINE}}<span id="sync" role="status"></span></span>
+  <!-- the strip of colour above the page -->
+  <div class="hero hero-strip" aria-hidden="true"></div>
+  <main class="shell" id="shell" data-tab="tasks">
+    <!-- why the board cannot be shown, when it cannot -->
+    <div class="banner" id="status" role="status" hidden=""></div>
+    <!-- the two areas of a narrow page -->
+    <nav class="tabs" aria-label="{{t:page.areas}}">
+      <button type="button" class="opt" id="tab-side">{{t:rel.all}} <span id="tab-side-n"></span></button>
+      <button type="button" class="opt" id="tab-tasks">{{t:tab.items}} <span id="tab-tasks-n"></span></button>
+    </nav>
+    <div class="frames-wrap" id="frames-wrap">
+      <div id="frames">
+        <!-- the side: the board's name and the version that is shown -->
+        <div class="frame" data-frame="side" role="region" aria-label="{{t:rel.all}}">
+          <aside class="pane side" aria-label="{{t:page.overview}}">
+            <div class="ovr-top">
+              <div class="brandblk">
+                <img class="logo" src="{{h:LOGO}}" alt="{{h:NAME}}" width="56" height="56">
+                <div class="hero-txt">
+                  <h1>{{h:NAME}}</h1>
+                  <p class="vline" id="vline"></p>
+                  <span class="by">{{BYLINE}}<span id="sync" role="status"></span></span>
+                </div>
+              </div>
+            </div>
+            <section class="card rel-panel" id="relpanel" aria-label="{{t:page.release}}"></section>
+          </aside>
+        </div>
+        <!-- everything about tasks -->
+        <div class="frame" data-frame="tasks" role="region" aria-label="{{t:tab.items}}">
+          <section class="pane tasks" id="pane-tasks" aria-labelledby="h-items">
+            <!-- the lists, the filters, sorting, search and the button for a new task -->
+            <div class="tasks-head">
+              <div class="sec-head thead">
+                <span class="glbl" aria-hidden="true">{{t:page.show}}</span>
+                <div class="ltabs" role="tablist" aria-label="{{t:page.lists}}">
+                  <button type="button" class="ltab" id="tt-items" role="tab" aria-selected="true">{{t:tab.items}} <span class="muted small" id="tt-items-n"></span></button>
+                  <button type="button" class="ltab" id="tt-inbox" role="tab" aria-selected="false">{{t:tab.inbox}} <span class="muted small" id="tt-inbox-n"></span></button>
+                  <button type="button" class="ltab" id="tt-log" role="tab" aria-selected="false">{{t:tab.log}} <span class="muted small" id="log-count"></span></button>
+                  <button type="button" class="ltab" id="tt-tools" role="tab" aria-selected="false">{{t:tab.tools}}</button>
+                  <button type="button" class="ltab" id="tt-diag" role="tab" aria-selected="false">{{t:tab.diag}}</button>
+                </div>
+                <div class="fbar" id="fbar" role="group" aria-label="{{t:page.filter_sort}}">
+                  <span class="glbl" aria-hidden="true"><span class="ficon"></span>{{t:page.filter}}</span>
+                  <label class="fdd" for="flt-type" title="{{t:page.filter_type}}">
+                    <span class="fdd-k">{{t:field.type}}</span>
+                    <select id="flt-type"></select>
+                  </label>
+                  <label class="fdd" for="flt-st" title="{{t:page.filter_status}}">
+                    <span class="fdd-k">{{t:field.status}}</span>
+                    <select id="flt-st"></select>
+                  </label>
+                  <label class="fdd" for="flt-own">
+                    <span class="fdd-k">{{t:field.owner}}</span>
+                    <select id="flt-own"></select>
+                  </label>
+                  <label class="fdd" for="flt-sev">
+                    <span class="fdd-k">{{t:field.sev}}</span>
+                    <select id="flt-sev"></select>
+                  </label>
+                  <label class="fdd" for="flt-pkg">
+                    <span class="fdd-k">{{t:field.pkg}}</span>
+                    <select id="flt-pkg"></select>
+                  </label>
+                  <label class="fdd" for="flt-src">
+                    <span class="fdd-k">{{t:field.source}}</span>
+                    <select id="flt-src"></select>
+                  </label>
+                  <button type="button" class="fclear" id="flt-clear" title="{{t:page.clear_tip}}" aria-label="{{t:page.clear_label}}" hidden="">✕ {{t:page.clear}}</button>
+                  <span class="sgrp" role="group" aria-label="{{t:page.sort_label}}">
+                    <span class="glbl" aria-hidden="true"><span class="sicon">⇅</span>{{t:page.sort}}</span>
+                    <label class="fdd" for="sort" title="{{t:page.sort_tip}}">
+                      <select id="sort" aria-label="{{t:page.sort_by}}"></select>
+                    </label>
+                  </span>
+                </div>
+                <div class="tasks-actions">
+                  <input type="search" id="q" placeholder="{{t:page.search}}" aria-label="{{t:page.search}}" title="{{t:page.search_tip}}">
+                  <button type="button" class="create" id="btn-create" aria-controls="createbox">{{t:form.new}}</button>
+                </div>
+                <div class="seg" id="view" role="group" aria-label="{{t:page.view}}"></div>
+              </div>
+              <!-- the form for a new task -->
+              <div class="card ruled" id="createbox" hidden="">
+                <form id="addform" class="list" aria-label="{{t:form.new_label}}">
+                  <div class="grid">
+                    <label for="f-type">{{t:field.type}}<select id="f-type" name="type"></select></label>
+                    <label for="f-rel">{{t:field.release}}<select id="f-rel" name="release"></select></label>
+                    <label for="f-sev">{{t:field.sev}}<select id="f-sev" name="sev"></select></label>
+                    <label for="f-owner">{{t:field.owner}}<select id="f-owner" name="owner"></select></label>
+                  </div>
+                  <label for="f-title">{{t:form.title}}<input type="text" id="f-title" name="title" required="" maxlength="200" placeholder="{{t:hint.title_example}}"></label>
+                  <label for="f-desc">{{t:field.desc}}<textarea id="f-desc" name="desc" placeholder="{{t:form.desc_example}}"></textarea></label>
+                  <details>
+                    <summary class="small">{{t:form.more}}</summary>
+                    <div class="grid" style="margin-top:8px">
+                      <label for="f-pkg">{{t:field.pkg}}<select id="f-pkg" name="pkg"></select></label>
+                      <label for="f-screen">{{t:field.screen}}<input type="text" id="f-screen" name="screen"></label>
+                      <label for="f-device">{{t:hint.device_label}}<input type="text" id="f-device" name="device" placeholder="{{t:hint.device_example}}"></label>
+                      <label for="f-source">{{t:field.source}}<select id="f-source" name="source"></select></label>
+                      <label for="f-rep">{{t:field.reporters}}<input type="number" id="f-rep" name="reporters" min="1" value="1"></label>
+                      <label for="f-due">{{t:field.due}}<input type="date" id="f-due" name="due"></label>
+                      <label for="f-labels">{{t:form.labels}}<input type="text" id="f-labels" name="labels" placeholder="{{t:hint.label_example}}"></label>
+                    </div>
+                  </details>
+                  <div class="row">
+                    <span class="btn upl">{{t:form.attach}}<input type="file" id="f-files" aria-label="{{t:form.attach}}" multiple="" accept="image/*,video/*,.txt,.pdf"></span>
+                    <span class="muted small" id="f-files-n"></span>
+                  </div>
+                  <div class="row">
+                    <button class="primary" type="submit" id="f-submit">{{t:common.save}}</button>
+                    <button type="button" id="f-cancel">{{t:common.close}}</button>
+                  </div>
+                </form>
+              </div>
+              <p class="saved" id="f-result" role="status" aria-live="polite"></p>
+            </div>
+            <!-- the tasks -->
+            <div id="items">
+              <div class="empty">{{t:common.loading}}</div>
+            </div>
+            <!-- the requests -->
+            <section aria-labelledby="h-inbox" id="inbox-sec" class="inbox-panel">
+              <div class="sec-head">
+                <h2 id="h-inbox">{{t:tab.inbox}}</h2>
+                <span class="muted small" id="inbox-count"></span>
+              </div>
+              <div class="filters inbox-seg" id="inbox-seg" role="group" aria-label="{{t:req.by_state}}"></div>
+              <div class="list" id="inbox"></div>
+            </section>
+            <!-- the log of changes -->
+            <div id="lp-log" class="tpanel" role="tabpanel" aria-labelledby="tt-log">
+              <div class="filters" id="logwho" role="group" aria-label="{{t:log.by_person}}"></div>
+              <div id="log" class="log-list"></div>
+            </div>
+            <!-- export, backups and what to tell an agent -->
+            <div id="lp-tools" class="tpanel" role="tabpanel" aria-labelledby="tt-tools">
+              <div class="list">
+                <p class="small muted">{{t:export.intro}}</p>
+                <div class="row">
+                  <button type="button" class="primary" id="xp-copy">{{t:export.copy_all}}</button>
+                  <button type="button" id="xp-md">{{t:export.md}}</button>
+                  <button type="button" id="xp-txt">{{t:export.txt}}</button>
+                  <button type="button" id="xp-pdf">PDF</button>
+                  <span class="saved" id="xp-msg" role="status"></span>
+                </div>
+                <textarea id="xp-box" hidden="" readonly="" aria-label="{{t:export.box}}" style="min-height:160px"></textarea>
+                <section class="bk" aria-labelledby="bk2-h">
+                  <h3 id="bk2-h">{{t:backup.title}}</h3>
+                  <p class="small muted">{{t:backup.intro}}</p>
+                  <div class="row">
+                    <b class="small" id="bk2-sum">{{t:common.loading}}</b>
+                  </div>
+                  <div class="row">
+                    <button type="button" class="primary" id="bk2-now">{{t:backup.now}}</button>
+                    <button type="button" id="bk-json">{{t:backup.json}}</button>
+                    <button type="button" id="bk-csv">{{t:backup.csv}}</button>
+                    <span class="btn upl">{{t:backup.from_file}}<input type="file" id="bk2-file" accept=".json,application/json" aria-label="{{t:backup.from_file_label}}"></span>
+                    <span class="saved" id="bk-msg" role="status"></span>
+                  </div>
+                  <p class="saved" id="bk2-msg" role="status"></p>
+                  <div class="bk-diffbox" id="bk2-diff"></div>
+                  <div class="bk-list" id="bk2-list"></div>
+                </section>
+                <p class="small muted">{{t:guide.browser.about}}</p>
+                <div class="agent" id="agent-text"></div>
+                <div class="row">
+                  <button type="button" id="copy-agent">{{t:guide.copy}}</button>
+                  <span class="saved" id="copy-ok"></span>
+                </div>
+                <p class="small muted">{{t:guide.db.about}}</p>
+                <div class="agent" id="agent-db-text"></div>
+                <div class="row">
+                  <button type="button" id="copy-agent-db">{{t:guide.copy}}</button>
+                  <span class="saved" id="copy-db-ok" role="status"></span>
+                </div>
+                <p class="small muted">{{t:tips.title}}</p>
+                <ul class="howto small">
+                  <li>{{t:tips.parallel}}</li>
+                  <li>{{t:tips.order}}</li>
+                  <li>{{t:tips.stale}}</li>
+                  <li>{{t:tips.ring}}</li>
+                  <li>{{t:tips.claude}}</li>
+                  <li>{{t:tips.undo}}</li>
+                </ul>
+              </div>
+            </div>
+            <!-- the settings -->
+            <div id="lp-set" class="tpanel" role="region" aria-labelledby="set-h">
+              <div class="sec-head">
+                <h2 id="set-h">{{t:settings.title}}</h2>
+                <button type="button" class="primary" id="set-done">{{t:settings.done}}</button>
+              </div>
+              <section aria-labelledby="set-h1">
+                <h3 id="set-h1">{{t:settings.display}}</h3>
+                <p class="small muted">{{t:settings.mine}}</p>
+                <div class="set-row">
+                  <b id="set-l1">{{t:settings.lang}}</b>
+                  <div class="set-opts" id="set-lang" role="group" aria-labelledby="set-l1"></div>
+                </div>
+                <div class="set-row">
+                  <b id="set-l2">{{t:look.mode}}</b>
+                  <div class="set-opts" id="set-mode" role="group" aria-labelledby="set-l2"></div>
+                </div>
+                <div class="set-row">
+                  <b id="set-l3">{{t:look.theme}}</b>
+                  <div class="set-opts" id="set-look" role="group" aria-labelledby="set-l3"></div>
+                </div>
+              </section>
+              <section aria-labelledby="set-h2">
+                <h3 id="set-h2">{{t:settings.browser}}</h3>
+                <p class="small muted">{{t:settings.mine}}</p>
+                <div class="set-row">
+                  <label for="me">{{t:page.who}}</label>
+                  <div class="set-opts">
+                    <select id="me"></select>
+                    <span class="muted small">{{t:page.who_note}}</span>
+                  </div>
+                </div>
+                <label class="inline"><input type="checkbox" id="keep-on"> {{t:page.keep}}</label>
+                <div class="egg-ctl"{{EGG_HIDDEN}}>
+                  <label class="inline"><input type="checkbox" id="egg-on"> {{t:egg.label}}</label>
+                  <button type="button" id="egg-run">{{t:egg.run}}</button>
+                </div>
+                <div class="set-opts">
+                  <button type="button" id="set-tour">{{t:settings.tour}}</button>
+                  <button type="button" id="set-diag">{{t:tab.diag}}</button>
+                </div>
+              </section>
+              <section aria-labelledby="set-h3">
+                <h3 id="set-h3">{{t:settings.project}}</h3>
+                <p class="small muted">{{t:settings.all}}</p>
+                <div class="set-opts">
+                  <button type="button" id="set-proj">{{t:settings.project_edit}}</button>
+                  <button type="button" id="set-newproj">{{t:project.add}}</button>
+                </div>
+              </section>
+            </div>
+            <!-- the diagnostics -->
+            <div id="lp-diag" class="tpanel" role="tabpanel" aria-labelledby="tt-diag">
+              <div class="diag-act">
+                <button type="button" id="diag-send">{{t:diag.send}}</button>
+                <button type="button" id="diag-copy">{{t:diag.copy}}</button>
+                <span class="muted small" id="diag-msg" role="status"></span>
+              </div>
+              <pre class="diag" id="diag"></pre>
+            </div>
+          </section>
         </div>
       </div>
-  </div>
-  <section class="card rel-panel" id="relpanel" aria-label="{{t:page.release}}"></section>
-  </aside>
-</div>
-<div class="frame" data-frame="tasks" role="region" aria-label="{{t:tab.items}}">
-  <section class="pane tasks" id="pane-tasks" aria-labelledby="h-items">
-   <div class="tasks-head">
-    <div class="sec-head thead"><span class="glbl" aria-hidden="true">{{t:page.show}}</span><div class="ltabs" role="tablist" aria-label="{{t:page.lists}}"><button type="button" class="ltab" id="tt-items" role="tab" aria-selected="true">{{t:tab.items}} <span class="muted small" id="tt-items-n"></span></button><button type="button" class="ltab" id="tt-inbox" role="tab" aria-selected="false">{{t:tab.inbox}} <span class="muted small" id="tt-inbox-n"></span></button><button type="button" class="ltab" id="tt-log" role="tab" aria-selected="false">{{t:tab.log}} <span class="muted small" id="log-count"></span></button><button type="button" class="ltab" id="tt-tools" role="tab" aria-selected="false">{{t:tab.tools}}</button><button type="button" class="ltab" id="tt-diag" role="tab" aria-selected="false">{{t:tab.diag}}</button></div><div class="fbar" id="fbar" role="group" aria-label="{{t:page.filter_sort}}"><span class="glbl" aria-hidden="true"><span class="ficon"></span>{{t:page.filter}}</span><label class="fdd" for="flt-type" title="{{t:page.filter_type}}"><span class="fdd-k">{{t:field.type}}</span><select id="flt-type"></select></label><label class="fdd" for="flt-st" title="{{t:page.filter_status}}"><span class="fdd-k">{{t:field.status}}</span><select id="flt-st"></select></label><label class="fdd" for="flt-own"><span class="fdd-k">{{t:field.owner}}</span><select id="flt-own"></select></label><label class="fdd" for="flt-sev"><span class="fdd-k">{{t:field.sev}}</span><select id="flt-sev"></select></label><label class="fdd" for="flt-pkg"><span class="fdd-k">{{t:field.pkg}}</span><select id="flt-pkg"></select></label><label class="fdd" for="flt-src"><span class="fdd-k">{{t:field.source}}</span><select id="flt-src"></select></label><button type="button" class="fclear" id="flt-clear" title="{{t:page.clear_tip}}" aria-label="{{t:page.clear_label}}" hidden="">✕ {{t:page.clear}}</button><span class="sgrp" role="group" aria-label="{{t:page.sort_label}}"><span class="glbl" aria-hidden="true"><span class="sicon">⇅</span>{{t:page.sort}}</span><label class="fdd" for="sort" title="{{t:page.sort_tip}}"><select id="sort" aria-label="{{t:page.sort_by}}"></select></label></span></div><div class="tasks-actions"><input type="search" id="q" placeholder="{{t:page.search}}" aria-label="{{t:page.search}}" title="{{t:page.search_tip}}"><button type="button" class="create" id="btn-create" aria-controls="createbox">{{t:form.new}}</button></div><div class="seg" id="view" role="group" aria-label="{{t:page.view}}"></div></div>
-
-    <div class="card ruled" id="createbox" hidden="">
-      <form id="addform" class="list" aria-label="{{t:form.new_label}}">
-        <div class="grid">
-          <label for="f-type">{{t:field.type}}<select id="f-type" name="type"></select></label>
-          <label for="f-rel">{{t:field.release}}<select id="f-rel" name="release"></select></label>
-          <label for="f-sev">{{t:field.sev}}<select id="f-sev" name="sev"></select></label>
-          <label for="f-owner">{{t:field.owner}}<select id="f-owner" name="owner"></select></label>
-        </div>
-        <label for="f-title">{{t:form.title}}<input type="text" id="f-title" name="title" required="" maxlength="200" placeholder="{{t:hint.title_example}}"></label>
-        <label for="f-desc">{{t:field.desc}}<textarea id="f-desc" name="desc" placeholder="{{t:form.desc_example}}"></textarea></label>
-        <details><summary class="small">{{t:form.more}}</summary>
-          <div class="grid" style="margin-top:8px">
-            <label for="f-pkg">{{t:field.pkg}}<select id="f-pkg" name="pkg"></select></label>
-            <label for="f-screen">{{t:field.screen}}<input type="text" id="f-screen" name="screen"></label>
-            <label for="f-device">{{t:hint.device_label}}<input type="text" id="f-device" name="device" placeholder="{{t:hint.device_example}}"></label>
-            <label for="f-source">{{t:field.source}}<select id="f-source" name="source"></select></label>
-            <label for="f-rep">{{t:field.reporters}}<input type="number" id="f-rep" name="reporters" min="1" value="1"></label>
-            <label for="f-due">{{t:field.due}}<input type="date" id="f-due" name="due"></label>
-            <label for="f-labels">{{t:form.labels}}<input type="text" id="f-labels" name="labels" placeholder="{{t:hint.label_example}}"></label>
-          </div>
-        </details>
-        <div class="row">
-          <span class="btn upl">{{t:form.attach}}<input type="file" id="f-files" aria-label="{{t:form.attach}}" multiple="" accept="image/*,video/*,.txt,.pdf"></span>
-          <span class="muted small" id="f-files-n"></span>
-        </div>
-        <div class="row"><button class="primary" type="submit" id="f-submit">{{t:common.save}}</button><button type="button" id="f-cancel">{{t:common.close}}</button></div>
-      </form>
     </div>
-
-    <p class="saved" id="f-result" role="status" aria-live="polite"></p>
-
-   </div>
-    <div id="items"><div class="empty">{{t:common.loading}}</div></div>
-  <section aria-labelledby="h-inbox" id="inbox-sec" class="inbox-panel">
-    <div class="sec-head"><h2 id="h-inbox">{{t:tab.inbox}}</h2><span class="muted small" id="inbox-count"></span></div>
-    <div class="filters inbox-seg" id="inbox-seg" role="group" aria-label="{{t:req.by_state}}"></div><div class="list" id="inbox"></div>
-  </section>
-    <div id="lp-log" class="tpanel" role="tabpanel" aria-labelledby="tt-log"><div class="filters" id="logwho" role="group" aria-label="{{t:log.by_person}}"></div><div id="log" class="log-list"></div></div>
-    <div id="lp-tools" class="tpanel" role="tabpanel" aria-labelledby="tt-tools">
-      <div class="list">
-        <p class="small muted">{{t:export.intro}}</p>
-        <div class="row"><button type="button" class="primary" id="xp-copy">{{t:export.copy_all}}</button><button type="button" id="xp-md">{{t:export.md}}</button><button type="button" id="xp-txt">{{t:export.txt}}</button><button type="button" id="xp-pdf">PDF</button><span class="saved" id="xp-msg" role="status"></span></div>
-        <textarea id="xp-box" hidden="" readonly="" aria-label="{{t:export.box}}" style="min-height:160px"></textarea>
-        <section class="bk" aria-labelledby="bk2-h">
-          <h3 id="bk2-h">{{t:backup.title}}</h3>
-          <p class="small muted">{{t:backup.intro}}</p>
-          <div class="row"><b class="small" id="bk2-sum">{{t:common.loading}}</b></div>
-          <div class="row"><button type="button" class="primary" id="bk2-now">{{t:backup.now}}</button><button type="button" id="bk-json">{{t:backup.json}}</button><button type="button" id="bk-csv">{{t:backup.csv}}</button><span class="btn upl">{{t:backup.from_file}}<input type="file" id="bk2-file" accept=".json,application/json" aria-label="{{t:backup.from_file_label}}"></span><span class="saved" id="bk-msg" role="status"></span></div>
-          <p class="saved" id="bk2-msg" role="status"></p>
-          <div class="bk-diffbox" id="bk2-diff"></div>
-          <div class="bk-list" id="bk2-list"></div>
-        </section>
-        <p class="small muted">{{t:guide.browser.about}}</p>
-        <div class="agent" id="agent-text"></div>
-        <div class="row"><button type="button" id="copy-agent">{{t:guide.copy}}</button><span class="saved" id="copy-ok"></span></div>
-        <p class="small muted">{{t:guide.db.about}}</p>
-        <div class="agent" id="agent-db-text"></div>
-        <div class="row"><button type="button" id="copy-agent-db">{{t:guide.copy}}</button><span class="saved" id="copy-db-ok" role="status"></span></div>
-        <p class="small muted">{{t:tips.title}}</p>
-        <ul class="howto small">
-          <li>{{t:tips.parallel}}</li>
-          <li>{{t:tips.order}}</li>
-          <li>{{t:tips.stale}}</li>
-          <li>{{t:tips.ring}}</li>
-          <li>{{t:tips.claude}}</li>
-          <li>{{t:tips.undo}}</li>
-        </ul>
-      </div>
-    </div>
-    <div id="lp-set" class="tpanel" role="region" aria-labelledby="set-h">
-      <div class="sec-head"><h2 id="set-h">{{t:settings.title}}</h2><button type="button" class="primary" id="set-done">{{t:settings.done}}</button></div>
-      <section aria-labelledby="set-h1"><h3 id="set-h1">{{t:settings.display}}</h3><p class="small muted">{{t:settings.mine}}</p>
-        <div class="set-row"><b id="set-l1">{{t:settings.lang}}</b><div class="set-opts" id="set-lang" role="group" aria-labelledby="set-l1"></div></div>
-        <div class="set-row"><b id="set-l2">{{t:look.mode}}</b><div class="set-opts" id="set-mode" role="group" aria-labelledby="set-l2"></div></div>
-        <div class="set-row"><b id="set-l3">{{t:look.theme}}</b><div class="set-opts" id="set-look" role="group" aria-labelledby="set-l3"></div></div>
-      </section>
-      <section aria-labelledby="set-h2"><h3 id="set-h2">{{t:settings.browser}}</h3><p class="small muted">{{t:settings.mine}}</p>
-        <div class="set-row"><label for="me">{{t:page.who}}</label><div class="set-opts"><select id="me"></select><span class="muted small">{{t:page.who_note}}</span></div></div>
-        <label class="inline"><input type="checkbox" id="keep-on"> {{t:page.keep}}</label>
-        <div class="egg-ctl"{{EGG_HIDDEN}}><label class="inline"><input type="checkbox" id="egg-on"> {{t:egg.label}}</label><button type="button" id="egg-run">{{t:egg.run}}</button></div>
-        <div class="set-opts"><button type="button" id="set-tour">{{t:settings.tour}}</button><button type="button" id="set-diag">{{t:tab.diag}}</button></div>
-      </section>
-      <section aria-labelledby="set-h3"><h3 id="set-h3">{{t:settings.project}}</h3><p class="small muted">{{t:settings.all}}</p>
-        <div class="set-opts"><button type="button" id="set-proj">{{t:settings.project_edit}}</button><button type="button" id="set-newproj">{{t:project.add}}</button></div>
-      </section>
-    </div>
-    <div id="lp-diag" class="tpanel" role="tabpanel" aria-labelledby="tt-diag"><div class="diag-act"><button type="button" id="diag-send">{{t:diag.send}}</button><button type="button" id="diag-copy">{{t:diag.copy}}</button><span class="muted small" id="diag-msg" role="status"></span></div><pre class="diag" id="diag"></pre></div>
-
-  </section>
-</div>
-  </div></div>
-</main>
+  </main>
 </div>
 <script id="app">
 (function(){

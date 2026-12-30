@@ -6,52 +6,52 @@ var flushBusy = false;
 var flushDue = null;
 var flushTicks = 0;
 function pendingWrites() {
-  var l = readUnsaved();
+  var local = readUnsaved();
   var out = [];
-  var t = Date.now();
+  var now = Date.now();
   ['projects', 'releases', 'items', 'log'].forEach(function (col) {
     if (!isConfirmed[col]) {
       return;
     }
     var base = {};
-    (liveDocs[col] || []).forEach(function (d) {
-      base[d.id] = d;
+    (liveDocs[col] || []).forEach(function (doc) {
+      base[doc.id] = doc;
     });
-    var m = l[col] || {};
-    Object.keys(m).forEach(function (id) {
-      var e = m[id];
+    var waiting = local[col] || {};
+    Object.keys(waiting).forEach(function (id) {
+      var edit = waiting[id];
       var cur = base[id];
-      if (t - (e.t || 0) < 20000 || stuck[col + '/' + id] || isDeleting(col, id)) {
+      if (now - (edit.t || 0) < 20000 || stuck[col + '/' + id] || isDeleting(col, id)) {
         return;
       }
       if (!cur) {
-        if (e.n && !e.in && !e.s['*']) {
-          out.push({ col: col, id: id, data: Object.assign({}, e.d), set: true, upto: lastHeldEntryId(e) });
+        if (edit.n && !edit.in && !edit.s['*']) {
+          out.push({ col: col, id: id, data: Object.assign({}, edit.d), set: true, upto: lastHeldEntryId(edit) });
         }
         return;
       }
-      var d = unsaved(e, cur);
-      if (Object.keys(d).length) {
-        out.push({ col: col, id: id, data: d, upto: lastHeldEntryId(e) });
+      var changed = unsaved(edit, cur);
+      if (Object.keys(changed).length) {
+        out.push({ col: col, id: id, data: changed, upto: lastHeldEntryId(edit) });
       }
     });
   });
   return out;
 }
 /* the fields of a local entry that still need saving over the current document: only where nobody else changed that field; text and lists are combined */
-function unsaved(e, cur) {
-  var d = {};
-  Object.keys(e.d).forEach(function (k) {
-    if (k === 'updatedAt' || e.s[k] || isSame(cur[k], e.d[k])) {
+function unsaved(edit, cur) {
+  var changed = {};
+  Object.keys(edit.d).forEach(function (key) {
+    if (key === 'updatedAt' || edit.s[key] || isSame(cur[key], edit.d[key])) {
       return;
     }
-    if (isKnownValue(e, k, cur[k])) {
-      d[k] = e.d[k];
-    } else if (canMerge(k, e.d[k])) {
-      d[k] = mergeField(e, k, cur[k]);
+    if (isKnownValue(edit, key, cur[key])) {
+      changed[key] = edit.d[key];
+    } else if (canMerge(key, edit.d[key])) {
+      changed[key] = mergeField(edit, key, cur[key]);
     }
   });
-  return d;
+  return changed;
 }
 function scheduleFlush(why, ms) {
   clearTimeout(flushDue);
@@ -62,68 +62,68 @@ function scheduleFlush(why, ms) {
     ms == null ? 1500 : ms,
   );
 }
-async function resend(w) {
-  var ref = db.collection(w.col).doc(w.id);
-  var e = (readUnsaved()[w.col] || {})[w.id];
-  if (!e) {
+async function resend(write) {
+  var ref = db.collection(write.col).doc(write.id);
+  var edit = (readUnsaved()[write.col] || {})[write.id];
+  if (!edit) {
     return false;
   }
-  if (w.set) {
-    if (e.s['*']) {
+  if (write.set) {
+    if (edit.s['*']) {
       return false;
     }
-    w.data = Object.assign({}, e.d);
-    delete w.data.id;
-    w.upto = lastHeldEntryId(e);
-    await withTimeout(ref.set(w.data), 15000);
+    write.data = Object.assign({}, edit.d);
+    delete write.data.id;
+    write.upto = lastHeldEntryId(edit);
+    await withTimeout(ref.set(write.data), 15000);
   } else {
-    var sn = await withTimeout(ref.get(), 15000);
-    e = (readUnsaved()[w.col] || {})[w.id];
-    if (!e || !sn.exists || isDeleting(w.col, w.id)) {
+    var snapshot = await withTimeout(ref.get(), 15000);
+    edit = (readUnsaved()[write.col] || {})[write.id];
+    if (!edit || !snapshot.exists || isDeleting(write.col, write.id)) {
       return false;
     }
-    var cur = sn.data();
-    var d = unsaved(e, cur);
-    if (!Object.keys(d).length) {
+    var cur = snapshot.data();
+    var changed = unsaved(edit, cur);
+    if (!Object.keys(changed).length) {
       return false;
     }
-    w.upto = lastHeldEntryId(e);
-    w.data = d;
-    rememberEdit(w.col, w.id, d, cur);
-    readNow(w.col, w.id, cur, Object.keys(d));
-    if (!(Object.keys(d).length === 1 && 'rank' in d)) {
-      d.updatedAt = stampAfter(cur);
+    write.upto = lastHeldEntryId(edit);
+    write.data = changed;
+    rememberEdit(write.col, write.id, changed, cur);
+    readNow(write.col, write.id, cur, Object.keys(changed));
+    if (!(Object.keys(changed).length === 1 && 'rank' in changed)) {
+      changed.updatedAt = stampAfter(cur);
     }
-    await withTimeout(ref.update(d), 15000);
+    await withTimeout(ref.update(changed), 15000);
   }
-  markSaved(w.col, w.id, w.data, w.upto);
+  markSaved(write.col, write.id, write.data, write.upto);
   return true;
 }
 async function flushLocal(why) {
   if (flushBusy || !db || !canWrite) {
     return;
   }
-  var p = pendingWrites();
-  if (!p.length) {
+  var writes = pendingWrites();
+  if (!writes.length) {
     return;
   }
   flushBusy = true;
-  logStep('resending ' + p.length + ' unsaved change(s) (' + why + ')');
+  logStep('resending ' + writes.length + ' unsaved change(s) (' + why + ')');
   var done = 0;
   /* in line with the other writes to the same document: a newer change waits its turn, and what is seen before the answer is not taken for saved */
-  for (var i = 0; i < p.length; i++) {
-    var w = p[i];
+  for (var i = 0; i < writes.length; i++) {
+    var write = writes[i];
     try {
-      if (await inOrder(w.col + '/' + w.id, resend.bind(null, w))) {
+      if (await inOrder(write.col + '/' + write.id, resend.bind(null, write))) {
         done++;
       }
-    } catch (er) {
-      logStep('resend ' + w.col + ' ' + w.id + ' failed: ' + saveFailed(w.col, w.id, er));
-      markRefused(w.col, w.id, w.data, w.upto);
+    } catch (error) {
+      logStep('resend ' + write.col + ' ' + write.id + ' failed: ' + saveFailed(write.col, write.id, error));
+      markRefused(write.col, write.id, write.data, write.upto);
     }
   }
   flushBusy = false;
-  logStep('resent ' + done + '/' + p.length);
+  logStep('resent ' + done + '/' + writes.length);
   if (done) {
     toast(T('alert.resent', { n: done }), 4000);
   }

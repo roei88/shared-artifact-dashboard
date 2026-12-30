@@ -157,15 +157,52 @@ function splitLines(text) {
   text = String(text == null ? '' : text);
   return text === '' ? [] : text.split('\n');
 }
-function rangesAreApart(other, item) {
-  return other.to < item.from || item.to < other.from;
+function rangesAreApart(mine, theirs) {
+  return mine.to < theirs.from || theirs.to < mine.from;
+}
+function sortsBefore(left, right) {
+  return left.join('\n') < right.join('\n');
+}
+// whether a side was written on top of the other: it already holds the lines the other one added
+function holdsAdded(lines, added, baseLines) {
+  var block = '\n' + added.join('\n') + '\n';
+  return (
+    added.join('').trim() !== '' &&
+    ('\n' + lines.join('\n') + '\n').indexOf(block) >= 0 &&
+    ('\n' + baseLines.join('\n') + '\n').indexOf(block) < 0
+  );
+}
+// both changed the same lines: one version of those lines, and the other under it
+function joinConflict(baseLines, mine, theirs) {
+  var from = Math.min(mine.from, theirs.from);
+  var end = Math.max(mine.to, theirs.to);
+  var versionOf = function (change) {
+    return baseLines.slice(from, change.from).concat(change.put, baseLines.slice(change.to, end));
+  };
+  var one = versionOf(mine);
+  var two = versionOf(theirs);
+  var isOneFirst = sortsBefore(one, two);
+  var lines = baseLines.slice(0, from).concat(isOneFirst ? one : two, isOneFirst ? two : one, baseLines.slice(end));
+  return { conflict: true, text: lines.join('\n') };
+}
+// two changes that do not overlap both go in, in the order of the text
+function joinApart(baseLines, mine, theirs) {
+  var isTheirsFirst =
+    theirs.from < mine.from ||
+    (theirs.from === mine.from && theirs.to <= mine.from && (mine.to > mine.from || sortsBefore(theirs.put, mine.put)));
+  var left = isTheirsFirst ? theirs : mine;
+  var right = isTheirsFirst ? mine : theirs;
+  var lines = baseLines.slice(0, left.from);
+  return {
+    text: lines.concat(left.put, baseLines.slice(left.to, right.from), right.put, baseLines.slice(right.to)).join('\n'),
+  };
 }
 // two pages that combine the same two texts must come to the same order, or each takes the other's for something new:
 // by the words, not by whose they are
 function mergeThreeWays(base, mine, theirs) {
   var baseLines = splitLines(base);
-  var other = changedRange(baseLines, splitLines(mine));
-  var item = changedRange(baseLines, splitLines(theirs));
+  var myChange = changedRange(baseLines, splitLines(mine));
+  var theirChange = changedRange(baseLines, splitLines(theirs));
   mine = String(mine);
   theirs = String(theirs);
   if (mine === theirs) {
@@ -177,52 +214,16 @@ function mergeThreeWays(base, mine, theirs) {
   if (theirs === String(base)) {
     return { text: mine };
   }
-  // one side was written on top of the other: it already holds the lines the other one added
-  function holds(text, put) {
-    var joined = '\n' + text.join('\n') + '\n';
-    var head = '\n' + put.join('\n') + '\n';
-    return (
-      put.join('').trim() !== '' && joined.indexOf(head) >= 0 && ('\n' + baseLines.join('\n') + '\n').indexOf(head) < 0
-    );
-  }
-  if (!rangesAreApart(other, item)) {
-    if (holds(splitLines(theirs), other.put)) {
+  if (!rangesAreApart(myChange, theirChange)) {
+    if (holdsAdded(splitLines(theirs), myChange.put, baseLines)) {
       return { text: theirs };
     }
-    if (holds(splitLines(mine), item.put)) {
+    if (holdsAdded(splitLines(mine), theirChange.put, baseLines)) {
       return { text: mine };
     }
   }
-  function first(left, right) {
-    return left.join('\n') < right.join('\n');
+  if (!(myChange.to <= theirChange.from || theirChange.to <= myChange.from)) {
+    return joinConflict(baseLines, myChange, theirChange);
   }
-  // both changed the same lines: one version of those lines, and the other under it
-  if (!(other.to <= item.from || item.to <= other.from)) {
-    var from = Math.min(other.from, item.from);
-    var end = Math.max(other.to, item.to);
-    var part = function (hunk) {
-      return baseLines.slice(from, hunk.from).concat(hunk.put, baseLines.slice(hunk.to, end));
-    };
-    var value = part(other);
-    var second = part(item);
-    var pair = first(value, second);
-    return {
-      conflict: true,
-      text: baseLines
-        .slice(0, from)
-        .concat(pair ? value : second, pair ? second : value, baseLines.slice(end))
-        .join('\n'),
-    };
-  }
-  var yFirst =
-    item.from < other.from ||
-    (item.from === other.from && item.to <= other.from && (other.to > other.from || first(item.put, other.put)));
-  var left = yFirst ? item : other;
-  var right = yFirst ? other : item;
-  return {
-    text: baseLines
-      .slice(0, left.from)
-      .concat(left.put, baseLines.slice(left.to, right.from), right.put, baseLines.slice(right.to))
-      .join('\n'),
-  };
+  return joinApart(baseLines, myChange, theirChange);
 }

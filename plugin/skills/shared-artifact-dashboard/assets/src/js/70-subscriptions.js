@@ -1,44 +1,49 @@
 /* ---------- loading ---------- Listening to the database, and saying what arrived. */
-function applySnap(col, s) {
-  var fc = !!(s.metadata && s.metadata.fromCache);
-  var sn = (snapshotCounts[col] = snapshotCounts[col] || { saved: 0, confirmed: 0, last: '' });
-  if (fc) {
-    sn.saved++;
-  } else if (isConfirmed[col] || !s.metadata || !s.metadata.hasPendingWrites) {
-    sn.confirmed++;
-    sn.last = new Date().toISOString().slice(11, 19);
+// how many answers were saved copies and how many were confirmed, for the diagnostics and for the rules below
+function countSnapshot(col, isCached, metadata) {
+  var count = (snapshotCounts[col] = snapshotCounts[col] || { saved: 0, confirmed: 0, last: '' });
+  if (isCached) {
+    count.saved++;
+  } else if (isConfirmed[col] || !metadata || !metadata.hasPendingWrites) {
+    count.confirmed++;
+    count.last = new Date().toISOString().slice(11, 19);
   }
-  if (fc && !s.docs.length) {
+  return count;
+}
+function applySnap(col, snapshot) {
+  var isCached = !!(snapshot.metadata && snapshot.metadata.fromCache);
+  var count = countSnapshot(col, isCached, snapshot.metadata);
+  if (isCached && !snapshot.docs.length) {
     return;
   } /* an unconfirmed empty answer says nothing */
-  if (fc && (isConfirmed[col] || sn.confirmed)) {
+  if (isCached && (isConfirmed[col] || count.confirmed)) {
     return;
   } /* confirmed data is newer than any saved copy, also after the connection dropped */
   var first = !liveDocs[col];
   var docs;
   try {
-    docs = s.docs.map(function (d) {
-      var o = Object.assign({}, d.data() || {});
-      o.id = d.id;
-      return o;
+    docs = snapshot.docs.map(function (doc) {
+      var data = Object.assign({}, doc.data() || {});
+      data.id = doc.id;
+      return data;
     });
-  } catch (e) {
-    logStep('live ' + col + ' could not be read: ' + (e && e.message));
+  } catch (error) {
+    logStep('live ' + col + ' could not be read: ' + (error && error.message));
     return;
   }
   liveDocs[col] = docs;
-  livePending[col] = !!(s.metadata && s.metadata.hasPendingWrites);
+  livePending[col] = !!(snapshot.metadata && snapshot.metadata.hasPendingWrites);
   /* confirmed: not by this page's own change that is still on its way, not by a reading while nobody's changes arrive, and not by an answer that was on its way when the network went */
   isConfirmed[col] =
-    !fc && !(Date.now() - netGone < 3000) && !subscriptionDead[col] && (!livePending[col] || !!isConfirmed[col]);
-  if (first || !fc) {
-    logStep('live ' + col + ': ' + liveDocs[col].length + (fc ? ' (saved copy)' : ''));
+    !isCached && !(Date.now() - netGone < 3000) && !subscriptionDead[col] && (!livePending[col] || !!isConfirmed[col]);
+  if (first || !isCached) {
+    logStep('live ' + col + ': ' + liveDocs[col].length + (isCached ? ' (saved copy)' : ''));
   }
   if (col === 'items' && loadNote) {
     loadNote = false;
     setStatus(null);
   }
-  if (!fc) {
+  if (!isCached) {
     migrateLocal();
   }
   if (first) {
@@ -50,7 +55,7 @@ function applySnap(col, s) {
     restoreAfterFirstData();
   }
   updateSyncState();
-  if (!fc) {
+  if (!isCached) {
     if (col === 'items') {
       scheduleTwinRepair();
     }
@@ -61,16 +66,16 @@ function applySnap(col, s) {
   }
 }
 async function loadBoard() {
-  var st = null;
+  var state = null;
   if (perms) {
     try {
-      st = await withTimeout(perms.state('db'), 4000);
-    } catch (e) {
-      st = 'unknown';
+      state = await withTimeout(perms.state('db'), 4000);
+    } catch (error) {
+      state = 'unknown';
     }
-    logStep('permission db: ' + st);
+    logStep('permission db: ' + state);
   }
-  if (st === 'denied') {
+  if (state === 'denied') {
     dropCache();
     setStatus(T('load.blocked'), T('load.blocked_hint'));
     return;
@@ -78,12 +83,12 @@ async function loadBoard() {
   var asked = dropCount;
   ['items', 'releases', 'log', 'projects'].forEach(function (col) {
     withTimeout(db.collection(col).get(), 15000).then(
-      function (s) {
-        logStep('get ' + col + ': ' + s.size);
-        acceptSnapshot(col, s, asked);
+      function (snapshot) {
+        logStep('get ' + col + ': ' + snapshot.size);
+        acceptSnapshot(col, snapshot, asked);
       },
-      function (e) {
-        logStep('get ' + col + ': ' + ((e && e.code) || 'error'));
+      function (error) {
+        logStep('get ' + col + ': ' + ((error && error.code) || 'error'));
         if (!cacheShown && !liveDocs.items && col === 'items') {
           loadNote = true;
           setStatus(T('load.failed'), T('load.failed_hint', { owner_name: CONFIG.ownerName }));
@@ -100,19 +105,19 @@ var subscribeAttempts = {};
 var subTimer = {};
 var subscriptionDead = {};
 var FINAL = /^(invalid_argument|revoked|not_granted|capability_|transform_error)/;
-function subscribe(col, n) {
-  subscribeAttempts[col] = n;
+function subscribe(col, attempt) {
+  subscribeAttempts[col] = attempt;
   subscriptionDead[col] = 0;
   clearTimeout(subTimer[col]);
   subTimer[col] = null;
   try {
-    db.collection(col).onSnapshot(function (s) {
-      if (!(s.metadata && s.metadata.fromCache)) {
+    db.collection(col).onSnapshot(function (snapshot) {
+      if (!(snapshot.metadata && snapshot.metadata.fromCache)) {
         subscribeAttempts[col] = 0;
       }
-      applySnap(col, s);
+      applySnap(col, snapshot);
       /* it began with this page's own change, and perhaps nothing follows: ask */
-      if (!(s.metadata && s.metadata.fromCache) && !isConfirmed[col]) {
+      if (!(snapshot.metadata && snapshot.metadata.fromCache) && !isConfirmed[col]) {
         clearTimeout(resubscribeTimers[col]);
         resubscribeTimers[col] = setTimeout(function () {
           if (!isConfirmed[col]) {
@@ -121,26 +126,26 @@ function subscribe(col, n) {
         }, 2000);
       }
     }, ended);
-  } catch (e) {
-    ended(e);
+  } catch (error) {
+    ended(error);
   }
-  function ended(e) {
-    var c = (e && e.code) || 'error';
-    logStep('live ' + col + ' error: ' + c);
-    if (c === 'revoked') {
+  function ended(error) {
+    var code = (error && error.code) || 'error';
+    logStep('live ' + col + ' error: ' + code);
+    if (code === 'revoked') {
       dropCache();
     }
     isConfirmed[col] = false;
     subscriptionDead[col] = 1;
-    if (!FINAL.test(c)) {
-      var k = subscribeAttempts[col] || 0;
-      var d = Math.min(30000, 2000 * Math.pow(2, k)) + Math.floor(Math.random() * 1000);
+    if (!FINAL.test(code)) {
+      var tries = subscribeAttempts[col] || 0;
+      var wait = Math.min(30000, 2000 * Math.pow(2, tries)) + Math.floor(Math.random() * 1000);
       clearTimeout(subTimer[col]);
       subTimer[col] = setTimeout(function () {
         subTimer[col] = null;
-        logStep('live ' + col + ' resubscribe #' + (k + 1));
-        subscribe(col, k + 1);
-      }, d);
+        logStep('live ' + col + ' resubscribe #' + (tries + 1));
+        subscribe(col, tries + 1);
+      }, wait);
     }
   }
 }
@@ -166,12 +171,12 @@ document.addEventListener('visibilitychange', function () {
 var resubscribeTimers = {};
 var netGone = 0;
 var dropCount = 0;
-function acceptSnapshot(col, s, d) {
+function acceptSnapshot(col, snapshot, askedDrop) {
   if (!isConfirmed[col]) {
-    applySnap(col, d === dropCount ? s : { docs: s.docs, metadata: { fromCache: true } });
+    applySnap(col, askedDrop === dropCount ? snapshot : { docs: snapshot.docs, metadata: { fromCache: true } });
   }
 }
-function readAgain(col, n, cached) {
+function readAgain(col, attempt, cached) {
   clearTimeout(resubscribeTimers[col]);
   if (subscriptionDead[col]) {
     subscribe(col, 0);
@@ -183,17 +188,17 @@ function readAgain(col, n, cached) {
       resubscribeTimers[col] = setTimeout(
         function () {
           if (!isConfirmed[col]) {
-            readAgain(col, n + 1, cached);
+            readAgain(col, attempt + 1, cached);
           }
         },
-        navigator.onLine === false ? 30000 : Math.min(30000, 2000 * (n + 1)),
+        navigator.onLine === false ? 30000 : Math.min(30000, 2000 * (attempt + 1)),
       );
     }
   }
   var asked = dropCount;
   withTimeout(db.collection(col).get(), 15000).then(
-    function (s) {
-      acceptSnapshot(col, s, asked);
+    function (snapshot) {
+      acceptSnapshot(col, snapshot, asked);
       if (asked !== dropCount) {
         return;
       }
@@ -201,10 +206,10 @@ function readAgain(col, n, cached) {
         again();
       }
     },
-    function (e) {
-      var c = (e && e.code) || 'error';
-      logStep('get ' + col + ': ' + c);
-      if (asked === dropCount && !FINAL.test(c)) {
+    function (error) {
+      var code = (error && error.code) || 'error';
+      logStep('get ' + col + ': ' + code);
+      if (asked === dropCount && !FINAL.test(code)) {
         again();
       }
     },

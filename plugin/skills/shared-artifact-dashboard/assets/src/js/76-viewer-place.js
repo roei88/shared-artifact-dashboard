@@ -17,18 +17,18 @@ var FORM = [
   'f-labels',
 ];
 function uiState() {
-  var sc = {};
-  var cb = $('createbox');
-  var f = null;
-  Array.prototype.forEach.call(document.querySelectorAll('#items .col-b'), function (b) {
+  var scrolls = {};
+  var createBox = $('createbox');
+  var form = null;
+  Array.prototype.forEach.call(document.querySelectorAll('column'), function (b) {
     if (b.scrollTop) {
-      sc[b.dataset.col] = b.scrollTop;
+      scrolls[b.dataset.col] = b.scrollTop;
     }
   });
-  if (cb && !cb.hidden) {
-    f = { rel: $('f-rel').value, v: {} };
-    FORM.forEach(function (k) {
-      f.v[k] = $(k).value;
+  if (createBox && !createBox.hidden) {
+    form = { rel: $('f-rel').value, v: {} };
+    FORM.forEach(function (id) {
+      form.v[id] = $(id).value;
     });
   }
   return {
@@ -41,75 +41,75 @@ function uiState() {
     xf: extraFilters,
     query: query,
     tt: $('pane-tasks').dataset.tt || 'items',
-    open: Object.keys(openDetails).filter(function (k) {
-      return openDetails[k];
+    open: Object.keys(openDetails).filter(function (id) {
+      return openDetails[id];
     }),
     unf: window.__ciUnf || {},
     float: floatId,
-    cols: sc,
-    form: f,
+    cols: scrolls,
+    form: form,
   };
 }
-function restoreUi(d) {
-  if (!d || d.v !== 1) {
+function restoreUi(state) {
+  if (!state || state.v !== 1) {
     return;
   }
-  if (d.selRel) {
-    selectedRelease = d.selRel;
+  if (state.selRel) {
+    selectedRelease = state.selRel;
   }
-  if (/^(open|review|done|all|archive)$/.test(d.filter || '')) {
-    filter = d.filter;
+  if (/^(open|review|done|all|archive)$/.test(state.filter || '')) {
+    filter = state.filter;
   }
-  special = d.special || '';
-  typeFilter = TYPE_LABELS[d.type] ? d.type : '';
-  if (d.xf) {
-    ['own', 'sev', 'pkg', 'src'].forEach(function (k) {
-      extraFilters[k] = String(d.xf[k] || '');
+  special = state.special || '';
+  typeFilter = TYPE_LABELS[state.type] ? state.type : '';
+  if (state.xf) {
+    ['own', 'sev', 'pkg', 'src'].forEach(function (name) {
+      extraFilters[name] = String(state.xf[name] || '');
     });
   }
-  if (d.query) {
-    query = String(d.query);
+  if (state.query) {
+    query = String(state.query);
     $('q').value = query;
   }
-  (d.open || []).forEach(function (k) {
-    openDetails[k] = true;
+  (state.open || []).forEach(function (id) {
+    openDetails[id] = true;
   });
-  window.__ciUnf = Object.assign({}, d.unf);
-  if (/^(items|inbox|log|tools|diag|set)$/.test(d.tt || '')) {
-    setTasksTab(d.tt);
+  window.__ciUnf = Object.assign({}, state.unf);
+  if (/^(items|inbox|log|tools|diag|set)$/.test(state.tt || '')) {
+    setTasksTab(state.tt);
   }
-  stateToRestore = d;
+  stateToRestore = state;
   logStep('view restored after a page update');
 }
 function restoreAfterFirstData() {
   if (!stateToRestore || !liveDocs.items || !liveDocs.releases) {
     return;
   }
-  var d = stateToRestore;
+  var state = stateToRestore;
   stateToRestore = null;
-  if (d.form) {
+  if (state.form) {
     $('createbox').hidden = false;
-    fillSelect($('f-rel'), releaseChoices(), d.form.rel || releaseForNewTask());
-    FORM.forEach(function (k) {
-      if (d.form.v && d.form.v[k] != null) {
-        $(k).value = d.form.v[k];
+    fillSelect($('f-rel'), releaseChoices(), state.form.rel || releaseForNewTask());
+    FORM.forEach(function (id) {
+      if (state.form.v && state.form.v[id] != null) {
+        $(id).value = state.form.v[id];
       }
     });
   }
   if (
-    d.float &&
-    items.some(function (x) {
-      return x.id === d.float;
+    state.float &&
+    items.some(function (item) {
+      return item.id === state.float;
     })
   ) {
-    floatId = d.float;
+    floatId = state.float;
     renderTaskWindow(true);
   }
   /* last: the open form makes the columns shorter, and an earlier scroll is cut to the old height */
-  Object.keys(d.cols || {}).forEach(function (k) {
-    var b = document.querySelector('#items .col-b[data-col="' + k + '"]');
-    if (b) {
-      b.scrollTop = d.cols[k];
+  Object.keys(state.cols || {}).forEach(function (name) {
+    var column = document.querySelector('#items .col-b[data-col="' + name + '"]');
+    if (column) {
+      column.scrollTop = state.cols[name];
     }
   });
 }

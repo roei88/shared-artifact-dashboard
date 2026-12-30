@@ -1,11 +1,11 @@
 /* Starting the board. */
 /* what came along with a change of language goes before what claude.ai hands over, which can be empty or older */
-async function startBoard(d) {
+async function startBoard(carried) {
   if (started) {
     return;
   }
   started = true;
-  restoreUi(carriedState ? carriedState.ui : d);
+  restoreUi(carriedState ? carriedState.ui : carried);
   if (CACHE.items.length) {
     cacheShown = true;
     refresh();
@@ -34,116 +34,129 @@ async function startBoard(d) {
   }
   try {
     perms = await withTimeout(window.claude.use('permissions'), 3000);
-  } catch (e) {
+  } catch (error) {
     perms = null;
   }
   loadBoard();
+  useDownloads();
+  useAssets();
+  startMirror();
+  useViewer();
+}
+function useDownloads() {
   window.claude.use('downloads').then(function (api) {
     downloadsApi = api;
     logStep('use downloads: ' + (api ? 'ok' : 'null'));
   });
-  window.claude.use('assets').then(function (a) {
-    assets = a;
-    logStep('use assets: ' + (a ? 'ok' : 'null'));
-    if (!a || !a.list) {
-      return;
+}
+// whether the browser already lets the page reach its storage, only for the diagnostics
+function logStorageAccess() {
+  try {
+    if (document.hasStorageAccess) {
+      document.hasStorageAccess().then(
+        function (allowed) {
+          logStep('storage access at load: ' + allowed);
+        },
+        function () {
+          logStep('storage access at load: error');
+        },
+      );
+    } else {
+      logStep('storage access at load: n/a');
     }
-    try {
-      if (document.hasStorageAccess) {
-        document.hasStorageAccess().then(
-          function (v) {
-            logStep('storage access at load: ' + v);
-          },
-          function () {
-            logStep('storage access at load: error');
-          },
-        );
-      } else {
-        logStep('storage access at load: n/a');
+  } catch (error) {}
+}
+// where each file is served from; when that differs from /_blob/<id>, the page is drawn again with the given addresses
+function takeAssetList(answer) {
+  var count = 0;
+  var diff = 0;
+  var form = '';
+  ((answer && answer.assets) || []).forEach(function (asset) {
+    if (asset && asset.id && asset.url) {
+      assetUrl[asset.id] = asset.url;
+      count++;
+      if (asset.url !== '/_blob/' + asset.id) {
+        diff++;
       }
-    } catch (e) {}
-    a.list().then(
-      function (r) {
-        var n = 0;
-        var diff = 0;
-        var form = '';
-        ((r && r.assets) || []).forEach(function (x) {
-          if (x && x.id && x.url) {
-            assetUrl[x.id] = x.url;
-            n++;
-            if (x.url !== '/_blob/' + x.id) {
-              diff++;
-            }
-            if (!form) {
-              form = String(x.url).split(x.id).join('<id>').slice(0, 120);
-            }
-          }
-        });
-        logStep('assets list: ' + n + ' urls (' + diff + ' differ from /_blob/<id>), form ' + form);
-        if (diff) {
-          blobProbed = {};
-          blobProbeN = 0;
-          renderAll();
-        }
-      },
-      function (e) {
-        logStep('assets list failed: ' + ((e && e.code) || 'error'));
-      },
-    );
+      if (!form) {
+        form = String(asset.url).split(asset.id).join('<id>').slice(0, 120);
+      }
+    }
   });
-  startMirror();
-  window.claude.use('user').then(async function (u) {
-    if (!u) {
+  logStep('assets list: ' + count + ' urls (' + diff + ' differ from /_blob/<id>), form ' + form);
+  if (diff) {
+    blobProbed = {};
+    blobProbeN = 0;
+    renderAll();
+  }
+}
+function useAssets() {
+  window.claude.use('assets').then(function (api) {
+    assets = api;
+    logStep('use assets: ' + (api ? 'ok' : 'null'));
+    if (!api || !api.list) {
+      return;
+    }
+    logStorageAccess();
+    api.list().then(takeAssetList, function (error) {
+      logStep('assets list failed: ' + ((error && error.code) || 'error'));
+    });
+  });
+}
+// who looks at the board, for "me", and whether they may write
+function useViewer() {
+  window.claude.use('user').then(async function (user) {
+    if (!user) {
       return;
     }
     try {
-      myId = await u.id();
-    } catch (e) {}
+      myId = await user.id();
+    } catch (error) {}
     if (!viewerKey()) {
-      var k = '';
+      var key = '';
       try {
-        if (await u.isOwner()) {
-          k = CONFIG.ownerKey;
+        if (await user.isOwner()) {
+          key = CONFIG.ownerKey;
         } else {
-          k = USER_IDS[myId] || '';
+          key = USER_IDS[myId] || '';
         }
-      } catch (e) {}
-      if (k) {
-        saveSetting('me', k);
-        $('me').value = k;
+      } catch (error) {}
+      if (key) {
+        saveSetting('me', key);
+        $('me').value = key;
         renderInbox();
       }
     }
     try {
-      var c = await u.can('data.write');
-      logStep('can write: ' + c);
-      if (c === false) {
+      var allowed = await user.can('data.write');
+      logStep('can write: ' + allowed);
+      if (allowed === false) {
         canWrite = false;
         showSyncState(T('load.view_only'));
       }
-    } catch (e) {}
+    } catch (error) {}
   });
 }
 (function () {
-  var h = null;
+  var hot = null;
   try {
-    h = window.claude && window.claude.hot;
-  } catch (e) {}
-  if (h && h.snapshot) {
+    hot = window.claude && window.claude.hot;
+  } catch (error) {}
+  if (hot && hot.snapshot) {
     try {
-      h.snapshot(uiState);
-    } catch (e) {}
+      hot.snapshot(uiState);
+    } catch (error) {}
   }
-  if (h && h.ready) {
+  if (hot && hot.ready) {
     try {
-      h.ready(function (d) {
-        startBoard(d);
+      hot.ready(function (carried) {
+        startBoard(carried);
       });
-    } catch (e) {}
+    } catch (error) {}
     setTimeout(function () {
       startBoard();
     }, 4000);
   } else {
-    startBoard(h && h.data);
+    startBoard(hot && hot.data);
   }
 })();

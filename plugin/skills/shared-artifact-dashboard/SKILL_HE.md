@@ -71,7 +71,7 @@
 
 ## קבצים
 
-- `scripts/board_write.py` (list, plan, verify), `board_config.py` (משותף), `build_board.py`, `validate_data.py` (כל הנתונים של לוח מול הכללים שלו), `verify_live.py` (הדף שפורסם = הבנייה שלך), `import_board.py` (מעתיק את הנתונים של לוח אחד ללוח חדש), `patch_util.py`.
+- `scripts/board_write.py` (plan, verify), `board_config.py` (משותף), `build_board.py`, `validate_data.py` (כל הנתונים של לוח מול הכללים שלו), `verify_live.py` (הדף שפורסם = הבנייה שלך), `import_board.py` (מעתיק את הנתונים של לוח אחד ללוח חדש), `patch_util.py`.
 - `scripts/test_board.js` (הבדיקות עצמן ב-`board_tests/`, קובץ לכל נושא), `run_queue.js` (מריץ את הבדיקות שלו זו לצד זו), `measure_layout.js`, `board_browser.js` (Chrome עם מאגר מדומה).
 - `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`, `moving.md`, `easter-eggs.md`.
 - `assets/`: `src/` (הדף, העיצוב והקוד), `languages.json` (שמות וכיוונים), `lang/` (כל טקסט של הלוח, קובץ לכל שפה), הגדרות הדוגמה, `sample-data/` (מומצא).

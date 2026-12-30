@@ -1,5 +1,5 @@
-/* Texts that were typed and overtaken by someone else: kept, and shown above the list. */
-/* texts that could not be saved because their task was deleted: a line each, until the task comes back or the person throws the text away */
+// Texts that could not be saved because their task was deleted: a line for each above the list, until the task
+// comes back or the person throws the text away.
 var keptTextSignature = '';
 var keptTextBox = el('div', 'aside-box');
 keptTextBox.id = 'aside';

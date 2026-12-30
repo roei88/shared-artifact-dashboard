@@ -10,7 +10,7 @@ The build takes every text from `assets/lang/<lang>.json`; `lang` is a config fi
 
 The page holds the languages that the config names in `languages` (`en` and `he` when it is missing) and `lang`, the one it opens in. `TEXTS` in `10-language.js` has English in full and of the others only what differs; `languageIndex` is the number of the viewer's language, 0 is the board's own. For another language the markup is filled again from its `{{t:key}}`. A choice, by the button beside the settings (`63-language-button.js`) or in the settings, is kept in the browser and loads the page again; drafts and unsent edits come along in `history.state`, never in `window.name`, which any site can set. Labels of packages, sources and hints that were left to the defaults turn too; what the config says in its own words stays. What a person saves, also a log entry, stays in the language they read the board in.
 
-No side is fixed in the source: use `inset-inline-*`, `padding-inline`, `border-inline-*`, `text-align:start`. Where CSS has no such form, use `var(--start)` and `var(--end)` (`left` or `right`); in JS, `RTL` is the direction and `sideOf(rect)` gives the distance for a floating panel. To compare a saved name with "not named", use `realName()`: it knows the wording of every language.
+No side is fixed in the source: use `inset-inline-*`, `padding-inline`, `border-inline-*`, `text-align:start`. Where CSS has no such form, use `var(--start)` and `var(--end)` (`left` or `right`); in JS, `RTL` is the direction and `distanceFromSide(rect)` gives the distance for a floating panel. To compare a saved name with "not named", use `realName()`: it knows the wording of every language.
 
 ### Translating
 
@@ -24,7 +24,7 @@ Each whole language adds 25 to 60 KB to a page that offers it, so a board names 
 
 ### Adding a feature
 
-1. Give it its own source file, `js/NN-name.js` and if needed `css/NN-name.css`. The number sets where it is joined; a later CSS rule wins over an earlier one of the same weight. Change an existing rule where it stands instead of adding a second one lower down.
+1. Give it its own source file, `js/NN-name.js` and if needed `css/NN-name.css`. The number sets where it is joined; a later CSS rule wins over an earlier one of the same weight. Change an existing rule where it stands instead of adding a second one lower down. Write it by the standards of `docs/development.md` in the repository (`//` comments, one statement on a line) and run `npm run lint` there.
 2. If a board can do without it, make it optional: a config field with a default in `DEFAULTS` that leaves it out, a line in `OPTIONAL`, and a `.off` file with the few empty functions the rest of the page calls.
 3. No text that people see stands in the source. It gets a key in `assets/lang/en.json` and `assets/lang/he.json`; `node tools/sync_languages.js` makes an empty place in the others, and the source says `T('key')`, `T('key',{name:code})` or, in `page.html`, `{{t:key}}`. `{name}` in the text marks where the value goes. For a count, write `key.one` and `key.other` in English and call `T('key',{n:count})`; other languages may need more forms (`few`, `many`...), and `node tools/sync_languages.js` makes a place for each. The key is always a fixed string: the build checks that each has a text, and leaves out the texts of parts that the board does not use.
 4. Create elements with `el(tag, class, text)`; it also sets `type="button"`.
@@ -61,7 +61,7 @@ The look "fields" asks Google Fonts for Assistant and Secular One; "editor" uses
 - `createItem()` takes the highest number over items, unsaved items and the log. Only the log remembers a deleted task, so the first task after the page opened waits for it, 4 seconds at most. If two were created at the same moment, `fixNumbers()` on the page that created one of them moves the later one. That page may be gone, or the writer may be a script: `scheduleTwinRepair()` on any open page does it after 14 to 24 seconds, only when one of the two is from the last week.
 - `releaseIdOf()` says which version a task is shown under. A task whose version is not there (deleted while someone else added the task) is shown under "No release"; the document keeps the old id until someone picks a version.
 - A refresh draws all tasks again, about 0.15 s for 500 tasks and 2,000 log entries. `scheduleRefresh()` waits three times what the last refresh took (2 s at most), so a burst of changes does not freeze the page.
-- `createCard()` makes the fields of a card when it opens (`fill()`). Do not count on `e-<field>-<id>` in a closed card.
+- `createCard()` makes the fields of a card when it opens (`fillDetails()`). Do not count on `e-<field>-<id>` in a closed card.
 - `stampAfter()` keeps `updatedAt` after the time already in the document.
 
 ## Backups

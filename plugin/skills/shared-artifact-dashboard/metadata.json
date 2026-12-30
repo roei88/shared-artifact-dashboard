@@ -6,7 +6,7 @@
   "display_name": { "he": "לוח משימות משותף", "en": "Shared Artifact Board" },
   "display_description": {
     "he": "לוח משימות, באגים וגרסאות לצוות קטן, בעברית או באנגלית, בתוך Artifact אחד של קלוד, עם עדכון חי ועדכון משימות בטוח מקלוד.",
-    "en": "A task, bug and release board for a small team in one Claude Artifact, in English or right-to-left Hebrew, live for everyone, with safe ticket updates from Claude."
+    "en": "A task, bug and release board for a small team in one Claude Artifact, in English or right-to-left Hebrew (22 more languages await translation), live for everyone, with safe ticket updates from Claude."
   },
   "supported_agents": ["claude-code"]
 }

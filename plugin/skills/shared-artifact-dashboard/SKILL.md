@@ -1,6 +1,6 @@
 ---
 name: shared-artifact-dashboard
-description: Builds and runs a task board, kanban, bug and release tracker as one shared claude.ai Artifact with its own database, in English or right-to-left Hebrew. Use when someone asks to make a new shared board, to change one, to fix publish issues, or to read and update its tickets. Also triggers on requests in Hebrew such as לוח משימות, לוח קנבן, מעקב באגים, ניהול גרסאות, טיקטים. Do NOT use for a team that already works in an issue tracker everyone can use, for people who must edit without a Claude account, or where per-task permissions, notifications or a public API are needed.
+description: Builds and runs a task board, kanban, bug and release tracker as one shared claude.ai Artifact with its own database, in English or right-to-left Hebrew (22 more languages show English until translated, and are offered only when the config names them). Use when someone asks to make a new shared board, to change one, to fix publish issues, or to read and update its tickets. Also triggers on requests in Hebrew such as לוח משימות, לוח קנבן, מעקב באגים, ניהול גרסאות, טיקטים. Do NOT use for a team that already works in an issue tracker everyone can use, for people who must edit without a Claude account, or where per-task permissions, notifications or a public API are needed.
 license: PolyForm-Noncommercial-1.0.0
 compatibility: Python 3.9+ (tested on 3.9) for the scripts; Node 22+ and Chrome, Edge or Chromium for the page tests. Needs tools that read and write an artifact's database and publish artifacts.
 version: 0.1.2
@@ -79,7 +79,7 @@ Read `references/pitfalls.md` before touching data code, menus, forms or layout,
 
 ## Files
 
-- `scripts/board_write.py` (list, plan, verify), `board_config.py` (shared), `build_board.py`, `validate_data.py` (a whole board's data against its rules), `verify_live.py` (published page = your build), `import_board.py` (copies the data of one board into a new one), `patch_util.py`.
+- `scripts/board_write.py` (plan, verify), `board_config.py` (shared), `build_board.py`, `validate_data.py` (a whole board's data against its rules), `verify_live.py` (published page = your build), `import_board.py` (copies the data of one board into a new one), `patch_util.py`.
 - `scripts/test_board.js` (the tests are in `board_tests/`, a file for each subject), `run_queue.js` (runs its tests side by side), `measure_layout.js`, `board_browser.js` (Chrome with a pretend database).
 - `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`, `moving.md`, `easter-eggs.md`.
 - `assets/`: `src/` (the page, styles and code), `languages.json` (names and directions), `lang/` (every text of the board, one file per language), the example configs, `sample-data/` (invented).

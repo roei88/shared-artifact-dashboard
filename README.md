@@ -1,6 +1,6 @@
 # shared-artifact-dashboard
 
-A shared task board for a small team, inside one claude.ai Artifact. Claude builds it for you and keeps its tickets up to date. The board itself is in English or Hebrew.
+A shared task board for a small team, inside one claude.ai Artifact. Claude builds it for you and keeps its tickets up to date. The board itself is in English or Hebrew. 22 more languages have a place: they show English until someone translates them, and are offered only when the config names them.
 
 ### [Try the live demo](https://roei88.github.io/shared-artifact-dashboard/)
 
@@ -59,7 +59,7 @@ Everything is stored in your own artifact, with a copy in each viewer's browser.
 
 ## More
 
-[Details, limits and troubleshooting](docs/details.md) · [Contributing](CONTRIBUTING.md) · [What is new, with pictures](docs/releases/0.1.2.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
+[Details, limits and troubleshooting](docs/details.md) · [Working on the code](docs/development.md) · [Contributing](CONTRIBUTING.md) · [What is new, with pictures](docs/releases/0.1.2.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
 
 ## License
 

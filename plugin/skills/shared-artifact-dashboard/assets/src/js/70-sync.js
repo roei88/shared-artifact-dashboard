@@ -50,7 +50,7 @@
     var first=!live[col],docs;try{docs=s.docs.map(function(d){var o=Object.assign({},d.data()||{});o.id=d.id;return o})}catch(e){step('live '+col+' could not be read: '+(e&&e.message));return}
     live[col]=docs;livePending[col]=!!(s.metadata&&s.metadata.hasPendingWrites);
     /* confirmed: not by this page's own change that is still on its way, not by a reading while nobody's changes arrive, and not by an answer that was on its way when the network went */
-    liveFresh[col]=!fc&&!netGone&&!subDead[col]&&(!livePending[col]||!!liveFresh[col]);
+    liveFresh[col]=!fc&&!(Date.now()-netGone<3000)&&!subDead[col]&&(!livePending[col]||!!liveFresh[col]);
     if(first||!fc)step('live '+col+': '+live[col].length+(fc?' (saved copy)':''));
     if(col==='items'&&loadNote){loadNote=false;setStatus(null)}
     if(!fc)migrateLocal();if(first)refresh();else scheduleRefresh();if(first)afterFirst();updateSyncState();if(!fc){if(col==='items')settleTwins();scheduleFlush('confirmed data');saveCache();clearTimeout(bkDue);bkDue=setTimeout(dailyBackup,8000)}
@@ -59,8 +59,8 @@
     var st=null;
     if(perms){try{st=await withTimeout(perms.state('db'),4000)}catch(e){st='unknown'}step('permission db: '+st)}
     if(st==='denied'){dropCache();setStatus(T('load.blocked'),T('load.blocked_hint'));return}
-    ['items','releases','log','projects'].forEach(function(col){
-      withTimeout(db.collection(col).get(),15000).then(function(s){step('get '+col+': '+s.size);if(!liveFresh[col])applySnap(col,s)},function(e){step('get '+col+': '+((e&&e.code)||'error'));
+    var asked=drops;['items','releases','log','projects'].forEach(function(col){
+      withTimeout(db.collection(col).get(),15000).then(function(s){step('get '+col+': '+s.size);answered(col,s,asked)},function(e){step('get '+col+': '+((e&&e.code)||'error'));
         if(!cacheShown&&!live.items&&col==='items'){loadNote=true;setStatus(T('load.failed'),T('load.failed_hint',{owner_name:'{{j:OWNER_NAME}}'}))}});
       sub(col,0);
     });
@@ -76,14 +76,17 @@
   function resubNow(why){scheduleFlush(why,3000);Object.keys(subTimer).forEach(function(col){if(subTimer[col]){clearTimeout(subTimer[col]);subTimer[col]=null;step('live '+col+' resubscribe now ('+why+')');sub(col,subN[col]||0)}})}
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')resubNow('tab visible')});
   /* claude.ai may say nothing while the network is gone (its contract), so the device is asked: offline, what is shown is a saved copy; back online, each collection is read until the answer is confirmed. For one that was never confirmed, perhaps too large to read whole, ten saved copies are enough */
-  var reTimer={},netGone=false;   /* from the event, not navigator.onLine: that is false on some devices that are connected */
+  /* netGone: when the event said the network is gone. For 3 seconds an answer can still be one that was on its way; what the subscription brings later is real, also on a device that says "offline" although it is connected.
+     drops: an answer to a reading that was asked before the last drop is shown at most as a saved copy */
+  var reTimer={},netGone=0,drops=0;
+  function answered(col,s,d){if(!liveFresh[col])applySnap(col,d===drops?s:{docs:s.docs,metadata:{fromCache:true}})}
   function reread(col,n,cached){clearTimeout(reTimer[col]);
     if(subDead[col]){sub(col,0);return}   /* reading alone would say "connected" while nobody's changes arrive */
     function again(){if(!liveFresh[col]&&navigator.onLine!==false){clearTimeout(reTimer[col]);reTimer[col]=setTimeout(function(){if(!liveFresh[col])reread(col,n+1,cached)},Math.min(30000,2000*(n+1)))}}
-    withTimeout(db.collection(col).get(),15000).then(function(s){if(!liveFresh[col])applySnap(col,s);if((cached=(cached||0)+1)<10||(snapN[col]||{}).confirmed)again()},function(e){var c=(e&&e.code)||'error';step('get '+col+': '+c);if(!FINAL.test(c))again()})}
-  window.addEventListener('offline',function(){netGone=true;if(!syncTimer)return;   /* never loaded: the page already says why */
+    var asked=drops;withTimeout(db.collection(col).get(),15000).then(function(s){answered(col,s,asked);if(asked!==drops)return;if((cached=(cached||0)+1)<10||(snapN[col]||{}).confirmed)again()},function(e){var c=(e&&e.code)||'error';step('get '+col+': '+c);if(asked===drops&&!FINAL.test(c))again()})}
+  window.addEventListener('offline',function(){netGone=Date.now();drops++;if(!syncTimer)return;   /* never loaded: the page already says why */
     ['items','releases','log','projects'].forEach(function(col){liveFresh[col]=false});showStale('the device is offline')});
-  window.addEventListener('online',function(){netGone=false;resubNow('back online');if(syncTimer)['items','releases','log','projects'].forEach(function(col){reread(col,0)})});
+  window.addEventListener('online',function(){netGone=0;resubNow('back online');if(syncTimer)['items','releases','log','projects'].forEach(function(col){reread(col,0)})});
   (function(){var a=el('div','sync-alert');a.id='sync-alert';a.setAttribute('role','alert');a.hidden=true;document.body.appendChild(a)})();
 
   tap($('diag-send'),sendDiag);tap($('diag-copy'),copyDiag);

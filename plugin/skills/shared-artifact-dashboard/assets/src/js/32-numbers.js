@@ -21,6 +21,7 @@
     var r={id:id,name:nm,project:curProj,status:'planned',order:maxO+1,targetDate:'',releasedAt:'',notes:'',createdAt:now(),updatedAt:now()};
     (function(){var l=lsGet();if(l.deletedRel&&l.deletedRel[id]){delete l.deletedRel[id];lsSet(l)}})();
     try{var o=Object.assign({},r);delete o.id;if((await withTimeout(db.collection('releases').doc(id).get(),15000)).exists){toast(T('rel.exists'));return}
+      forget('releases',id);   /* what still waited here was for a deleted version with this name */
       remember('releases',id,r,null);await retry(function(){return db.collection('releases').doc(id).set(o)});acked('releases',id,o);logEvent(T('action.rel_created'),'releases',r,'')}catch(e){forget('releases',id);refresh();toast(T('rel.create_failed'),9000);step('release set failed '+((e&&e.code)||''));return}
     selRel=id;
     if(withTemplate){

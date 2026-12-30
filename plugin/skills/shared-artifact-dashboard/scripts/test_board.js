@@ -1175,6 +1175,30 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(off && back, '124 answers that arrive after the network is gone again do not make the board "connected" ' + JSON.stringify({ off, back }));
   });
 
+  // ---- found by the thirteenth review ----
+  t('124', {}, async p => {
+    // a device that says "offline" and is connected: no "online" ever comes, and the changes of others do
+    await p.until(cards); await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']]); await p.run(() => window.dispatchEvent(new Event('offline'))); await sleep(3600);
+    for (const c of ['items', 'releases']) await p.run(c => window.__m.emit(c), c); const back = await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']], 6000);
+    ok(back, '124 data that goes on arriving after the device said "offline" makes the board connected again');
+  });
+  t('124', {}, async p => {
+    // two short drops: the answer to the first reading comes after the second one, with what was there before it
+    await p.until(cards); await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']]);
+    await p.run(async () => { const db = await window.claude.use('db'), old = db.collection; window.__wait = 1500; db.collection = c => { const C = old(c); return { ...C, get: async () => { const w = window.__wait, s = await C.get(), copy = { ...s, docs: s.docs.map(d => { const v = JSON.parse(JSON.stringify(d.data())); return { id: d.id, data: () => v }; }) }; await new Promise(ok => setTimeout(ok, w)); return copy; } }; };
+      const ev = n => window.dispatchEvent(new Event(n)); ev('offline'); ev('online'); await new Promise(ok => setTimeout(ok, 200)); ev('offline'); });
+    await other(p, 's2', { title: 'renamed in between' }, true); await p.run(() => { window.__wait = 2500; window.dispatchEvent(new Event('online')); });
+    const back = await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']], 9000); await sleep(2500); const seen = await p.run(() => document.querySelector('#items').textContent.includes('renamed in between'));
+    ok(back && seen, '124 after two short drops the board shows what the newest answer says ' + JSON.stringify({ back, seen }));
+  });
+  t('120', {}, async p => {
+    // what waited for a deleted version, while the live connection is down, and a new version with its name
+    await p.until(cards); await p.run(() => { const m = window.__m, l = m.subs.releases; m.subs.releases = []; l.forEach(x => x.err({ code: 'transform_error' })); });
+    await p.run(k => { const l = JSON.parse(localStorage.getItem(k) || '{}'); l.releases = { '9.9': { t: Date.now(), name: '9.9', d: { status: 'active', prevStatus: 'planned' }, b: { status: ['planned'], prevStatus: [null] }, s: {}, log: [{ ev: { id: 'lold', at: new Date().toISOString(), action: 'x', col: 'releases', itemId: '9.9', details: 'OLD-CHANGE' }, parts: { status: 'OLD-CHANGE' }, vals: {}, done: [] }] } }; localStorage.setItem(k, JSON.stringify(l)); }, LS);
+    await p.click('#relpanel .vb-add'); await p.run(() => { const n = document.getElementById('nr-name'); n.value = '9.9'; n.dispatchEvent(new Event('input')); document.getElementById('nr-tpl').click(); }); await p.click('#nr-pop .primary'); await p.until(() => window.__m.store.releases['9.9'], [], 8000); await sleep(1500); const r = await p.run(() => window.__m.store.releases['9.9'].d), l = await told(p, 'OLD-CHANGE'), left = (await kept(p)).includes('prevStatus');
+    ok(r.status === 'planned' && !('prevStatus' in r) && !l.length && !left, '120 a new version with the name of a deleted one starts with nothing of the old one ' + JSON.stringify({ status: r.status, l, left }));
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

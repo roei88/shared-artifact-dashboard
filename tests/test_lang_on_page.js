@@ -1,4 +1,4 @@
-// The board in every language that is fully translated, and in a made-up left-to-right one ("xx", each text is its own key), which shows that nothing depends on the wording.
+// The board in every language that is fully translated, with the button that changes the language, and in a made-up left-to-right one ("xx", each text is its own key), which shows that nothing depends on the wording.
 //   node tests/test_lang_on_page.js            (PYTHON=<command> if python is not "py" on Windows / "python3" elsewhere)
 const fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
 const source = path.join(__dirname, '../plugin/skills/shared-artifact-dashboard'), { launch, loadData, sleep } = require(path.join(source, 'scripts/board_browser.js'));
@@ -83,9 +83,56 @@ async function check(lang) {
     ok(archived === t['log.change'].replace('{field}', t['field.archived']).replace('{old}', t['common.no']).replace('{new}', t['common.yes']), `${lang}: archiving, in the script's log: ${archived}`);
   } finally { await b.close(); }
 }
+// all languages offered: the button in sight, the menu inside the screen, the direction of the chosen language, English where a translation waits, and the forms of a count
+async function control() {
+  const all = Object.keys(languages), ru = read(f('assets/lang/ru.json')); Object.assign(ru, { 'count.tasks.one': '{n} \u0437\u0430\u0434\u0430\u0447\u0430', 'count.tasks.few': '{n} \u0437\u0430\u0434\u0430\u0447\u0438', 'count.tasks.many': '{n} \u0437\u0430\u0434\u0430\u0447', 'count.tasks.other': '{n} \u0437\u0430\u0434\u0430\u0447\u0438' }); json('assets/lang/ru.json', ru);
+  const page = f('all.html'), ready = () => document.querySelectorAll('#items .card.item').length;
+  python(f('scripts/build_board.py'), json('all.json', { ...read(f('assets/board.config.example.json')), languages: all }), page);
+  const some = n => ({ ...data, items: Object.fromEntries(Array.from({ length: n }, (_, i) => ['k' + i, { ...data.items.s2, num: i + 1, title: '\u043f\u0440\u0438\u0432\u0435\u0442', desc: '\u043f\u0440\u0438\u0432\u0435\u0442' }])) });
+  const b = await launch(page, data);
+  try {
+    for (const width of [1920, 1280, 820, 390, 320]) {
+      const p = await b.open({ width, height: 800 }); await p.until(ready); await p.click('#lang-btn');
+      const r = await p.run(() => { const box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }, m = document.getElementById('lang-menu'), b = document.getElementById('lang-btn'); return { menu: box(m), btn: box(b), n: m.children.length, over: document.documentElement.scrollWidth - innerWidth, w: innerWidth, h: innerHeight, focus: document.activeElement.dataset.v, cut: [...m.children].filter(o => o.scrollWidth > o.clientWidth).length }; });
+      const inside = ([l, t, rt, bt]) => l >= 0 && t >= 0 && rt <= r.w && bt <= r.h;
+      ok(r.w === width && r.n === 24 && inside(r.menu) && inside(r.btn) && r.over <= 0 && !r.cut && r.focus === 'en', `control at ${width}: ${JSON.stringify(r)}`);
+      await p.key('Escape', 27); ok(await p.run(() => !document.getElementById('lang-menu') && document.activeElement.id === 'lang-btn'), `control at ${width}: Escape closes the menu and goes back to the button`);
+      await p.close();
+    }
+    const order = p => p.run(() => { const m = [...document.getElementById('lang-menu').children], first = m.find(o => o.dir === 'rtl'); return { dirs: m.map(o => o.dir[0]).join(''), alone: first.getBoundingClientRect().top > first.previousSibling.getBoundingClientRect().top, same: m.map(o => o.dataset.v).join() === [...document.querySelectorAll('#set-lang button')].map(o => o.dataset.v).join() }; });
+    const sorted = r => /^l+r+$/.test(r.dirs) && r.alone && r.same;
+    const p = await b.open({}); await p.until(ready); await p.click('#lang-btn'); const o = await order(p); ok(o.dirs.length === 24 && sorted(o), 'control: left to right first, then right to left in rows of their own, in the settings too ' + JSON.stringify(o)); await p.click('#lang-menu [data-v="ur"]');
+    const turned = await p.until(() => document.documentElement.lang === 'ur' && document.querySelectorAll('#items .card.item').length), r = await p.run(() => ({ dir: getComputedStyle(document.body).direction, tab: document.getElementById('tt-items').textContent, name: document.getElementById('lang-btn').title, braces: document.body.innerText.includes('{{') }));
+    ok(turned && r.dir === 'rtl' && r.tab.startsWith('Tasks') && r.name.endsWith(languages.ur.name) && !r.braces, 'control: Urdu turns the page, and what is not translated yet is in English ' + JSON.stringify(r));
+    ok(!p.errors.length, 'control: no page errors ' + (p.errors[0] || '')); await p.close();
+    // a language that was saved and is not offered any more
+    const gone = await b.open({}); await gone.until(ready);
+    await gone.run(() => localStorage.setItem('main_lang', 'xx-none')); await gone.send('Page.reload'); await sleep(400); await gone.until(ready);
+    ok(await gone.run(() => document.documentElement.lang === 'en') && !gone.errors.length, 'control: a saved language that is not offered: the page opens in English'); await gone.close();
+    // text in another script reads by its own direction, not by the page's
+    const u = await b.open({ data: some(1) }); await u.until(ready); await u.click('#lang-btn'); await u.click('#lang-menu [data-v="ur"]'); await u.until(() => document.documentElement.lang === 'ur' && document.querySelectorAll('#items .card.item').length);
+    await u.click('#items .card.item summary'); const line = await u.run(() => (document.querySelector('#items .card.item .bidi-line') || {}).dir);
+    ok(line === 'ltr', 'control: in Urdu a Russian description reads left to right (' + line + ')'); await u.close();
+    for (const [n, form] of [[1, 'one'], [3, 'few'], [5, 'many'], [21, 'one']]) {
+      const p = await b.open({ data: some(n) }); await p.until(ready); await p.click('#lang-btn'); await p.click('#lang-menu [data-v="ru"]'); await p.until(() => document.documentElement.lang === 'ru' && document.querySelectorAll('#items .card.item').length);
+      await p.click('#pp-btn'); const said = await p.run(() => document.querySelector('#pp-menu .on').textContent);
+      ok(said.endsWith(ru['count.tasks.' + form].replace('{n}', n)), `control: ${n} in Russian takes the form "${form}"`); await p.close();
+    }
+  } finally { await b.close(); }
+  // a project's name that looks like a place for a value stays as it is written
+  const odd = 'A {{x}} $& "q"', named = f('named.html'); python(f('scripts/build_board.py'), json('named.json', { ...read(f('assets/board.config.example.json')), project: { id: 'main', name: odd, symbol: 'PRJ' } }), named);
+  const nb = await launch(named, data);
+  try { const p = await nb.open({}); await p.until(ready); await p.click('#lang-btn'); await p.click('#lang-menu [data-v="he"]'); await p.until(() => document.documentElement.lang === 'he' && document.querySelectorAll('#items .card.item').length);
+    const h1 = await p.run(() => document.querySelector('.ovr-top h1').textContent); ok(h1.includes(odd), 'control: a project name is shown as it is written, in Hebrew too ' + JSON.stringify(h1)); } finally { await nb.close(); }
+  // a board in Hebrew that offers an odd number of the others
+  const he = f('odd.html'); python(f('scripts/build_board.py'), json('odd.json', { ...read(f('assets/board.config.example.he.json')), languages: ['en', 'ar', 'ru', 'de'] }), he);
+  const h = await launch(he, data);
+  try { const p = await h.open({}); await p.until(ready); await p.click('#lang-btn'); const r = await p.run(() => { const m = [...document.getElementById('lang-menu').children], first = m.find(o => o.dir === 'rtl'); return { list: m.map(o => o.dataset.v).join(), alone: first.getBoundingClientRect().top > first.previousSibling.getBoundingClientRect().top, on: document.activeElement.dataset.v }; });
+    ok(r.list === 'en,ru,de,he,ar' && r.alone && r.on === 'he', 'control: the same order on a board in Hebrew ' + JSON.stringify(r)); } finally { await h.close(); }
+}
 (async () => {
   const langs = [...whole, 'xx'];
   const part = (name, fn) => fn(name).catch(e => ok(false, name + ': ' + e.message.slice(0, 500)));
-  await Promise.all([part('turned', turned), ...langs.map(l => part(l, check))]);   // each has its own browser and its own files
+  await Promise.all([part('turned', turned), part('control', control), ...langs.map(l => part(l, check))]);   // each has its own browser and its own files
   fs.rmSync(dir, { recursive: true, force: true }); console.log(fails ? 'FAILED ' + fails : 'ALL PASSED: ' + langs.join(', ')); process.exit(fails ? 1 : 0);
 })();

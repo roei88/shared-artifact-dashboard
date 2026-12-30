@@ -18,6 +18,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? passed++ : 
 const cards = () => document.querySelectorAll('#items .card.item').length;
 const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] === col);
 
+process.exitCode = 1;   // until the last line says otherwise: Node ends quietly, with 0, when nothing is left to wait for
 (async () => {
   const b = await launch(built, data);
   // every test has its own browser profile and data, so they run side by side; one that waits lets another one start (test_queue.js).
@@ -1178,10 +1179,10 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
   });
 
   // ---- found by the twelfth review ----
-  const relId = Object.keys(data.releases)[0], again10 = { ...data, releases: { ...data.releases, [relId]: { ...data.releases[relId], targetDate: '', createdAt: new Date(Date.now() - 5000).toISOString() } } };
+  const relId = Object.keys(data.releases)[0], made10 = Date.now() - 5000, again10 = { ...data, releases: { ...data.releases, [relId]: { ...data.releases[relId], targetDate: '', createdAt: new Date(made10).toISOString() } } };
   t('120', { data: again10 }, async p => {
     // this person deleted the version while a date for it waited; a teammate made a new one with the same name
-    await before(p, (k, id) => { if (localStorage.getItem('r12')) return; localStorage.setItem('r12', '1'); localStorage.setItem(k, JSON.stringify({ releases: { [id]: { t: Date.now() - 60000, name: id, d: { targetDate: '2031-03-03' }, b: { targetDate: [''] }, s: {} } }, deletedRel: { [id]: new Date(Date.now() - 20000).toISOString() } })); }, LS, relId);
+    await before(p, (k, id, made) => { if (localStorage.getItem('r12')) return; localStorage.setItem('r12', '1'); localStorage.setItem(k, JSON.stringify({ releases: { [id]: { t: made - 55000, name: id, d: { targetDate: '2031-03-03' }, b: { targetDate: [''] }, s: {} } }, deletedRel: { [id]: new Date(made - 15000).toISOString() } })); }, LS, relId, made10);
     await p.until(cards); await p.until(k => !(localStorage.getItem(k) || '').includes('2031-03-03'), [LS], 20000); await sleep(1000); const v = await val(p, 'releases', relId, 'targetDate'), left = (await kept(p)).includes('2031-03-03');
     ok(v === '' && !left, '120 a change that waited for a deleted version is not written to a new one with the same name ' + JSON.stringify({ v, left }));
   });

@@ -116,7 +116,7 @@ async function launch(builtFile, data) {
     return p;
   }
   async function close() {
-    const gone = new Promise(r => proc.on('exit', r)); await send('Browser.close').catch(() => {}); await Promise.race([gone, sleep(5000)]);
+    const ended = new Promise(r => proc.exitCode === null ? proc.on('exit', r) : r()); send('Browser.close').catch(() => {}); await Promise.race([ended, sleep(5000)]);   // its answer can get lost when it closes: wait for the end, not for the answer
     if (proc.exitCode === null) proc.kill();
     for (let k = 0; k < 10; k++) { try { fs.rmSync(dir, { recursive: true, force: true }); break; } catch (e) { await sleep(300); } }
   }

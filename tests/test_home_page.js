@@ -233,4 +233,225 @@ test('someone invited while the board is open: it offers to load again, and keep
   assert.deepEqual(p.errors, []);
 });
 
+const TEXT = JSON.parse(fs.readFileSync(path.join(home.SKILL, 'assets', 'lang', 'en.json'), 'utf8'));
+
+const note = (p, text) =>
+  p.run(
+    (id, value) => {
+      if (!document.getElementById('e-note-' + id)) {
+        document.querySelector(`#items [data-id="${id}"] summary`).click();
+      }
+      const e = document.getElementById('e-note-' + id);
+      e.value = value;
+      e.dispatchEvent(new Event('input', { bubbles: true }));
+      e.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    itemId,
+    text,
+  );
+const inHome = async (h, text, ms = 60000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await home.sleep(500)) {
+    if (String((await h.one(firstItem)).data.note).includes(text)) {
+      return true;
+    }
+  }
+  return false;
+};
+const line = (p) => p.run(() => document.querySelector('#home-state:not([hidden])')?.textContent || '');
+const says = (p, text, ms = 2000) =>
+  p.until((t) => (document.querySelector('#home-state:not([hidden])')?.textContent || '').includes(t), [text], ms);
+const connected = (p) => p.run(() => document.querySelector('#sync').textContent.includes('synced'));
+const tasks = (p) => p.run(() => document.querySelectorAll('#items .card.item').length);
+const quiet = (p, ms = 20000) => p.until(() => !document.querySelector('#home-state:not([hidden])'), [], ms);
+const gone = { timeout: 120000 };
+
+// a board that is open through a middleman, for one test
+async function through(h, fn, link) {
+  await fill(h);
+  const m = await home.middle(h.port);
+  try {
+    const p = await open(h, link ? await link() : await ownerLink(h), { base: m.base });
+    assert.ok(await p.until(() => document.querySelector('#sync').textContent.includes('synced'), [], 8000));
+    await fn(p, m);
+    assert.deepEqual(p.errors, []);
+  } finally {
+    m.close();
+  }
+}
+
+test(
+  'gone: the address does not answer; it says so within 2 s, and an edit made then arrives',
+  (h) =>
+    through(h, async (p, m) => {
+      m.down();
+      assert.ok(await says(p, TEXT['net.lost']), await line(p));
+      assert.ok(!(await connected(p)));
+      await note(p, 'typed with no home');
+      await home.sleep(3000);
+      await m.up();
+      assert.ok(await inHome(h, 'typed with no home'));
+      assert.ok(await quiet(p));
+      assert.ok(await p.until(() => document.querySelector('#sync').textContent.includes('synced'), [], 15000));
+    }),
+  gone,
+);
+
+test(
+  'gone: something else answers in its place, and is never read as data',
+  (h) =>
+    through(h, async (p, m) => {
+      const count = await tasks(p);
+      m.answer(200, { 'Content-Type': 'application/json' }, '{"home":"x","seq":1,"reset":true,"docs":[]}');
+      assert.ok(await says(p, TEXT['net.lost'], 5000), await line(p));
+      await note(p, 'typed behind a sign-in page');
+      await home.sleep(3000);
+      assert.equal(await tasks(p), count);
+      m.pass();
+      assert.ok(await inHome(h, 'typed behind a sign-in page'));
+    }),
+  gone,
+);
+
+test(
+  'gone: the home rests, and the line says until when in local time',
+  (h) =>
+    through(h, async (p, m) => {
+      const until = new Date(Date.now() + 3600e3).toISOString();
+      const headers = { 'Content-Type': 'application/json', 'x-board': 'unknown' };
+      m.answer(503, headers, JSON.stringify({ code: 'resting', message: 'x', until }));
+      const local = await p.run((t) => String(new Date(t).getMinutes()).padStart(2, '0'), until);
+      assert.ok(await says(p, ':' + local, 8000), await line(p));
+      await note(p, 'typed while it rests');
+      await home.sleep(3000);
+      m.pass();
+      assert.ok(await inHome(h, 'typed while it rests'));
+      assert.ok(await quiet(p));
+    }),
+  gone,
+);
+
+test(
+  'gone: signed out keeps everything, asks for a new link, and sends after it',
+  (h) =>
+    through(h, async (p, m) => {
+      const count = await tasks(p);
+      await p.send('Network.clearBrowserCookies');
+      m.down();
+      await m.up();
+      assert.ok(await says(p, TEXT['net.signed_out'], 10000), await line(p));
+      await note(p, 'typed while signed out');
+      await home.sleep(3000);
+      assert.equal(await tasks(p), count);
+      const link = (await ownerLink(h)).replace(h.base, m.base);
+      const second = await (await chrome(h)).open({ url: link, ctx: p.ctx, script: SCRIPT, ready: 'button' });
+      await second.click('button');
+      await second.until(() => !!document.querySelector('#items'), [], 10000);
+      await second.close();
+      assert.ok(await inHome(h, 'typed while signed out'));
+      assert.ok(await quiet(p));
+    }),
+  gone,
+);
+
+for (const [how, offline] of [
+  ['while the page is open', false],
+  ['while the page could not reach it', true],
+]) {
+  test(
+    `gone: access removed ${how}: the tasks and what this browser kept go`,
+    async (h) => {
+      let tal;
+      await through(
+        h,
+        async (p, m) => {
+          const mine = `_${(await h.call(h.owner, '/api/home')).json.board}_${tal.id}_`;
+          const kept = () => p.run((mark) => Object.keys(localStorage).filter((k) => k.includes(mark)).length, mine);
+          await home.sleep(1500);
+          if (offline) {
+            m.down();
+            await note(p, 'typed and never sent');
+            await home.sleep(1000);
+          }
+          assert.ok((await kept()) > 0, 'nothing was kept to begin with');
+          assert.equal((await h.call(h.owner, '/api/people', 'DELETE', { id: tal.id })).status, 200);
+          if (offline) {
+            await m.up();
+          }
+          assert.ok(
+            await p.until(
+              (title) => document.querySelector('h1')?.textContent === title,
+              [TEXT['home.removed_title']],
+              20000,
+            ),
+          );
+          assert.equal(await tasks(p), 0);
+          assert.equal(await kept(), 0);
+        },
+        async () => {
+          tal = await h.invite('Tal');
+          return tal.link;
+        },
+      );
+    },
+    gone,
+  );
+}
+
+test(
+  'gone: a copy was put back while the page was away: it starts over and keeps the unsent edit',
+  (h) =>
+    through(h, async (p, m) => {
+      const copy = (await h.call(h.owner, '/api/copy')).json;
+      await rename(h, 'Not in the copy');
+      assert.ok(await shows(p, 'Not in the copy'));
+      m.down();
+      await note(p, 'typed before the copy came back');
+      await h.call(h.owner, '/api/copy', 'POST', { ...copy, replace: true });
+      await home.sleep(1000);
+      await m.up();
+      assert.ok(await inHome(h, 'typed before the copy came back'));
+      assert.ok(!(await h.one(firstItem)).data.title.includes('Not in the copy'));
+      assert.ok(!(await shows(p, 'Not in the copy', 500)));
+    }),
+  gone,
+);
+
+for (const [code, status] of [
+  ['permission_denied', 403],
+  ['too_large', 413],
+]) {
+  test(
+    `gone: ${code} is said once and not sent again, and the text stays`,
+    async (h) => {
+      await fill(h);
+      const script = `window.__sent = 0; window.__said = [];
+        const real = window.fetch;
+        window.fetch = (u, o) => {
+          if (String(u).includes('/api/write') && o.body.includes('will be refused')) {
+            window.__sent++;
+            return Promise.resolve(new Response(JSON.stringify({ code: '${code}', message: 'x' }),
+              { status: ${status}, headers: { 'x-board': 'unknown' } }));
+          }
+          return real(u, o);
+        };
+        new MutationObserver(() => {
+          const t = document.querySelector('#toast:not([hidden])')?.textContent;
+          if (t && t !== window.__said.at(-1)) window.__said.push(t);
+        }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });`;
+      const p = await open(h, await ownerLink(h), { script });
+      await note(p, 'will be refused');
+      await home.sleep(55000);
+      const got = await p.run(() => ({ sent: window.__sent, said: window.__said }));
+      assert.equal(got.sent, 1, JSON.stringify(got));
+      assert.equal(
+        got.said.filter((t) => t.includes(TEXT['net.' + (code === 'too_large' ? code : 'denied')])).length,
+        1,
+      );
+      assert.equal(await p.run((id) => document.getElementById('e-note-' + id).value, itemId), 'will be refused');
+      assert.ok(!String((await h.one(firstItem)).data.note).includes('will be refused'));
+    },
+    gone,
+  );
+}
+
 home.run(tests, process.argv[2], {}, () => browser && browser.close());

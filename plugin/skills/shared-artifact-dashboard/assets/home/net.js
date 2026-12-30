@@ -42,11 +42,36 @@
   const stored = (col) => snapshot([...(store.get(col) || [])], !fresh);
   const tell = (col) => (subs.get(col) || []).forEach((s) => s.fn(stored(col)));
 
+  // what the line on the screen says of the home: ok, lost, resting (until), signed_out
+  let state = 'ok';
+  function say(now, until) {
+    if (state !== now) {
+      state = now;
+      window.dispatchEvent(new window.CustomEvent('board-home', { detail: { state, until } }));
+    }
+  }
+
+  // access ended: what this browser kept of the board for this person goes, then the home says why
+  function removed() {
+    const mark = `_${home.board}_${home.me.id}_`;
+    stop();
+    try {
+      Storage.prototype.setItem = () => {}; // nothing of the board that is still on the screen is kept again
+      Object.keys(localStorage)
+        .filter((k) => k.includes(mark))
+        .forEach((k) => localStorage.removeItem(k));
+    } catch (e) {
+      // a browser that keeps nothing
+    }
+    location.replace('/');
+  }
+
   // an answer of the home says so in a header: what does not is never taken for data
-  async function ask(path, options) {
+  async function ask(path, options = {}) {
     let response;
     try {
-      response = await fetch(path, options);
+      // the page says who it was opened for: after somebody else signed in here, nothing is sent in their name
+      response = await fetch(path, { ...options, headers: { ...options.headers, 'x-as': home.me.id } });
     } catch (e) {
       if (e.name === 'AbortError') {
         throw e;
@@ -60,6 +85,11 @@
       return response.json();
     }
     const body = await response.json().catch(() => ({}));
+    if (body.code === 'removed') {
+      removed();
+    } else if (body.code === 'signed_out' || body.code === 'resting') {
+      say(body.code, body.until);
+    }
     throw failure(body.code || 'unavailable', body.message);
   }
 
@@ -92,6 +122,9 @@
 
   function receive(news) {
     const first = !fresh;
+    if (first) {
+      say('ok');
+    }
     fresh = true;
     failures = 0;
     const changed = take(news);
@@ -102,6 +135,15 @@
       roster = news.people;
       window.dispatchEvent(new Event('board-people'));
     }
+  }
+
+  // after a request that failed: what is wrong, and when to ask again
+  function failed(e) {
+    lose();
+    if (e.code !== 'signed_out' && e.code !== 'resting') {
+      say('lost');
+    }
+    later(e.code === 'resting' ? 20000 : backoff());
   }
 
   // the board asks again by itself after an error of a subscription
@@ -154,14 +196,15 @@
         return;
       }
       connection = null;
-      lose();
-      later(backoff());
+      failed(e);
     }
   }
 
   function openSocket() {
     socketTried = Date.now();
-    const url = location.origin.replace(/^http/, 'ws') + `/api/live?since=${seq}&home=${encodeURIComponent(edition)}`;
+    const url =
+      location.origin.replace(/^http/, 'ws') +
+      `/api/live?since=${seq}&home=${encodeURIComponent(edition)}&as=${home.me.id}`;
     const socket = new WebSocket(url);
     let opened = false;
     let beat = 0;
@@ -175,13 +218,16 @@
       },
     });
     // the socket ended, or it stays silent
-    const ended = () => {
+    const ended = (event) => {
       if (connection !== mine) {
         return;
       }
       stop();
-      if (opened) {
+      if (event && event.code === 4401) {
+        removed();
+      } else if (opened) {
         lose();
+        say('lost');
         later(200);
       } else {
         socketFails++;
@@ -228,8 +274,7 @@
     } catch (e) {
       if (connection === mine) {
         connection = null;
-        lose();
-        later(backoff());
+        failed(e);
       }
     }
   }
@@ -260,6 +305,9 @@
 
   async function send(ops) {
     const answer = await post('/api/write', { ops, key: newId() });
+    if (state === 'resting' || state === 'signed_out') {
+      say('ok');
+    }
     if (ops.some((o) => !LAZY.includes(colOf(o.path)))) {
       await arrived(answer.seq);
     }
@@ -339,6 +387,7 @@
   addEventListener('offline', () => {
     stop();
     lose();
+    say('lost');
   });
   addEventListener('online', () => {
     failures = 0;

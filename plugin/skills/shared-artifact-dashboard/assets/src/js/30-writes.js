@@ -248,11 +248,12 @@ async function sendUpdate(col, id, data) {
 var stuck = {};
 function saveFailed(col, id, entry) {
   var code = (entry && entry.code) || 'error';
-  var other = /^(inv|quota|tra)/.test(code);
+  var other = /^(inv|quota|tra|per|too)/.test(code);
   if (other) {
     stuck[col + '/' + id] = 1;
   }
-  toast(other ? T('msg.not_saved', { why: code }) : T('msg.save_retry'), other ? 9000 : 5000);
+  var said = { permission_denied: T('net.denied'), too_large: T('net.too_large') }[code];
+  toast(other ? T('msg.not_saved', { why: said || code }) : T('msg.save_retry'), other ? 9000 : 5000);
   return code;
 }
 async function updateDoc(col, id, data, action, opt) {

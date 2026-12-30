@@ -1,6 +1,6 @@
 // The home of a board: its requests, documents, people and files. scripts/build_home.py joins the modules of this folder
 // into one worker.js, puts in BOARD_PAGE, LISTS, TEXTS and ABOUT, and imports DurableObject.
-/* global DurableObject, BOARD_PAGE, ABOUT, needInvitePage, usedPage, joinPage, peoplePage */
+/* global DurableObject, BOARD_PAGE, ABOUT, needInvitePage, removedPage, usedPage, joinPage, peoplePage */
 
 const MAX_OPS = 50;
 const MAX_DOC = 256 * 1024;
@@ -278,10 +278,12 @@ export class Board extends DurableObject {
         }
         return me;
       }
-      gone ||= !!row;
+      gone = gone || (row && row.person);
     }
     if (gone) {
-      throw new Refusal('removed', 'your access to this board ended');
+      const refusal = new Refusal('removed', 'your access to this board ended');
+      refusal.person = gone;
+      throw refusal;
     }
     throw new Refusal('signed_out', 'ask the owner of the board for a link');
   }
@@ -755,6 +757,11 @@ export class Board extends DurableObject {
       return this.join(request, url, address);
     }
     const me = await this.authenticate(JSON.parse(request.headers.get('x-keys') || '[]'));
+    // an open page says whom it was opened for
+    const as = request.headers.get('x-as') || url.searchParams.get('as');
+    if (as && as !== me.id) {
+      throw new Refusal('signed_out', 'somebody else signed in to this board here');
+    }
     if (path === '/' && method === 'GET') {
       return this.page(me, address);
     }
@@ -843,7 +850,11 @@ export class Board extends DurableObject {
     } catch (e) {
       const refusal = refusalOf(e);
       const page = PAGES.includes(new URL(request.url).pathname) && refusal.status === 401;
-      response = page ? needInvitePage() : refuse(refusal);
+      if (!page) {
+        response = refuse(refusal);
+      } else {
+        response = refusal.person ? removedPage(this.board, refusal.person) : needInvitePage();
+      }
     }
     if (response.status !== 101) {
       response = new Response(response.body, response);

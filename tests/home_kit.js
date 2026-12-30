@@ -216,9 +216,16 @@ class Home {
 }
 
 // a middleman between a page and a home: freeze() leaves the open connections open and silent
+// down() and up(): the address stops answering and answers again; answer(): something else answers in the home's place
 async function middle(port) {
   const open = new Set();
+  let fake = null;
   const server = net.createServer((a) => {
+    if (fake) {
+      a.on('error', () => {});
+      a.once('data', () => a.end(fake));
+      return;
+    }
     const b = net.connect(port, '127.0.0.1');
     const pair = { a, b };
     open.add(pair);
@@ -236,12 +243,25 @@ async function middle(port) {
     }
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const at = server.address().port;
+  const drop = () => open.forEach((p) => p.a.destroy());
+  const close = () => {
+    drop();
+    server.close();
+  };
   return {
-    base: `http://127.0.0.1:${server.address().port}`,
+    base: `http://127.0.0.1:${at}`,
     freeze: () => open.forEach((p) => (p.frozen = true)),
-    close: () => {
-      open.forEach((p) => p.a.destroy());
-      server.close();
+    close,
+    down: close,
+    up: () => new Promise((r) => server.listen(at, '127.0.0.1', r)),
+    answer: (status, headers, body) => {
+      const lines = Object.entries({ ...headers, 'Content-Length': Buffer.byteLength(body), Connection: 'close' });
+      fake = `HTTP/1.1 ${status} X\r\n${lines.map((l) => l.join(': ')).join('\r\n')}\r\n\r\n${body}`;
+      drop();
+    },
+    pass: () => {
+      fake = null;
     },
   };
 }

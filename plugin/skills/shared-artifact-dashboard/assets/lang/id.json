@@ -589,5 +589,12 @@
 "guide.home.tools": "",
 "guide.home.plain": "",
 "guide.home.data": "",
-"guide.home.report": ""
+"guide.home.report": "",
+"net.lost": "",
+"net.resting": "",
+"net.signed_out": "",
+"net.denied": "",
+"net.too_large": "",
+"home.removed_title": "",
+"home.removed_text": ""
 }

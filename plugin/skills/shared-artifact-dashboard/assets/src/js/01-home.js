@@ -39,6 +39,7 @@ function homePage() {
   link.href = '/people';
   $('set-diag').parentElement.append(link);
   $('agent-db-text').previousElementSibling.textContent = T('guide.home.about');
+  homeState();
   // someone was added since the page was opened: offer to load it again, at the same place
   window.addEventListener('board-people', function () {
     if ($('home-new')) {
@@ -54,6 +55,32 @@ function homePage() {
     });
     box.append(el('span', null, T('home.new_people')), ' ', button);
     document.body.append(box);
+  });
+}
+// the line that says what is wrong with the home, as soon as the adapter knows
+function homeState() {
+  var line = el('div', 'sync-alert');
+  line.id = 'home-state';
+  line.setAttribute('role', 'alert');
+  line.hidden = true;
+  document.body.append(line);
+  window.addEventListener('board-home', function (event) {
+    var state = event.detail.state;
+    line.hidden = state === 'ok';
+    if (line.hidden) {
+      return;
+    }
+    var texts = {
+      lost: T('net.lost'),
+      signed_out: T('net.signed_out'),
+      resting: T('net.resting', { at: formatTime(event.detail.until) }),
+    };
+    line.textContent = texts[state];
+    var logo = document.querySelector('.ovr-top .logo');
+    if (logo) {
+      logo.classList.add('stale');
+    }
+    showSyncState(T('sync.saved_copy'));
   });
 }
 // for an agent with a tool or a shell: a home has its own two tools, and nothing is written into a database by hand

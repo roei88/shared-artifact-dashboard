@@ -50,6 +50,18 @@ const joinPage = (name, code) =>
 <button class="main">${escapeHtml(T('home.join_button'))}</button></form>`,
   );
 
+// for a person whose access ended: what this browser kept of the board for them goes
+function forget(mark) {
+  Object.keys(localStorage)
+    .filter((k) => k.includes(mark))
+    .forEach((k) => localStorage.removeItem(k));
+}
+const removedPage = (board, person) => {
+  const mark = JSON.stringify(`_${board}_${person}_`).replaceAll('<', '\\u003c');
+  const body = `${paragraph(T('home.removed_text'))}<script>(${forget})(${mark});</script>`;
+  return htmlPage(T('home.removed_title'), body, { status: 401, policy: "; script-src 'unsafe-inline'" });
+};
+
 // runs in the browser; written as a function so that it is checked as code. T and me come with it
 // eslint-disable-next-line max-lines-per-function -- one script of one page, sent to the browser as it is
 function peopleScript(texts, me) {

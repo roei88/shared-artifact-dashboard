@@ -2,7 +2,7 @@
 name: shared-artifact-dashboard
 description: Builds and runs a task board, kanban, bug and release tracker as one shared claude.ai Artifact with its own database, in English or right-to-left Hebrew. Use when someone asks to make a new shared board, to change one, to fix publish issues, or to list, claim and update its tickets. Also triggers on requests in Hebrew such as לוח משימות, לוח קנבן, מעקב באגים, ניהול גרסאות, טיקטים. Do NOT use for a team that already works in an issue tracker everyone can use, for people who must edit without a Claude account, or where per-task permissions, notifications or a public API are needed.
 license: PolyForm-Noncommercial-1.0.0
-compatibility: Python 3.9+ (tested on 3.9 and 3.12) for the scripts; Node 22+ and Chrome, Edge or Chromium for the page tests. Needs tools that read and write an artifact's database and publish artifacts.
+compatibility: Python 3.9+ (tested on 3.9) for the scripts; Node 22+ and Chrome, Edge or Chromium for the page tests. Needs tools that read and write an artifact's database and publish artifacts.
 version: 0.1.2
 ---
 

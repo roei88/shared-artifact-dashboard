@@ -9,6 +9,7 @@ Say what you did, what you expected and what happened, with the language of the 
 ## Setting up
 
 Python 3.9+, Node 22+ and Chrome, Edge or Chromium. No packages to install. On Mac and Linux use `python3` for `py`.
+The tests on GitHub run on Python 3.9, the oldest that is supported (the python3 of the macOS Command Line Tools). Before a release, run them once on a recent Python as well.
 
 ## Before a pull request, run all of these
 

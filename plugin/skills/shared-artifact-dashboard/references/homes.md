@@ -36,7 +36,21 @@ The home never listens beyond this computer without `PUBLIC_URL`.
 
 ## People and agents
 
-The owner invites on `/people`: a link works once, for 7 days. Each person makes a key for their own agent there, and gets the lines for their tool. ChatGPT and other tools with OAuth need only the address `<home>/mcp`: they ask to sign in, and the person presses "Allow". An agent never has more rights than its person, and ends with them.
+The owner invites on `/people`: a link works once, for 7 days. Under "My agents" each person chooses a tool and gets its lines. An agent never has more rights than its person, and ends with them.
+
+Signing in is the first way: the tool gets the address `<home>/mcp`, the browser opens, and the person presses "Allow". No key is made.
+
+- Codex: `codex mcp add`, which opens the sign-in. Tried with 0.180.0 on a home on the same computer.
+- Claude Code: `claude mcp add --transport http`, then `/mcp`. Tried with 2.1.358 on a home on the same computer, through `claude mcp login`.
+- Cursor (Grok Build): the link "Add to Cursor", or the lines for its MCP file in the project. Cloud agents are set up at cursor.com/agents. Not tried.
+- Claude on the web, desktop and phone: Customize, Connectors, Add custom connector. On Team and Enterprise an owner adds it. Needs a home on the internet. Not tried.
+- ChatGPT on the web: Plugins, Add custom MCP server. OpenAI names only Business, Enterprise and Edu for this; with another plan, use Codex. Needs a home on the internet. Not tried.
+- Another tool with MCP: the address. Not tried.
+
+A key is the second way, for Cursor, Codex, Claude Code, another tool and a shell. It is shown once and belongs in a variable such as `BOARD_PRJ_CURSOR`; the page gives the name and the commands that set it. The shell lines were tried in bash and in PowerShell, not in zsh.
+
+- A firewall or bot protection in front of a domain of your own must let `/mcp`, `/oauth/` and `/.well-known/` through.
+- A connection ends after 90 days. Allow it again then.
 
 ## Limits and copies
 

@@ -810,6 +810,18 @@ async function connected(h, key = h.owner) {
   return { client, ...got.json };
 }
 
+test('the variable of an agent: never a name that Cursor hides, never one name for two', async (h) => {
+  const names = [];
+  for (const kind of ['cursor', 'codex', 'claude', 'other', 'shell', 'token', 'my_key', '', 'secret', 'cursor']) {
+    const r = await h.call(h.owner, '/api/people', 'POST', { name: 'A', kind: 'agent', tool: kind });
+    names.push(r.json.variable);
+    assert.match(String(r.json.variable), /^BOARD_[A-Z0-9]{2,5}_[A-Z0-9_]+$/);
+    assert.doesNotMatch(r.json.variable, /_(KEY|TOKEN|SECRET)$/, kind);
+    assert.ok((await h.call(r.json.key, '/api/guide')).text.includes('$' + r.json.variable + '"'), r.json.variable);
+  }
+  assert.equal(new Set(names).size, names.length, names.join());
+});
+
 test('oauth: what a client reads to find the way', async (h) => {
   const no = await rpc(h, '', 'tools/list');
   const where = `${h.base}/.well-known/oauth-protected-resource/mcp`;

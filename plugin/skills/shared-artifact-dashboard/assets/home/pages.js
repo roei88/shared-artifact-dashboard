@@ -10,7 +10,7 @@ const T = (key, values = {}) => (TEXTS[key] || key).replace(/\{(\w+)\}/g, (all, 
 
 const STYLE = `:root{color-scheme:light dark;--line:#8886;--accent:#1c5b37}
 body{font:17px/1.6 system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:6vh 20px}
-h1{font-size:1.35rem}h2{font-size:1.1rem;margin-block-start:2rem}
+h1{font-size:1.35rem}h2{font-size:1.1rem;margin-block-start:2rem}h3{font-size:1rem;margin-block-start:1.5rem}
 button,input,select{font:inherit;padding:.4rem .8rem;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
 button{cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:#fff}
 form,.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
@@ -83,27 +83,52 @@ const removedPage = (board, person) => {
   return htmlPage(T('home.removed_title'), body, { status: 401, policy: "; script-src 'unsafe-inline'" });
 };
 
-// what to paste into each tool; the key stays in a variable of the environment, never in a file of a project
-function agentLines(address, symbol) {
-  const mcpUrl = `${address}/mcp`;
-  const server = { url: mcpUrl, headers: { Authorization: 'Bearer ${env:BOARD_KEY}' } };
-  const curl = 'curl -s -H "Authorization: Bearer $BOARD_KEY"';
+// what to paste into each tool. Signing in is the first way: no key, and the address may stand in a file of the project.
+// With a key, the key stays in a variable of the environment, never in a file or in a command
+function toolLines(address, symbol, variable) {
+  const url = `${address}/mcp`;
+  const name = `board-${symbol.toLowerCase()}`;
+  const file = (server) => JSON.stringify({ mcpServers: { [name]: server } }, null, 2);
+  const read = (curl) => `${curl} ${address}/api/guide\n${curl} "${address}/api/tasks?key=${symbol}-1"`;
+  const config = encodeURIComponent(btoa(JSON.stringify({ url })));
+  const typed = "[Net.NetworkCredential]::new('', (Read-Host 'Key' -AsSecureString)).Password";
   return {
-    cursor: `.cursor/mcp.json\n${JSON.stringify({ mcpServers: { board: server } }, null, 2)}`,
-    codex: `codex mcp add board --url ${mcpUrl} --bearer-token-env-var BOARD_KEY`,
-    claude: `claude mcp add --transport http board ${mcpUrl} --header 'Authorization: Bearer \${BOARD_KEY}'`,
-    other: `URL: ${mcpUrl}\nAuthorization: Bearer <BOARD_KEY>`,
-    shell: `${curl} ${address}/api/guide\n${curl} "${address}/api/tasks?key=${symbol}-1"`,
+    link: `cursor://anysphere.cursor-deeplink/mcp/install?name=${name}&config=${config}`,
+    signIn: {
+      cursor: file({ url }),
+      codex: `codex mcp add ${name} --url ${url}`,
+      claude: `claude mcp add --transport http ${name} ${url}`,
+      claude_app: url,
+      chatgpt: url,
+      other: url,
+    },
+    key: {
+      cursor: [file({ url, headers: { Authorization: `Bearer \${env:${variable}}` } })],
+      codex: [`codex mcp add ${name} --url ${url} --bearer-token-env-var ${variable}`],
+      claude: [`claude mcp add --transport http ${name} ${url} --header 'Authorization: Bearer \${${variable}}'`],
+      other: [`URL: ${url}\nAuthorization: Bearer <${variable}>`],
+      shell: [
+        read(`curl -s -H "Authorization: Bearer $${variable}"`),
+        read(`curl.exe -s -H "Authorization: Bearer $env:${variable}"`),
+      ],
+    },
+    powershell: `[Environment]::SetEnvironmentVariable('${variable}', ${typed}, 'User')`,
+    bash: `read -rs ${variable} && export ${variable}`,
   };
 }
 
-// runs in the browser: my own agents, with the key shown once and the lines for the tool
+// runs in the browser: my own agents. First the tool, then the way: sign in, or a key that is shown once
+// eslint-disable-next-line max-lines-per-function -- one script of one page, sent to the browser as it is
 function agentsScript(texts, symbol, linesOf) {
   // eslint-disable-next-line no-shadow
   const T = (key, values = {}) => (texts[key] || key).replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
-  const form = document.getElementById('agent');
-  const list = document.getElementById('agents');
-  const out = document.getElementById('agent-out');
+  const byId = (id) => document.getElementById(id);
+  const form = byId('agent');
+  const select = byId('agent-tool');
+  const out = byId('agent-out');
+  const address = window.location.origin;
+  const near = ['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname);
+  const chat = (tool) => ['claude_app', 'chatgpt'].includes(tool);
   const el = (tag, text, more) => Object.assign(document.createElement(tag), { textContent: text || '' }, more);
   async function api(path, method, body) {
     const r = await fetch(path, { method, body: body && JSON.stringify(body) });
@@ -114,10 +139,20 @@ function agentsScript(texts, symbol, linesOf) {
     return answer;
   }
   const failed = (e) => (out.textContent = T('home.error', { why: e.message }));
-  function block(title, text) {
+  // a path or a command inside a sentence keeps its own direction, also in Hebrew
+  const ltr = (text) => `\u2066${text}\u2069`;
+  const HOW = {
+    cursor: () => T('home.do_cursor', { file: ltr('.cursor/mcp.json') }),
+    codex: () => T('home.do_codex'),
+    claude: () => T('home.do_claude', { command: ltr('/mcp') }),
+    claude_app: () => T('home.do_claude_app'),
+    chatgpt: () => T('home.do_chatgpt'),
+    other: () => T('home.do_other'),
+  };
+  function block(title, text, more) {
     const copy = el('button', T('home.copy'), { type: 'button' });
     copy.onclick = () => navigator.clipboard.writeText(text).then(() => (copy.textContent = T('home.copied')));
-    return [el('p', title), el('code', text, { dir: 'ltr', style: 'white-space:pre-wrap' }), copy];
+    return [el('p', title), el('code', text, { dir: 'ltr', style: 'white-space:pre-wrap', ...more }), copy];
   }
   function row(a) {
     const li = el('li', '', { className: 'row' });
@@ -133,20 +168,63 @@ function agentsScript(texts, symbol, linesOf) {
     return li;
   }
   const load = () =>
-    api('/api/people?mine=1', 'GET').then((agents) => list.replaceChildren(...agents.map(row)), failed);
+    api('/api/people?mine=1', 'GET').then((agents) => byId('agents').replaceChildren(...agents.map(row)), failed);
+
+  function signIn(tool, title, lines) {
+    const parts = [el('h3', T('home.agent_sign_in'))];
+    if (tool === 'cursor') {
+      parts.push(el('a', T('home.add_to_cursor'), { href: lines.link }));
+    }
+    parts.push(...block(HOW[tool](), lines.signIn[tool]));
+    if (tool === 'cursor') {
+      parts.push(el('p', T('home.do_cursor_cloud', { where: 'cursor.com/agents' }), { className: 'note' }));
+    }
+    if (near && chat(tool)) {
+      parts.push(el('p', T('home.needs_internet', { host: window.location.host, tool: title })));
+    }
+    return parts;
+  }
+  function rules(tool, title) {
+    const file = tool === 'claude' ? T('home.rules_claude') : T('home.rules_file');
+    const where = chat(tool) ? T('home.rules_chat', { tool: title }) : file;
+    // these lines are sentences: they run in the direction of the page and break between words
+    const style = 'white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere';
+    return block(where, T('home.agents_md', { url: address }), { dir: document.documentElement.dir, style });
+  }
+  function choose() {
+    const tool = select.value;
+    const title = select.selectedOptions[0].textContent;
+    const lines = linesOf(address, symbol, '');
+    out.replaceChildren();
+    byId('agent-sign-in').hidden = !lines.signIn[tool];
+    byId('agent-key').hidden = !lines.key[tool];
+    byId('agent-sign-in').replaceChildren(...(lines.signIn[tool] ? signIn(tool, title, lines) : []));
+    byId('agent-rules').replaceChildren(...rules(tool, title));
+  }
+  function made(tool, a) {
+    const lines = linesOf(address, symbol, a.variable);
+    const shells = tool === 'shell' ? [' (bash, zsh)', ' (PowerShell)'] : [''];
+    out.replaceChildren(
+      ...block(T('home.agent_key'), a.key),
+      ...block(T('home.set_powershell'), lines.powershell),
+      ...block(T('home.set_bash'), lines.bash),
+      el('p', T('home.set_bash_keep'), { className: 'note' }),
+      ...lines.key[tool].flatMap((text, i) => block(T('home.agent_lines') + shells[i], text)),
+      el('p', T('home.reopen')),
+      ...(tool === 'codex' ? block(T('home.reopen_codex'), 'codex app-server daemon restart') : []),
+    );
+  }
   form.onsubmit = (e) => {
     e.preventDefault();
-    const tool = form.elements.tool.value;
+    const tool = select.value;
     api('/api/people', 'POST', { name: form.elements.name.value, kind: 'agent', tool }).then((a) => {
       form.reset();
-      out.replaceChildren(
-        ...block(T('home.agent_key'), a.key),
-        ...block(T('home.agent_lines'), linesOf(window.location.origin, symbol)[tool]),
-        ...block(T('home.agent_rules'), T('home.agents_md', { url: window.location.origin })),
-      );
+      made(tool, a);
       load();
     }, failed);
   };
+  select.onchange = choose;
+  choose();
   load();
 }
 
@@ -228,20 +306,24 @@ function inviteForm() {
 }
 
 const TOOLS = [
-  ['cursor', 'Cursor'],
-  ['codex', 'Codex'],
-  ['claude', 'Claude Code'],
-  ['other', 'MCP'],
-  ['shell', 'curl'],
+  ['cursor', () => 'Cursor (Grok Build)'],
+  ['codex', () => 'Codex'],
+  ['claude', () => 'Claude Code'],
+  ['claude_app', () => T('home.tool_claude_app')],
+  ['chatgpt', () => 'ChatGPT'],
+  ['other', () => T('home.tool_other')],
+  ['shell', () => T('home.tool_shell')],
 ];
 
 function agentForm() {
-  const options = TOOLS.map(([v, name]) => `<option value="${v}">${name}</option>`).join('');
-  return `<h2>${escapeHtml(T('home.agents_title'))}</h2><p>${escapeHtml(T('home.agents_text'))}</p><form id="agent">
-<label>${escapeHtml(T('home.people_name'))} <input name="name" required maxlength="60" autocomplete="off"></label>
-<label>${escapeHtml(T('home.agent_tool'))} <select name="tool">${options}</select></label>
-<button class="main">${escapeHtml(T('home.agent_add'))}</button></form><ul id="agents"></ul>
-<div id="agent-out" role="status"></div>`;
+  const options = TOOLS.map(([v, name]) => `<option value="${v}">${escapeHtml(name())}</option>`).join('');
+  return `<h2>${escapeHtml(T('home.agents_title'))}</h2><p>${escapeHtml(T('home.agents_text'))}</p><ul id="agents"></ul>
+<label>${escapeHtml(T('home.agent_tool'))} <select id="agent-tool">${options}</select></label>
+<section id="agent-sign-in"></section>
+<section id="agent-key"><h3>${escapeHtml(T('home.agent_with_key'))}</h3><p>${escapeHtml(T('home.agent_key_text'))}</p>
+<form id="agent"><label>${escapeHtml(T('home.people_name'))} <input name="name" required maxlength="60" autocomplete="off"></label>
+<button>${escapeHtml(T('home.agent_add'))}</button></form><div id="agent-out" role="status"></div></section>
+<section id="agent-rules"></section>`;
 }
 
 function peoplePage(me) {
@@ -249,7 +331,7 @@ function peoplePage(me) {
   const quoted = (v) => JSON.stringify(v).replaceAll('<', '\\u003c');
   const data = [texts, { id: me.id, role: me.role }].map(quoted);
   const agents = me.kind === 'person' && me.role !== 'viewer';
-  const mine = `(${agentsScript})(${data[0]},${quoted(ABOUT.project.symbol)},${agentLines});`;
+  const mine = `(${agentsScript})(${data[0]},${quoted(ABOUT.project.symbol)},${toolLines});`;
   const body = `<p><a href="/">${escapeHtml(T('home.people_back'))}</a></p>
 ${me.role === 'owner' ? inviteForm() : ''}<div id="out" role="status"></div>
 ${agents ? agentForm() : ''}<script>(${peopleScript})(${data.join(',')});${agents ? mine : ''}</script>`;

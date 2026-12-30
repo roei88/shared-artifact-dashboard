@@ -148,14 +148,18 @@ function toolsFor(lists) {
   ];
 }
 
-function guideText(address, lists) {
-  const auth = '-H "Authorization: Bearer $BOARD_KEY"';
+function guideText(address, lists, variable) {
+  const lines = (curl) => `Read:   ${curl} "${address}/api/tasks?status=&owner=&text=&limit="
+One:    ${curl} "${address}/api/tasks?key=${ABOUT.project.symbol}-1"
+Change: ${curl} -H "Content-Type: application/json" -X POST ${address}/api/change -d "@request.json"`;
   return `The task board of ${ABOUT.project.name}: ${address}
-Keys of tasks look like ${ABOUT.project.symbol}-1. Your key stays in the variable BOARD_KEY, never in a file.
+Keys of tasks look like ${ABOUT.project.symbol}-1. Your key stays in the variable ${variable}, never in a file.
 
-Read:   curl -s ${auth} "${address}/api/tasks?status=&owner=&text=&limit="
-One:    curl -s ${auth} "${address}/api/tasks?key=${ABOUT.project.symbol}-1"
-Change: curl -s ${auth} -H "Content-Type: application/json" -X POST ${address}/api/change -d @request.json
+In bash or zsh:
+${lines(`curl -s -H "Authorization: Bearer $${variable}"`)}
+
+In PowerShell:
+${lines(`curl.exe -s -H "Authorization: Bearer $env:${variable}"`)}
 
 request.json:
 {"requestId": "any-new-id", "changes": [

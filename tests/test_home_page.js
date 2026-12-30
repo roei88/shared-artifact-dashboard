@@ -229,7 +229,11 @@ test('someone invited while the board is open: it offers to load again, and keep
     ),
     'the new person is not offered',
   );
-  assert.equal(await p.run(() => document.querySelector('#f-title').value), 'half a title');
+  // the names are there before the first data, and what was typed comes back with the data
+  assert.ok(
+    await p.until(() => document.querySelector('#f-title').value === 'half a title', [], 8000),
+    'what was typed is gone',
+  );
   assert.equal(await p.run(() => !!document.querySelector('#createbox').hidden), false);
   assert.deepEqual(p.errors, []);
 });
@@ -455,31 +459,144 @@ for (const [code, status] of [
   );
 }
 
-test('my agents: a key with a name and a tool, the lines to copy, and removing it', async (h) => {
+// /people with a tool chosen; the answer reads what the page then offers
+async function agentsPage(h) {
   await fill(h);
-  const tal = await h.invite('Tal');
-  const url = tal.link;
-  const p = await open(h, url);
+  const p = await open(h, (await h.invite('Tal')).link);
   await p.run(() => (window.location.href = '/people'));
-  assert.ok(await p.until(() => !!document.getElementById('agent'), [], 10000), 'the form is there');
-  await p.run(() => {
-    const form = document.getElementById('agent');
-    form.elements.name.value = 'My Codex';
-    form.elements.tool.value = 'codex';
-    form.requestSubmit();
-  });
-  assert.ok(await p.until(() => document.querySelectorAll('#agents li').length === 1, [], 10000), 'listed');
-  const codes = await p.run(() => [...document.querySelectorAll('#agent-out code')].map((c) => c.textContent));
-  assert.match(codes[0], /^brd_/);
-  assert.equal(codes[1], `codex mcp add board --url ${h.base}/mcp --bearer-token-env-var BOARD_KEY`);
-  assert.ok(codes[2].includes(`${h.base}/api/guide`), codes[2]);
-  assert.equal((await h.call(codes[0], '/api/tasks')).status, 200);
+  assert.ok(
+    await p.until(() => !!document.querySelector('#agent-tool option'), [], 10000),
+    'the list of tools is there',
+  );
+  const choose = (tool) =>
+    p.run((t) => {
+      const select = document.getElementById('agent-tool');
+      select.value = t;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      const part = (id) => {
+        const box = document.getElementById(id);
+        return box && !box.hidden
+          ? { text: box.innerText, codes: [...box.querySelectorAll('code')].map((c) => c.textContent) }
+          : null;
+      };
+      const link = document.querySelector('#agent-sign-in a');
+      return {
+        signIn: part('agent-sign-in'),
+        key: part('agent-key'),
+        rules: part('agent-rules'),
+        link: link && link.href,
+      };
+    }, tool);
+  return { p, choose };
+}
+
+test('my agents: the tools in their order, and signing in first, without a key', async (h) => {
+  const { p, choose } = await agentsPage(h);
+  const options = await p.run(() => [...document.querySelectorAll('#agent-tool option')].map((o) => o.textContent));
+  assert.deepEqual(options, [
+    'Cursor (Grok Build)',
+    'Codex',
+    'Claude Code',
+    'Claude (web, desktop, phone)',
+    'ChatGPT',
+    'Another tool with MCP',
+    'A shell',
+  ]);
+  const url = h.base + '/mcp';
+  const name = 'board-' + CONFIG.project.symbol.toLowerCase();
+  const cursor = await choose('cursor');
+  assert.deepEqual(JSON.parse(cursor.signIn.codes[0]), { mcpServers: { [name]: { url } } });
+  assert.match(cursor.signIn.text, /\.cursor\/mcp\.json/);
+  assert.match(cursor.signIn.text, /\u2066\.cursor\/mcp\.json\u2069/, 'the path keeps its order in Hebrew too');
+  assert.match(cursor.signIn.text, /cursor\.com\/agents/);
+  const link = new URL(cursor.link);
+  assert.equal(link.protocol + '//' + link.host + link.pathname, 'cursor://anysphere.cursor-deeplink/mcp/install');
+  assert.equal(link.searchParams.get('name'), name);
+  assert.deepEqual(JSON.parse(atob(link.searchParams.get('config'))), { url });
+  assert.deepEqual((await choose('codex')).signIn.codes, [`codex mcp add ${name} --url ${url}`]);
+  const code = await choose('claude');
+  assert.deepEqual(code.signIn.codes, [`claude mcp add --transport http ${name} ${url}`]);
+  assert.match(code.signIn.text, /type \u2066\/mcp\u2069/);
+  assert.match(code.rules.text, /CLAUDE\.md/);
+  assert.match(code.rules.text, /@AGENTS\.md/);
+  for (const [tool, words] of [
+    ['claude_app', [/Customize, Connectors, Add custom connector/, /owner/]],
+    ['chatgpt', [/Plugins, Add custom MCP server/, /Business, Enterprise and Edu/, /Codex/]],
+  ]) {
+    const r = await choose(tool);
+    assert.deepEqual(r.signIn.codes, [url]);
+    words.forEach((w) => assert.match(r.signIn.text, w));
+    assert.match(r.signIn.text, /needs an address on the internet/, 'this home is at 127.0.0.1');
+    assert.equal(r.key, null, tool + ' has no way with a key here');
+    assert.match(r.rules.text, /instructions of a project/);
+  }
+  const other = await choose('other');
+  assert.deepEqual(other.signIn.codes, [url]);
+  assert.match(other.rules.text, /AGENTS\.md/);
+  assert.doesNotMatch(other.signIn.text, /needs an address on the internet/);
+  assert.equal((await choose('shell')).signIn, null);
+  const mine = await p.run(() => fetch('/api/people?mine=1').then((r) => r.json()));
+  assert.deepEqual(mine, [], 'no key was made');
+  assert.deepEqual(p.errors, []);
+});
+
+test('my agents: a key, a variable of its own, how to set it, the lines, and removing it', async (h) => {
+  const { p, choose } = await agentsPage(h);
+  const make = async (tool) => {
+    await choose(tool);
+    const n = await p.run(() => document.querySelectorAll('#agents li').length);
+    await p.run((t) => {
+      const form = document.getElementById('agent');
+      form.elements.name.value = 'My ' + t;
+      form.requestSubmit();
+    }, tool);
+    assert.ok(await p.until((k) => document.querySelectorAll('#agents li').length === k, [n + 1], 10000), 'listed');
+    return p.run(() => [...document.querySelectorAll('#agent-out code')].map((c) => c.textContent));
+  };
+  const url = h.base + '/mcp';
+  const symbol = CONFIG.project.symbol;
+  const name = 'board-' + symbol.toLowerCase();
+  const seen = [];
+  for (const [tool, variable, expected] of [
+    ['cursor', 'CURSOR', '"Authorization": "Bearer ${env:%}"'],
+    ['codex', 'CODEX', `codex mcp add ${name} --url ${url} --bearer-token-env-var %`],
+    ['claude', 'CLAUDE_CODE', `claude mcp add --transport http ${name} ${url} --header 'Authorization: Bearer \${%}'`],
+    ['other', 'MCP', 'Authorization: Bearer <%>'],
+    ['shell', 'SHELL', `curl.exe -s -H "Authorization: Bearer $env:%" ${h.base}/api/guide`],
+    ['cursor', 'CURSOR_2', '"Authorization": "Bearer ${env:%}"'],
+  ]) {
+    const codes = await make(tool);
+    const v = `BOARD_${symbol}_${variable}`;
+    seen.push(v);
+    assert.match(codes[0], /^brd_/);
+    assert.ok(
+      codes.some((c) => c.includes(expected.replace('%', v))),
+      v + '\n' + codes.slice(1).join('\n'),
+    );
+    assert.ok(
+      codes.some((c) => c.includes('Read-Host') && c.includes(`'${v}'`)),
+      'PowerShell',
+    );
+    assert.ok(codes.includes(`read -rs ${v} && export ${v}`), 'bash');
+    assert.ok(
+      codes.slice(1).every((c) => !c.includes(codes[0])),
+      'the key stands in no command',
+    );
+    assert.equal(codes.includes('codex app-server daemon restart'), tool === 'codex');
+    const guide = await h.call(codes[0], '/api/guide');
+    assert.ok(guide.text.includes(`"Authorization: Bearer $${v}"`), 'the guide in bash');
+    assert.ok(guide.text.includes(`"Authorization: Bearer $env:${v}"`), 'the guide in PowerShell');
+  }
+  assert.equal(new Set(seen).size, seen.length);
+  assert.ok(seen.every((v) => !/_(KEY|TOKEN|SECRET)$/.test(v)));
+  const last = await p.run(() => document.querySelector('#agent-out code').textContent);
   await p.run(() => {
     window.confirm = () => true;
-    document.querySelector('#agents button').click();
+    [...document.querySelectorAll('#agents button')].pop().click();
   });
-  assert.ok(await p.until(() => !document.querySelector('#agents li'), [], 10000), 'removed');
-  assert.equal((await h.call(codes[0], '/api/tasks')).status, 401);
+  assert.ok(await p.until(() => document.querySelectorAll('#agents li').length === 5, [], 10000), 'removed');
+  assert.equal((await h.call(last, '/api/tasks')).status, 401);
+  assert.deepEqual(p.errors, []);
 });
 
 test('oauth in a real browser: the button on the consent page arrives at the address of the client', async (h) => {

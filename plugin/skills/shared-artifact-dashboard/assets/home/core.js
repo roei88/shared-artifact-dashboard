@@ -488,7 +488,8 @@ export class Board extends DurableObject {
       return json(this.tasks(Object.fromEntries(url.searchParams)));
     }
     const headers = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' };
-    return new Response(guideText(request.headers.get('x-address'), this.aboutFor(me).lists), { headers });
+    const text = guideText(request.headers.get('x-address'), this.aboutFor(me).lists, this.variableOf(me.id));
+    return new Response(text, { headers });
   }
 
   // a change by an agent: read, planned, numbered, written and logged in one step
@@ -756,11 +757,26 @@ export class Board extends DurableObject {
       of: agent ? me.id : '',
     });
     if (agent) {
-      return { id, key: await this.newKey(id) };
+      return { id, key: await this.newKey(id), variable: this.variableOf(id) };
     }
     const link = await this.newLink(id, address);
     this.news();
     return { id, member, link };
+  }
+
+  // the variable of the environment that holds the key of an agent: for each tool of a person its own, also after one was
+  // removed. Cursor hides variables that end in _KEY, _TOKEN or _SECRET, so only a known tool gives its name
+  variableOf(id) {
+    const labels = { cursor: 'CURSOR', codex: 'CODEX', claude: 'CLAUDE_CODE', shell: 'SHELL' };
+    const label = (tool) => (Object.hasOwn(labels, tool) ? labels[tool] : 'MCP');
+    const agent = this.get("select tool,of from people where id=? and kind='agent'", id);
+    if (!agent) {
+      return `BOARD_${ABOUT.project.symbol}_SHELL`;
+    }
+    const before = this.all("select id,tool from people where kind='agent' and of=? order by rowid", agent.of)
+      .filter((p) => label(p.tool) === label(agent.tool))
+      .findIndex((p) => p.id === id);
+    return `BOARD_${ABOUT.project.symbol}_${label(agent.tool)}${before ? '_' + (before + 1) : ''}`;
   }
 
   // the owner removes anyone but the last owner; a person removes their own agents

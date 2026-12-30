@@ -48,9 +48,11 @@
     if(col==='items'&&!('archived' in data)&&!quiet)sticky[id]=viewKey();
     var told=!quiet&&logEntry(action||T('action.updated'),col,cur,details);
     if(told&&!holdLog(col,id,told,cur,data)){logSend(told);told=null}
+    /* in line before the page is drawn again: a change that is about to be written has not given way to anybody */
+    var sent=inOrder(col+'/'+id,function(){return sendUpdate(col,id,data)});
     refresh();if(!quiet)scheduleMirror();
     eggCheck(col,cur,data);
-    try{await inOrder(col+'/'+id,function(){return sendUpdate(col,id,data)});acked(col,id,data,told&&told.id);setTimeout(function(){if((lsGet()[col]||{})[id])scheduleRefresh()},ACK_MS+500);return true}
+    try{await sent;acked(col,id,data,told&&told.id);setTimeout(function(){if((lsGet()[col]||{})[id])scheduleRefresh()},ACK_MS+500);return true}
     catch(e){step('update '+col+' '+saveFailed(col,id,e));if(told&&stuck[col+'/'+id])refused(col,id,data,told.id);scheduleRefresh();return false}
   }
   /* eggs answer only to this person's own action, so they start here and not from the live data */

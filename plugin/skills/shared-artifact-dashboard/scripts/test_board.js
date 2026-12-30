@@ -972,6 +972,31 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(v === '' && !left, '120 a text the person deletes is not written when its task came back during the question ' + JSON.stringify({ v, left }));
   });
 
+  // ---- found by the fourth review ----
+  t('122', {}, async p => {
+    // a teammate's status has arrived and is not drawn yet, and this person sets another one: it is written, so the log says so
+    await p.until(cards); await openCard(p, 'e-status-s2'); await sleep(300);
+    await p.run(() => { const m = window.__m; m.apply([{ op: 'update', path: 'items/s2', ifVersion: m.store.items.s2.v, data: { status: 'fixed', updatedAt: new Date().toISOString() } }]);
+      const e = document.getElementById('e-status-s2'); e.value = 'closed'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+    await sleep(4000); const v = await val(p, 'items', 's2', 'status'), l = await told(p, T['status.closed']);
+    ok(v === 'closed' && l.length === 1, '122 a change that was written over a value not drawn yet is in the log ' + JSON.stringify({ v, l }));
+  });
+  t('121', { data: { ...data, items: { ...data.items, s2: { ...data.items.s2, note: 'a' } } } }, async p => {
+    // this page wrote last; the other page combines the two and sends them, in its own order
+    await p.until(cards); await hook(p, 'items', (real, op, d) => {
+      if (op !== 'update' || d.note !== 'c' || window.__c) return real(); window.__c = 1; const m = window.__m, put = note => m.apply([{ op: 'update', path: 'items/s2', ifVersion: m.store.items.s2.v, data: { note } }]);
+      put('b'); return new Promise(ok => setTimeout(ok, 600)).then(real).then(() => { setTimeout(() => put('c\n\nb'), 1500); });
+    });
+    await change(p, 'e-note-s2', 'c'); await sleep(30000); const v = await val(p, 'items', 's2', 'note');
+    ok(v.split('\n').filter(Boolean).sort().join() === 'b,c', '121 two people change one line at the same moment: each version stays once ' + JSON.stringify(v));
+  });
+  t('121', { data: { ...data, items: { ...data.items, s2: { ...data.items.s2, note: 'a\nb\nc' } } } }, async p => {
+    // lines put in another order while nothing can be saved, and a teammate adds one
+    await p.until(cards); await failing(p, true); await change(p, 'e-note-s2', 'c\na\nb'); await sleep(500); await other(p, 's2', { note: 'a\nb\nc\nd' }); await sleep(500); await failing(p, false);
+    await p.until(() => /c\na\nb/.test(window.__m.store.items.s2.d.note), [], 40000); const v = await val(p, 'items', 's2', 'note');
+    ok(v.includes('c\na\nb') && v.includes('d'), '121 another order of the lines is not lost when a teammate adds one ' + JSON.stringify(v));
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

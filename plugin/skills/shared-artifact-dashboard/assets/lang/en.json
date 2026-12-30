@@ -241,8 +241,6 @@
 "count.tasks.other": "{n} tasks",
 "action.updated": "Updated",
 "action.created": "Created",
-"action.claimed": "Taken",
-"action.taken_over": "Taken over",
 "action.rel_created": "Release created",
 "action.from_template": "Created from template",
 "action.rel_released": "Release released",

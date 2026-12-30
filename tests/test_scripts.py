@@ -22,10 +22,7 @@ def docs(col, version=4):
 
 class Write(unittest.TestCase):
     config, updated, details = CONFIG, 'Updated', 'Status: To do → In review · Branch: - → fix/login #7'
-    claimed, taken_over = ('Taken', 'Status: To do → In progress'), ('Taken over', 'Owner: Omer → Dana')
-    blocked, waits = 'Blocked by: - → PRJ-2, PRJ-3', 'To do (Blocked by PRJ-2)'
-    listed = ['PRJ-1 | To do | High | Dana | - | Login button does nothing on slow networks',
-              'PRJ-4 | To do | Medium | Omer | 2026-03-02 | Decide the scope of version 1.1']
+    blocked = 'Blocked by: - → PRJ-2, PRJ-3'
 
     def setUp(self):
         self.cfg = board_config.load_config(self.config)
@@ -97,108 +94,8 @@ class Write(unittest.TestCase):
         self.refused('no such task', {'key': 'PRJ-70', 'set': {'sev': 1}})
         self.assertEqual(self.plan({'create': {'title': 'A'}})['ops'][0]['data']['num'], 6)
 
-    def test_claim(self):
-        up, log = self.plan({'claim': 'PRJ-1', 'owner': 'dana'})['ops']
-        self.assertEqual(up, {'op': 'update', 'path': 'items/s1', 'ifVersion': 4, 'data': {'status': 'doing', 'updatedAt': '2026-03-01T10:20:30.123Z'}})
-        self.assertEqual((log['data']['action'], log['data']['details'], log['data']['itemId']), (*self.claimed, 's1'))
-        for nobody in ('none', '', None):
-            self.items['s1']['data'].update(owner=nobody, status='approved')
-            self.assertEqual(self.plan({'claim': 'PRJ-1', 'owner': 'omer', 'takeover': False})['ops'][0]['data']['owner'], 'omer')
-
-    def test_claim_is_refused(self):
-        def one(text, status='new', owner='none', archived=False, **more):
-            self.items['s1']['data'].update(status=status, owner=owner, archived=archived)
-            ch = {'claim': 'PRJ-1', 'owner': 'dana', **more}
-            with self.subTest(text, status=status, owner=owner, **more):
-                self.refused(text, ch)
-        one('already in progress', 'doing', 'omer')
-        one('already in progress', 'doing', 'dana')  # another session of the same person
-        one('already in progress', 'doing')
-        one('belongs to omer', owner='omer')
-        for more in ({}, {'takeover': True}):  # takeover never opens what is finished or waits for a person
-            one('waits for review', 'fixed', 'dana', **more)
-            one('is finished', 'closed', **more)
-            one('is finished', 'wont', **more)
-            one('in the archive', archived=True, **more)
-        for text, ch in [
-            ('name a person', {'claim': 'PRJ-1'}), ('name a person', {'claim': 'PRJ-1', 'owner': 'none'}), ('name a person', {'claim': 'PRJ-1', 'owner': 'someone'}),
-            ('name a person', {'claim': 'PRJ-1', 'owner': ['dana']}), ('true or false', {'claim': 'PRJ-1', 'owner': 'dana', 'takeover': 'yes'}),
-            ('no such task', {'claim': 'PRJ-99', 'owner': 'dana'}), ('takes only', {'claim': 'PRJ-1', 'owner': 'dana', 'set': {'sev': 1}}),
-            ('either', {'key': 'PRJ-1', 'set': {'sev': 1}, 'takeover': True}),
-        ]:
-            with self.subTest(ch):
-                self.refused(text, ch)
-        self.items['s1']['data'].update(status='new', archived=False)
-        self.refused('twice', {'claim': 'PRJ-1', 'owner': 'dana'}, {'key': 'PRJ-1', 'set': {'sev': 1}})
-
-    def test_takeover(self):
-        take = {'claim': 'PRJ-2', 'owner': 'dana', 'takeover': True}
-        up, log = self.plan(take)['ops']  # in progress, by someone else
-        self.assertEqual((up['data']['owner'], up['ifVersion'], 'status' in up['data']), ('dana', 4, False))
-        self.assertEqual((log['data']['action'], log['data']['details']), self.taken_over)
-        self.items['s2']['data']['owner'] = 'dana'  # a session of the same person that died: nothing changes but the time, and the log says so
-        up, log = self.plan(take)['ops']
-        self.assertEqual((list(up['data']), log['data']['action']), (['updatedAt'], self.taken_over[0]))
-        self.items['s2']['data'].update(owner='omer', status='new')
-        self.assertEqual(self.plan(take)['ops'][0]['data']['status'], 'doing')
-        self.items['s2']['data']['owner'] = 'none'  # free anyway: an ordinary claim
-        self.assertEqual(self.plan(take)['ops'][1]['data']['action'], self.claimed[0])
-
-    def test_two_sessions_claim_from_the_same_read(self):
-        self.items['s1']['data']['owner'] = 'none'
-        first, second = (self.plan({'claim': 'PRJ-1', 'owner': o})['ops'][0] for o in ('dana', 'omer'))
-
-        def write(op):  # what the database does with ifVersion
-            d = self.items['s1']
-            if d['version'] != op['ifVersion']:
-                return False
-            d['data'].update(op['data'])
-            d['version'] += 1
-            return True
-        self.assertEqual((write(first), write(second)), (True, False))
-        self.refused('already in progress', {'claim': 'PRJ-1', 'owner': 'omer'})  # the second one reads again
-        self.assertEqual(self.items['s1']['data']['owner'], 'dana')
-
-    def rows(self, *a, **kw):
-        return board_write.Planner(self.cfg, self.items, {}, {}, NOW).open_tasks(*a, **kw)
-
-    def test_list(self):
-        self.items['s4']['data']['due'] = '2026-03-02'
-        both = self.rows()
-        self.assertEqual([r.split(' | ')[0] for r in both], ['PRJ-1', 'PRJ-4', 'PRJ-2', 'PRJ-3'])  # severity, then due date; PRJ-5 is done
-        self.assertEqual(both[:2], self.listed)
-        self.assertEqual([r[:5] for r in self.rows('omer')], ['PRJ-4', 'PRJ-2'])
-        self.assertEqual(self.rows(free=True), [])
-        self.items['s1']['data'].update(owner='none', title='two\nlines  | here')
-        self.items['s2']['data']['owner'] = 'none'  # in progress: not free, whoever has it
-        self.assertEqual([r[:5] for r in self.rows(free=True)], ['PRJ-1'])
-        self.assertTrue(self.rows(free=True)[0].endswith('| two lines | here'))
-        self.assertEqual([r[:5] for r in self.rows('omer', free=True)], ['PRJ-1'])  # nobody's, or already theirs; PRJ-4 is a question
-        self.assertEqual([r[:5] for r in self.rows('none')], ['PRJ-1', 'PRJ-2'])
-        self.items['s1']['data']['archived'] = True
-        self.items['x'] = {'data': {'project': 'other', 'num': 70, 'status': 'new', 'title': 'x'}, 'version': 1, 'updatedAt': ''}
-        self.assertEqual(self.rows(free=True), [])
-        with self.assertRaises(board_write.Bad):
-            self.rows('someone')
-
-    def test_a_question_for_a_person_is_not_work(self):
-        self.assertNotIn('PRJ-4', [r[:5] for r in self.rows('omer', free=True)])
-        self.assertIn('PRJ-4', [r[:5] for r in self.rows('omer')])  # its owner still sees it
-        for extra in ({}, {'takeover': True}):
-            with self.subTest(**extra):
-                self.refused('a question for a person', {'claim': 'PRJ-4', 'owner': 'omer', **extra})
-
-    def test_everything_free_can_be_claimed(self):
-        """list --owner X --free and claim are the same rule"""
-        for status in board_config.enums(self.cfg)['status']:
-            for owner in ('none', 'dana', 'omer'):
-                self.items['s1']['data'].update(status=status, owner=owner)
-                free = any(r.startswith('PRJ-1 ') for r in self.rows('dana', free=True))
-                with self.subTest(status=status, owner=owner):
-                    if free:
-                        self.assertTrue(self.plan({'claim': 'PRJ-1', 'owner': 'dana'}))
-                    else:
-                        self.refused('PRJ-1', {'claim': 'PRJ-1', 'owner': 'dana'})
+    def test_sharing_out_work_is_not_in_this_version(self):
+        self.refused('unknown', {'claim': 'PRJ-1', 'owner': 'dana'})
 
     def test_blocked_by(self):
         up, log = self.plan({'key': 'PRJ-1', 'set': {'blockedBy': ['PRJ-2', 'PRJ-3', 'PRJ-2']}})['ops']
@@ -227,28 +124,6 @@ class Write(unittest.TestCase):
         self.assertEqual(self.plan(on('PRJ-1', 'PRJ-2'))['ops'][0]['data']['blockedBy'], ['s2'])
         self.assertTrue(self.plan(on('PRJ-1'), on('PRJ-2', 'PRJ-1')))
 
-    def test_blocked_tasks_are_not_free(self):
-        self.items['s1']['data'].update(owner='none', blockedBy=['s2'])
-        claim = {'claim': 'PRJ-1', 'owner': 'dana'}
-        self.assertEqual(self.rows(free=True), [])
-        self.assertIn(self.waits, next(r for r in self.rows() if r.startswith('PRJ-1 ')))
-        self.assertTrue(self.plan(claim))  # allowed: the person may know better
-        self.assertIn('PRJ-2', ' '.join(self.p.warn))
-        done = [('s2', {'status': 'closed'}), ('s2', {'status': 'wont'}), ('s2', {'archived': True}), ('s2', {'project': 'other'}), ('s1', {'blockedBy': ['gone']}), ('s1', {'blockedBy': None}),
-                ('s1', {'blockedBy': 'PRJ-2'}), ('s1', {'blockedBy': 5}), ('s1', {'blockedBy': [{}]})]  # written by hand, not a list of ids: ignored, as on the page
-        for i, change in done:  # worked out from what the other task is now, never stored
-            keep = copy.deepcopy(self.items)
-            self.items[i]['data'].update(change)
-            with self.subTest(change):
-                self.assertEqual([r[:5] for r in self.rows(free=True)], ['PRJ-1'])
-                self.plan(claim)
-                self.assertEqual(self.p.warn, [])
-            self.items = keep
-
-    def test_open_means_the_same_as_on_the_page(self):
-        page = board_config.re.search(r'var OPEN=\{(.*?)\}', board_config.read_source()).group(1)
-        self.assertEqual({x.split(':')[0] for x in page.split(',')}, set(board_write.OPEN))
-
     def test_verify(self):
         plan = self.plan({'key': 'PRJ-1', 'set': {'sev': 1}}, {'create': {'title': 'A'}})
         items, log = copy.deepcopy(self.items), copy.deepcopy(self.log)
@@ -276,10 +151,7 @@ class Write(unittest.TestCase):
 class WriteHebrew(Write):
     """everything above again, on a board in Hebrew"""
     config, updated, details = CONFIG_HE, 'עודכן', 'סטטוס: לטיפול ← לבדיקה · ענף: - ← fix/login #7'
-    claimed, taken_over = ('נלקח לעבודה', 'סטטוס: לטיפול ← בעבודה'), ('נלקח מחדש', 'אחראי: עומר ← דנה')
-    blocked, waits = 'חסום על ידי: - ← PRJ-2, PRJ-3', 'לטיפול (חסום על ידי PRJ-2)'
-    listed = ['PRJ-1 | לטיפול | גבוה | דנה | - | Login button does nothing on slow networks',
-              'PRJ-4 | לטיפול | בינוני | עומר | 02/03/26 | Decide the scope of version 1.1']
+    blocked = 'חסום על ידי: - ← PRJ-2, PRJ-3'
 
 
 class Cli(unittest.TestCase):
@@ -323,20 +195,12 @@ class Cli(unittest.TestCase):
             self.assertEqual((codes, os.path.exists(out)), ([True, False], True))
 
 
-    def test_list(self):
+    def test_list_is_not_in_this_version(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, 'items.jsonl')
             with open(p, 'w', encoding='utf-8') as h:
                 h.write('\n'.join(json.dumps({'id': i, **x}) for i, x in docs('items').items()))
-            args = ['list', '--config', CONFIG, '--items', p]
-            r = self.run_it(*args, '--owner', 'dana')
-            self.assertEqual((r.returncode, [x[:5] for x in r.stdout.splitlines()]), (0, ['PRJ-1', 'PRJ-3', '2 ope']), r.stderr)
-            self.assertEqual(self.run_it(*args, '--free').stdout.strip(), '0 open tasks')
-            self.assertIn('REFUSED', self.run_it(*args, '--owner', 'x').stderr)
-            self.assertIn('only', self.run_it('verify', '--config', CONFIG, '--items', p, '--log', p, '--plan', p, '--free').stderr)
-            self.assertEqual(os.listdir(d), ['items.jsonl'])  # it writes nothing
-            os.utime(p, (time.time() - 3600,) * 2)
-            self.assertIn('read it again', self.run_it(*args).stderr)
+            self.assertNotEqual(self.run_it('list', '--config', CONFIG, '--items', p).returncode, 0)
 
 
 class FindBoard(unittest.TestCase):
@@ -510,7 +374,7 @@ class Build(unittest.TestCase):
 
 class MissingFile(unittest.TestCase):
     def test_a_mistyped_path_is_one_line(self):
-        for args in (['build_board.py', 'gone.json', 'x.html'], ['board_write.py', 'list', '--config', CONFIG, '--items', 'gone.jsonl'], ['validate_data.py', CONFIG, 'gone.jsonl', 'b', 'c']):
+        for args in (['build_board.py', 'gone.json', 'x.html'], ['board_write.py', 'plan', '--config', CONFIG, '--request', 'r', '--items', 'gone.jsonl', '--log', 'l', '--releases', 'v', '--out', 'o'], ['validate_data.py', CONFIG, 'gone.jsonl', 'b', 'c']):
             with self.subTest(args[0]), tempfile.TemporaryDirectory() as d:
                 r = subprocess.run([sys.executable, os.path.join(SCRIPTS, args[0]), *args[1:]], capture_output=True, text=True, encoding='utf-8', cwd=d)
                 self.assertEqual((r.returncode, r.stderr.count('\n'), r.stderr[:4]), (1, 1, 'gone'), r.stderr)
@@ -529,7 +393,7 @@ class HandWrittenFile(unittest.TestCase):
                                    '--releases', 'releases', '--out', 'plan.json'], capture_output=True, text=True, encoding='utf-8', cwd=d)
 
     def test_a_mark_at_the_start_is_read(self):  # Windows PowerShell 5 and Notepad can add one
-        r = self.run_it(Path(CONFIG).read_text('utf-8'), '{"changes": [{"claim": "PRJ-1", "owner": "dana"}]}', 'utf-8-sig')
+        r = self.run_it(Path(CONFIG).read_text('utf-8'), '{"changes": [{"key": "PRJ-1", "set": {"sev": 1}}]}', 'utf-8-sig')
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_broken_json_is_one_line_with_the_place(self):
@@ -649,9 +513,11 @@ class EmptyBoard(unittest.TestCase):
         r = self.run_it('verify', '--plan', out, '--items', seen['items'], '--log', seen['log'])
         self.assertEqual((r.returncode, r.stdout.strip()), (0, 'VERIFIED: PRJ-1'), r.stderr)
 
-    def test_list_says_nothing_is_open(self):
-        r = self.run_it('list', '--items', self.put('items', self.EMPTY))
-        self.assertEqual((r.returncode, r.stdout.strip()), (0, '0 open tasks'), r.stderr)
+    def plan_from(self, items):
+        """plan a task from a dump of the items written as given"""
+        req = self.put('r.json', {'changes': [{'create': {'title': 'First', 'release': ''}}]})
+        log, releases = (self.put(c, self.EMPTY) for c in ('log', 'releases'))
+        return self.run_it('plan', '--request', req, '--items', self.put('items', items), '--log', log, '--releases', releases, '--out', os.path.join(self.dir, 'plan.json'))
 
     def test_what_is_not_a_whole_dump_is_refused(self):
         doc = json.dumps(self.DOC)
@@ -664,7 +530,7 @@ class EmptyBoard(unittest.TestCase):
             ('more pages', '{"docs":[],"nextCursor":"x"}', 'next page'), ('no data', '{"id":"a","tooLarge":true}', 'db_get'),
         ]:
             with self.subTest(name):
-                r = self.run_it('list', '--items', self.put('items', text))
+                r = self.plan_from(text)
                 self.assertEqual((r.returncode, r.stdout), (1, ''))
                 self.assertIn(says, r.stderr)
                 self.assertNotIn('Traceback', r.stderr)

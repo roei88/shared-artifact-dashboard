@@ -14,7 +14,7 @@ DEMO = pathlib.Path(__file__).resolve().parents[1] / 'demo' / 'project'
 ENGINE = (SKILL / 'assets' / 'src' / 'js' / '20-eggs.js').read_text(encoding='utf-8')
 
 sys.path.insert(0, str(SKILL / 'scripts'))
-from board_config import enums, fill, load_config, load_docs, load_lang  # noqa: E402
+from board_config import enums, load_config, load_docs, load_lang  # noqa: E402
 from validate_data import validate  # noqa: E402
 sys.path.insert(0, str(DEMO.parent))
 from make_demo import make  # noqa: E402
@@ -50,16 +50,10 @@ class DemoData(unittest.TestCase):
                         self.assertTrue(pathlib.Path(out, 'assets', f['id'].split(':', 1)[1]).is_file(), f)
                         kinds.add(f['type'])
                 self.assertEqual({'image/png', 'image/gif', 'text/plain'}, kinds, lang)  # no video: a binary file that is not a picture is held for review in the Claude directory
-                # the board is found from its folder, and there is something to claim, someone's work and a waiting task to show
-                def lines(*more):
-                    r = subprocess.run([sys.executable, str(SKILL / 'scripts' / 'board_write.py'), 'list', '--items', 'items', *more],
-                                       cwd=out, capture_output=True, text=True, encoding='utf-8')
-                    self.assertEqual(r.returncode, 0, r.stderr)
-                    return r.stdout.splitlines()[:-1]
-                every, free = lines(), lines('--free')
-                waiting = fill(load_lang(lang), 'card.blocked', keys='')
-                self.assertTrue(free and len(free) < len(every), lang)
-                self.assertTrue(any(waiting.strip() in row for row in every), lang)
+                # there is a task that nobody started, one in progress and one that waits for another
+                tasks = [i['data'] for i in items.values()]
+                self.assertTrue({'new', 'doing'} <= {t['status'] for t in tasks}, lang)
+                self.assertTrue(any(t.get('blockedBy') for t in tasks), lang)
             self.assertEqual(validate(cfg, items, log, releases, projects, dt.datetime.now(dt.timezone.utc)), ([], []), lang)
             docs = [d['data'] for d in items.values()]
             values = enums(cfg)

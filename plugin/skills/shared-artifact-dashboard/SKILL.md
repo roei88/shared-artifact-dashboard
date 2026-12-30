@@ -1,6 +1,6 @@
 ---
 name: shared-artifact-dashboard
-description: Builds and runs a task board, kanban, bug and release tracker as one shared claude.ai Artifact with its own database, in English or right-to-left Hebrew. Use when someone asks to make a new shared board, to change one, to fix publish issues, or to list, claim and update its tickets. Also triggers on requests in Hebrew such as לוח משימות, לוח קנבן, מעקב באגים, ניהול גרסאות, טיקטים. Do NOT use for a team that already works in an issue tracker everyone can use, for people who must edit without a Claude account, or where per-task permissions, notifications or a public API are needed.
+description: Builds and runs a task board, kanban, bug and release tracker as one shared claude.ai Artifact with its own database, in English or right-to-left Hebrew. Use when someone asks to make a new shared board, to change one, to fix publish issues, or to read and update its tickets. Also triggers on requests in Hebrew such as לוח משימות, לוח קנבן, מעקב באגים, ניהול גרסאות, טיקטים. Do NOT use for a team that already works in an issue tracker everyone can use, for people who must edit without a Claude account, or where per-task permissions, notifications or a public API are needed.
 license: PolyForm-Noncommercial-1.0.0
 compatibility: Python 3.9+ (tested on 3.9) for the scripts; Node 22+ and Chrome, Edge or Chromium for the page tests. Needs tools that read and write an artifact's database and publish artifacts.
 version: 0.1.2
@@ -32,9 +32,9 @@ Always through `scripts/board_write.py`. Never write operations by hand: hand-wr
 Which board? In a repository, `.claude/board.json` names it: `url` is the artifact, `config` its `board.config.json`. Run `board_write.py` from inside that repository, by its full path, and it finds the config by itself. No such file: ask for the link, and add `--config <file>` to the commands below. A `src/` folder next to the config that the board is built from: add `--src <folder>` too.
 
 1. **Read** `items`, `log` and `releases` with `db_list`, `as_file: true`, `limit: 1000`. If there is a `nextCursor`, read the next page and join the files. An empty collection (a new board) gives no file: save the answer itself, `{"docs":[],"nextCursor":""}`, as the file. Never do that for a read that failed. The files hold real tasks: save them and `plan.json` in a temporary folder outside the repository, and delete them after step 5.
-   Looking for work, or asked what is open? `py board_write.py list --items <file>` prints one line per open task (`--owner <key>`, `--free` for what nobody took and nothing blocks), so there is no need to read the file itself.
+   Looking for work, or asked what is open? Read the `items` file and answer; no script is needed for that.
 2. **Ask for the change** in `request.json` (format: top of `board_write.py`, or `references/external-writers.md`).
-   Before you start working on a ticket, claim it: `{ "claim": "PRJ-5", "owner": "<key>" }`, and start only after step 5. Refused because someone has it? Take another one, or ask; `"takeover": true` only when the person says so. Cannot go on until another ticket is done? Say so on the ticket: `"append": {"blockedBy": ["PRJ-2"]}`.
+   Asked to take a ticket ("take PRJ-5")? Set its status to `doing` and its owner with `plan`, and start only after step 5. Cannot go on until another ticket is done? Say so on the ticket: `"append": {"blockedBy": ["PRJ-2"]}`.
 3. **Plan**: `py board_write.py plan --request request.json --items <file> --log <file> --releases <file> --out plan.json`. If it says REFUSED, fix the request; do not work around it.
 4. **Write**: pass `ops` and `idempotencyKey` from `plan.json` to `db_write` exactly as they are, right away. Refused because a document changed? Someone edited meanwhile: start again from step 1.
 5. **Verify**: read `items` and `log` again and run `py board_write.py verify --plan plan.json --items <new file> --log <new file>`. Only `VERIFIED` means done.
@@ -87,8 +87,8 @@ Read `references/pitfalls.md` before touching data code, menus, forms or layout,
 ## Examples
 
 - "Make a shared task board for project X, with Dana and Omer" -> "New board".
-- "What is still open on the board?" -> "Updating tickets": read, then `board_write.py list`.
-- "Take PRJ-5 and mark it done when the fix is in" -> claim first, work, then update and verify.
+- "What is still open on the board?" -> "Updating tickets": read, then answer from the `items` file.
+- "Take PRJ-5 and mark it done when the fix is in" -> set it to `doing` with the owner, work, then update and verify.
 - "Add a filter by package to our board" -> "Changing the board".
 
 ## Troubleshooting

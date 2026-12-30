@@ -14,13 +14,13 @@ async function check(lang, example) {
     python(S('build_board.py'), config, f('board.html'));
     b = await launch(f('board.html'), data); const p = await b.open({}); await sleep(300);
     dump(await p.run(() => window.__m.store), '1');
-    fs.writeFileSync(f('request.json'), JSON.stringify({ changes: [{ key: 'PRJ-1', set: { status: 'fixed', branch: 'fix/login #7' }, append: { note: 'done' } }, { create: { type: 'bug', title: 'Found on the way', owner: 'omer', blockedBy: ['PRJ-2'] } }, { claim: 'PRJ-2', owner: 'dana', takeover: true }] }));
+    fs.writeFileSync(f('request.json'), JSON.stringify({ changes: [{ key: 'PRJ-1', set: { status: 'fixed', branch: 'fix/login #7' }, append: { note: 'done' } }, { create: { type: 'bug', title: 'Found on the way', owner: 'omer', blockedBy: ['PRJ-2'] } }, { key: 'PRJ-2', set: { status: 'doing', owner: 'dana' } }] }));
     python(S('board_write.py'), 'plan', '--config', config, '--request', f('request.json'), '--items', f('items1'), '--log', f('log1'), '--releases', f('releases1'), '--out', f('plan.json'));
     const ops = JSON.parse(fs.readFileSync(f('plan.json'), 'utf8')).ops;
     await p.run(ops => window.__m.apply(ops), ops);
     const seen = await p.until((s, d, b) => { const t = document.querySelector('#items').textContent; return t.includes('Found on the way') && t.includes('PRJ-6') && t.includes(b) && document.querySelector('#items [data-id="s1"]').textContent.includes(s) && [...document.querySelectorAll('#items [data-id="s2"] .pill')].some(x => x.textContent === d); }, [t['status.fixed'], dana, t['card.blocked'].replace('{keys}', 'PRJ-2')]);
     const twice = await p.run(ops => { try { window.__m.apply(ops); return 'accepted'; } catch (e) { return e.message; } }, ops);
-    await p.click('#tt-log'); const line = t['log.change'].replace('{field}', t['field.status']).replace('{old}', t['status.new']).replace('{new}', t['status.fixed']), log = await p.run((s, a) => document.body.innerText.includes(s) && document.body.innerText.includes(a), line, t['action.taken_over']);
+    await p.click('#tt-log'); const line = t['log.change'].replace('{field}', t['field.status']).replace('{old}', t['status.new']).replace('{new}', t['status.fixed']), log = await p.run((s, a) => document.body.innerText.includes(s) && document.body.innerText.includes(a), line, t['action.updated']);
     dump(await p.run(() => window.__m.store), '2');
     const v = python(S('board_write.py'), 'verify', '--config', config, '--plan', f('plan.json'), '--items', f('items2'), '--log', f('log2')).trim();
     good = seen && log && /^conflict/.test(twice) && v === 'VERIFIED: PRJ-1, PRJ-6, PRJ-2' && !p.errors.length;

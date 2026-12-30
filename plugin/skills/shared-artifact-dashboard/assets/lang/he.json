@@ -252,8 +252,6 @@
 "count.tasks.other": "{n} משימות",
 "action.updated": "עודכן",
 "action.created": "נוצר",
-"action.claimed": "נלקח לעבודה",
-"action.taken_over": "נלקח מחדש",
 "action.rel_created": "נוצרה גרסה",
 "action.from_template": "נוצר מתבנית",
 "action.rel_released": "גרסה שוחררה",

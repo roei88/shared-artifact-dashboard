@@ -1,6 +1,5 @@
 """The one way to write tickets from outside the page: turns a short request into checked operations for db_write.
 
-    py board_write.py list   --items items.jsonl [--owner dana] [--free]
     py board_write.py plan   --request request.json --items items.jsonl --log log.jsonl --releases releases.jsonl --out plan.json
     py board_write.py verify --plan plan.json --items items2.jsonl --log log2.jsonl
 
@@ -17,12 +16,8 @@ request.json:
 { "who": "Claude",
   "changes": [
     { "key": "PRJ-5", "set": {"status": "fixed", "branch": "fix/login #7"}, "append": {"note": "What was done"} },
-    { "claim": "PRJ-7", "owner": "dana" },
     { "create": {"type": "bug", "title": "...", "desc": "...", "sev": 2, "owner": "dana"} } ] }
 Optional per change: "action" (the verb in the log). Moving to the archive needs --allow-archive. There is no delete.
-"claim" starts work on a task: in progress, with that owner. It is refused when someone already has the task; "takeover": true takes it anyway.
-`list` prints the open tasks, one per line, and writes nothing. --free: only what `claim` would accept, for nobody in particular or for --owner,
-and that no open task blocks.
 "blockedBy" (in set, append or create) is a list of keys: ["PRJ-2"]. It is stored as document ids.
 """
 import argparse, datetime as dt, json, os, re, secrets, sys, time
@@ -32,7 +27,6 @@ LOGGED = ('status', 'sev', 'owner', 'type', 'release', 'reporters', 'note', 'due
 TEXT = ('note', 'desc', 'answer')
 ENUM = ('type', 'status', 'owner', 'pkg', 'source')
 SETTABLE = set(LOGGED) | {'pkg', 'source', 'screen', 'device'}
-OPEN, FREE = ('new', 'approved', 'doing', 'fixed'), ('new', 'approved')  # the statuses of an open task, and of one that nobody started
 OPS_MAX = 50
 
 
@@ -105,11 +99,6 @@ class Planner:
             if item_id and i not in blocked_ids(self.items[item_id]['data']) and waits_for(i, item_id, self.waits):
                 raise Bad(f'{where}: it waits for itself through {self.key(self.items[i]["data"])}')
         return ids
-
-    def blockers(self, d):
-        """keys of the open tasks that this one waits for; the same rule as blockersOf() on the page"""
-        docs = [self.items[i]['data'] for i in blocked_ids(d) if i in self.items]
-        return ', '.join(self.key(x) for x in docs if self.mine(x) and not x.get('archived') and x.get('status') in OPEN)
 
     def next_num(self):
         nums = [d['data'].get('num') or 0 for d in self.items.values() if self.mine(d['data'])]
@@ -218,50 +207,6 @@ class Planner:
         return [{'op': 'update', 'path': 'items/' + i, 'data': data, 'ifVersion': ver},
                 self.log_op(i, {**cur, **new}, action, details)]
 
-    def claim(self, ch):
-        """start work on a task that nobody has. Two sessions with the same read: the database takes the first write only (ifVersion)"""
-        key, owner, takeover = ch['claim'], ch.get('owner'), ch.get('takeover', False)
-        extra = set(ch) - {'claim', 'owner', 'takeover'}
-        if extra:
-            raise Bad(f'{key}: a claim takes only "owner" and "takeover", not {sorted(extra)}')
-        if not isinstance(owner, str) or owner == 'none' or owner not in self.e['owner']:
-            raise Bad(f'{key}: name a person in "owner", one of {", ".join(k for k in self.e["owner"] if k != "none")}')
-        if type(takeover) is not bool:
-            raise Bad(f'{key}: takeover must be true or false')
-        i = self.find(key)
-        cur = self.items[i]['data']
-        status, has = cur.get('status'), cur.get('owner') or 'none'
-        if cur.get('archived'):
-            raise Bad(f'{key}: it is in the archive')
-        if status not in OPEN:
-            raise Bad(f'{key}: it is finished ({self.show("status", status)})')
-        if cur.get('type') == 'request':
-            raise Bad(f'{key}: it is a question for a person, not work; tell the person who it waits for')
-        if status not in FREE + ('doing',):
-            raise Bad(f'{key}: it waits for review; to work on it again, set its status')
-        taken = f'already in progress, owner {has}' if status == 'doing' else f'belongs to {has}' if has not in ('none', owner) else ''
-        if taken and not takeover:
-            raise Bad(f'{key}: {taken}. Choose another task; "takeover": true only if the person asked for it or that work has stopped')
-        if self.blockers(cur):
-            self.warn.append(f'{key}: it is blocked by {self.blockers(cur)}, which is not finished; tell the person before you start')
-        return self.write(key, i, {'status': 'doing', 'owner': owner}, self.t['action.taken_over'] if taken else self.t['action.claimed'])
-
-    def open_tasks(self, owner=None, free=False):
-        """one line per open task, the most severe first and then by due date. free: what claim() accepts, for this owner or for anyone, and nothing blocks"""
-        if owner is not None and owner not in self.e['owner']:
-            raise Bad(f'owner {owner!r} is not one of {", ".join(self.e["owner"])}')
-        whose = {'none', owner} if free and owner else {'none'} if free else {owner}
-        rows = [d['data'] for d in self.items.values() if self.mine(d['data']) and not d['data'].get('archived')
-                and d['data'].get('status') in (FREE if free else OPEN)
-                and (owner is None and not free or (d['data'].get('owner') or 'none') in whose)
-                and not (free and (d['data'].get('type') == 'request' or self.blockers(d['data'])))]
-        rows.sort(key=lambda x: (str(x.get('sev') or 9), x.get('due') or '9', x.get('num') or 0))
-        def state(x):
-            b = self.blockers(x)
-            return self.show('status', x['status']) + (f" ({fill(self.t, 'card.blocked', keys=b)})" if b else '')
-        return [' | '.join([self.key(x), state(x), self.show('sev', x.get('sev')), self.show('owner', x.get('owner') or 'none'),
-                            self.show('due', x['due']) if x.get('due') else '-', ' '.join(str(x.get('title') or '').split())]) for x in rows]
-
     def create(self, ch, num):
         f = dict(ch['create'])
         if not isinstance(f.get('title'), str):
@@ -291,16 +236,14 @@ class Planner:
         self.who, ops, num, seen = req.get('who') or 'Claude', [], self.next_num(), set()
         for ch in req['changes']:
             extra = set(ch) - {'key', 'set', 'append', 'create', 'action'}
-            if 'claim' in ch and not {'key', 'create'} & set(ch):
-                extra = set()
-            elif extra or ('key' in ch) == ('create' in ch) or ('create' in ch and ('set' in ch or 'append' in ch)):
-                raise Bad(f'each change has either "key" (with set/append), "create" or "claim"; unknown: {sorted(extra)}')
+            if extra or ('key' in ch) == ('create' in ch) or ('create' in ch and ('set' in ch or 'append' in ch)):
+                raise Bad(f'each change has either "key" (with set/append) or "create"; unknown: {sorted(extra)}')
             if 'create' not in ch:
-                key = ch.get('key', ch.get('claim'))
+                key = ch.get('key')
                 if key in seen:
                     raise Bad(f'{key} appears twice; join the changes')
                 seen.add(key)
-                ops += self.claim(ch) if 'claim' in ch else self.update(ch)
+                ops += self.update(ch)
             else:
                 ops += self.create(ch, num)
                 num += 1
@@ -347,22 +290,18 @@ def main():
     sys.stdout.reconfigure(encoding='utf-8')
     sys.stderr.reconfigure(encoding='utf-8')
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('mode', choices=['list', 'plan', 'verify'])
+    ap.add_argument('mode', choices=['plan', 'verify'])
     ap.add_argument('--config', help='board.config.json; without it, the one that .claude/board.json names')
     ap.add_argument('--src', help='the copy of assets/src that the board is built from, if it is not the plugin\'s')
     ap.add_argument('--items', required=True)
     for a in ('log', 'request', 'releases', 'out', 'plan'):
         ap.add_argument('--' + a)
-    ap.add_argument('--owner', help='list: only this person; "none" = nobody')
-    ap.add_argument('--free', action='store_true', help='list: only tasks that can be claimed')
     ap.add_argument('--allow-archive', action='store_true')
     ap.add_argument('--max-age', type=float, default=15, help='minutes; older dumps are refused')
     a = ap.parse_args()
-    need = {'list': (), 'plan': ('request', 'log', 'releases', 'out'), 'verify': ('plan', 'log')}[a.mode]
+    need = {'plan': ('request', 'log', 'releases', 'out'), 'verify': ('plan', 'log')}[a.mode]
     if any(not getattr(a, n) for n in need):
         ap.error(f'{a.mode} needs --' + ' --'.join(need))
-    if a.mode != 'list' and (a.owner or a.free):
-        ap.error('--owner and --free are for list only')
     if not a.config:
         url, a.config = find_board()
         print(f'Board: {url} ({a.config})', file=sys.stderr)
@@ -377,18 +316,11 @@ def main():
             print('MISMATCH', b)
         print('NOT VERIFIED' if bad else 'VERIFIED: ' + ', '.join(keys))
         sys.exit(1 if bad else 0)
-    for n in ('items',) if a.mode == 'list' else ('items', 'log', 'releases'):
+    for n in ('items', 'log', 'releases'):
         age = (time.time() - os.path.getmtime(getattr(a, n))) / 60
         if age > a.max_age:
             sys.exit(f'REFUSED: the {n} dump is {age:.0f} minutes old; read it again')
     now = dt.datetime.now(dt.timezone.utc)
-    if a.mode == 'list':
-        try:
-            rows = Planner(cfg, load_docs(a.items), {}, {}, now).open_tasks(a.owner, a.free)
-        except Bad as e:
-            sys.exit(f'REFUSED: {e}')
-        print('\n'.join(rows + [f'{len(rows)} open task{"" if len(rows) == 1 else "s"}']))
-        return
     req = read_json(a.request)
     pl = Planner(cfg, load_docs(a.items), load_docs(a.log), load_docs(a.releases), now, a.allow_archive)
     try:

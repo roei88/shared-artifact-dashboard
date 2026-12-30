@@ -9,10 +9,9 @@ From the root of a local copy of this repository. Nothing is published.
 ```
 py demo/make_demo.py --lang en --out ../board-demo
 node plugin/skills/shared-artifact-dashboard/scripts/measure_layout.js ../board-demo/index.html --data ../board-demo --widths 1280 --shots ../board-demo/shot
-py plugin/skills/shared-artifact-dashboard/scripts/board_write.py list --config ../board-demo/board.config.json --items ../board-demo/items
 ```
 
-The first command builds a made-up board, the second saves a picture of it to `../board-demo/shot-1280-light.png`, the third prints its open tasks. On Mac and Linux write `python3` for `py`.
+The first command builds a made-up board, the second saves a picture of it to `../board-demo/shot-1280-light.png`. On Mac and Linux write `python3` for `py`.
 
 The [live demo](https://roei88.github.io/shared-artifact-dashboard/) is the same page with a small database that lives in your tab (`demo/database.js`). It takes no uploaded files. `demo/build.py` builds it, and a workflow puts it on GitHub Pages after every change.
 
@@ -20,7 +19,7 @@ The [live demo](https://roei88.github.io/shared-artifact-dashboard/) is the same
 
 - Claude updates tickets through one script. It checks every value against the board's lists and the version that was read, writes the log entry, and reads the result again before it reports it as done. A change to a task that someone edited meanwhile is refused, and Claude starts over.
 - Text that people wrote is added to, not replaced. There is no delete, and moving to the archive needs your explicit request.
-- Claude can `list` what is open or free, and `claim` a task before starting on it. A claim on a task someone already works on is refused. A claim does not expire.
+- Claude reads the board, adds and updates tasks, and checks after writing. Asked to take a task, it sets the status to in progress and names the person.
 - A repository can name its board in `.claude/board.json`, so that a new session finds it. Claude writes it only if you agree. In a public repository the link is visible to everyone, so add the file to `.gitignore` there.
 
 The plugin has no hooks and no MCP server.

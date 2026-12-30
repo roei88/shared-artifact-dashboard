@@ -26,17 +26,7 @@ A board built from its own copy of the source (`build_board.py --src <folder>`) 
 - `append`: note, desc, answer (added as new lines), labels, blockedBy, files (`{id, name, type}`, where `id` is the 32-character asset id).
 - `create`: `title` is required. Without `release` it goes to the version in development; `""` means no version.
 - `blockedBy`: the tasks this one waits for, as a list of keys: `["PRJ-2"]`. `set` replaces the list (`[]` empties it), `append` adds. The script stores document ids, because a number can change; without the script, write ids and not keys. Refused: a key that does not exist in the project, and a task that would wait for itself, also through others. A task created in the same request has no key yet: link it in the next request.
-- `claim` with `owner` (a person): starts work on a task. It becomes `doing` with that owner, with one log entry. Nothing else goes into the same change.
 - `action`: another verb for the log entry. Up to 25 changes per request.
-
-## Who works on what
-
-- `list` prints key, status, severity, owner, due date and title of every open task. `--owner dana`: only Dana's. `--free`: not started and nobody's; with `--owner dana`, also those already assigned to Dana. Tasks that wait for an open task are marked, and `--free` leaves them out. A question for a person (a task of type `request`) is not free work either: `--free` leaves it out and `claim` refuses it, also with `takeover`. It needs only the `items` dump and writes nothing.
-- `claim` is refused when the task is in progress (also by the same person: it may be another session), belongs to someone else, waits for review, is finished or is archived.
-- `claim` on a blocked task is accepted with a NOTE that names what it waits for: tell the person before you start.
-- `"takeover": true` passes the first two only, and the log says "Taken over".
-- Two sessions that read at the same moment: the database accepts the first write and refuses the second (`ifVersion`). The second reads again, and then the claim itself is refused.
-- A claim does not expire. A session that stopped leaves its task in progress until someone takes it over, or moves it on the board.
 
 ## The rules
 

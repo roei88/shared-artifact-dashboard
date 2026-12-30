@@ -630,8 +630,8 @@
    "itemId": "d01",
    "key": "KITE-1",
    "title": "Checkout button stays grey after coupon",
-   "action": "Taken",
-   "details": ""
+   "action": "Updated",
+   "details": "Status: To do → In progress · Owner: Unassigned → Ari"
   },
   "l03": {
    "at": "@-23!",
@@ -641,8 +641,8 @@
    "itemId": "d01",
    "key": "KITE-1",
    "title": "Checkout button stays grey after coupon",
-   "action": "Taken over",
-   "details": ""
+   "action": "Updated",
+   "details": "Status: In progress → To do · Owner: Ari → Noa"
   },
   "l04": {
    "at": "@-22!",

@@ -1013,6 +1013,23 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(line && written, '120 a kept text that was refused before is also written when its task is back ' + JSON.stringify({ line, written }));
   });
 
+  // ---- found by the sixth review ----
+  t('120', {}, async p => {
+    // a note waits, and its task is being deleted by this person: nothing more is sent to it
+    await before(p, k => { if (localStorage.getItem('r6')) return; localStorage.setItem('r6', '1'); localStorage.setItem(k, JSON.stringify({ items: { s2: { t: Date.now() - 60000, name: 'PRJ-2 x', d: { note: 'too late' }, b: { note: [''] }, s: {} } } })); window.__m.failWrites = true; }, LS);
+    await p.until(cards); await p.run(async () => { const db = await window.claude.use('db'), old = db.collection; db.collection = c => { const C = old(c); return c !== 'items' ? C : { ...C, doc: id => { const D = C.doc(id); return { ...D, delete: () => new Promise(ok => setTimeout(ok, 7000)).then(() => D.delete()) }; } }; }; });
+    await remove(p, 's2'); await failing(p, false); await p.run(() => window.dispatchEvent(new Event('online'))); await sleep(5500);
+    const sent = await p.run(() => window.__m.writes.filter(w => w[0] === 'update' && w[2] === 's2').length), dead = await p.until(() => !window.__m.store.items.s2, [], 6000);
+    ok(sent === 0 && dead, '120 a waiting text is not sent to a task this person is deleting ' + JSON.stringify({ sent, dead }));
+  });
+  if (mirrors) t('122', {}, async p => {
+    await before(p, () => { window.__docs = []; const use = window.claude.use; window.claude.use = async k => k === 'mcp' ? { callTool: async (s, tool, a) => { if (tool === 'update_doc') window.__docs.push(a.requests.map(r => r.insertText ? r.insertText.text : '').join('')); return { body: { content: [{ endIndex: 1 }] } }; } } : use(k); });
+    await p.until(cards); await failing(p, true); await change(p, 'e-note-s2', 'LATE-ENTRY'); await sleep(9000); await failing(p, false);
+    await p.until(() => window.__m.store.items.s2.d.note === 'LATE-ENTRY', [], 60000); const line = T['log.change'].split('{new}')[0].slice(-3) + 'LATE-ENTRY';
+    const there = await p.until(line => (window.__docs[window.__docs.length - 1] || '').includes(line), [line], 15000);
+    ok(there, '122 the copy in Google Docs has the log entry of a change that was saved late ' + JSON.stringify(await p.run(() => window.__docs.length)));
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

@@ -12,6 +12,8 @@
     remember('log',e.id,e,null);
     if(db&&canWrite){var o=Object.assign({},e);delete o.id;retry(function(){return db.collection('log').doc(e.id).set(o)}).then(function(){acked('log',e.id,o)}).catch(function(){step('log write failed')})}
   }
+  /* entries whose change is saved: written now, and the copy outside the board gets them too */
+  function tell(due){due.forEach(logSend);if(due.length)scheduleMirror()}
   /* what a change says in the log waits beside it, field by field, until the database is seen to have it */
   function holdLog(col,id,ev,cur,data){var l=lsGet(),e=(l[col]||{})[id],parts={};if(!e)return false;
     var ks=Object.keys(data).filter(function(k){return k!=='updatedAt'}),named=ks.filter(function(k){return FIELD[k]});

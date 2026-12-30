@@ -26,13 +26,14 @@
   function remember(col,id,data,cur){var l=lsGet(),m=l[col]=l[col]||{},e=m[id]||{d:{},b:{},s:{}};
     Object.keys(data).forEach(function(k){if(k==='id'||k.charAt(0)==='_')return;var was=[];if(k in e.d)was.push(e.d[k]);was.push(cur&&cur[k]!==undefined?cur[k]:null);if(k!=='updatedAt')e.b[k]=(e.b[k]||[]).concat(was);e.d[k]=data[k];delete e.s[k];if(e.seen)delete e.seen[k]});
     e.t=Date.now();delete stuck[col+'/'+id];if(!cur)e.n=1;else if(col!=='log')e.name=col==='items'?keyOf(Object.assign({id:id},cur))+' '+(cur.title||''):cur.name;m[id]=e;lsSet(l)}
-  function acked(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id],due=[];if(!e)return;var ids=covered(e,upto);Object.keys(data).forEach(function(k){if(k in e.d&&same(e.d[k],data[k]))e.s[k]=Date.now();settle(e,k,true,ids,due)});if(e.n)e.s['*']=Date.now();lsSet(l);due.forEach(logSend)}
+  function acked(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id],due=[];if(!e)return;var ids=covered(e,upto);Object.keys(data).forEach(function(k){if(k in e.d&&same(e.d[k],data[k]))e.s[k]=Date.now();settle(e,k,true,ids,due)});if(e.n)e.s['*']=Date.now();lsSet(l);tell(due)}
   /* refused: the change stays here and may still be saved after a reload, so its words for the log stay too, marked: they are not said when another change takes its place */
   function refused(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id];if(!e||!e.log)return;var ids=covered(e,upto);e.log.forEach(function(h){if((!ids||ids.indexOf(h.ev.id)>=0)&&Object.keys(data).some(function(k){return k in h.parts}))h.no=1});lsSet(l)}
   function forget(col,id){var l=lsGet();if(l[col])delete l[col][id];if(col==='items'&&l.deleted)delete l.deleted[id];if(col==='releases'&&l.deletedRel)delete l.deletedRel[id];lsSet(l)}
   /* a deletion hides the document at once; what still waits for it stays until the deletion is seen in the database, so a deletion that fails loses nothing */
   function tombstoneRel(id){var l=lsGet();l.deletedRel=l.deletedRel||{};l.deletedRel[id]=now();lsSet(l)}
   function tombstone(id){var l=lsGet();l.deleted=l.deleted||{};l.deleted[id]=now();lsSet(l)}
+  function deleting(col,id){var l=lsGet();return !!((col==='items'?l.deleted:col==='releases'?l.deletedRel:0)||{})[id]}
   function untomb(col,id){var l=lsGet(),m=col==='items'?l.deleted:l.deletedRel;if(m)delete m[id];lsSet(l)}
   /* a text or list that waited for a document somebody else deleted: put aside, shown to the person, written if the document comes back */
   function unsent(e){return Object.keys(e.d).filter(function(k){return mergeable(k,e.d[k])&&!e.s[k]&&String(e.d[k]).length})}
@@ -69,7 +70,7 @@
     if(col==='items')Object.keys(dead).forEach(function(id){if((fresh&&!map[id])||over(dead[id])){delete dead[id];changed=true}else delete map[id]});
     var deadR=all.deletedRel||{};if(col==='releases')Object.keys(deadR).forEach(function(id){var cur=map[id];if((fresh&&!cur)||over(deadR[id])||(cur&&String(cur.createdAt||'')>String(deadR[id]||''))){delete deadR[id];changed=true}else delete map[id]});
     if(changed){all[col]=l;all.deleted=dead;all.deletedRel=deadR;lsSet(all)}
-    due.forEach(logSend);
+    tell(due);
     return Object.keys(map).map(function(k){return map[k]});
   }
   /* edits left behind by the previous version of this page (whole documents in {{LS}}_local2) become field edits once, then the old key goes away */

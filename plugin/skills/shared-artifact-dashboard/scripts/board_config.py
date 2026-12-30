@@ -8,13 +8,14 @@ if sys.version_info < (3, 9):
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, '..', 'assets', 'src')
 LANG = os.path.join(HERE, '..', 'assets', 'lang')
+LANGUAGES = os.path.join(HERE, '..', 'assets', 'languages.json')
 EGGS = os.path.join(HERE, '..', 'assets', 'eggs')
 OWN_LANG = None
 KEY = re.compile(r'^[a-z][a-z0-9_]{0,30}$')
 BOARD_URL = re.compile(r'^https://claude\.ai/\S+$')
 DEFAULTS = {
     'board_url': '', 'storage_prefix': '', 'logo': '', 'byline': {}, 'repo_url': '', 'mirror_doc': '',
-    'lang': 'en', 'packages': {}, 'sources': {}, 'eggs': {}, 'tour': True, 'theme': 'fields', 'mode': 'auto', 'release_template': [], 'hints': {}, 'default_owner': '', 'request_owner': '',
+    'lang': 'en', 'languages': ['en', 'he'], 'packages': {}, 'sources': {}, 'eggs': {}, 'tour': True, 'theme': 'fields', 'mode': 'auto', 'release_template': [], 'hints': {}, 'default_owner': '', 'request_owner': '',
 }
 HINTS = ('title_example', 'device_label', 'device_example', 'label_example', 'branch_example', 'no_release_example', 'privacy')
 
@@ -59,19 +60,40 @@ def use_source(path):
 
 
 def languages():
-    return sorted(n[:-5] for n in os.listdir(LANG) if n.endswith('.json'))
+    """code -> {"name": as its own speakers write it, "dir": "ltr" or "rtl"}. Only scripts written in horizontal lines: the board has no layout for vertical ones."""
+    return read_json(LANGUAGES)
 
 
-def load_lang(code):
-    """key -> text, from assets/lang/<code>.json. A text can hold {names}; <key>.one and <key>.other are the two forms of a count {n}."""
+FORM = re.compile(r'\.(zero|one|two|few|many|other)$')
+
+
+def own_texts(code):
+    """only what is translated: an empty text in assets/lang/<code>.json is a place that waits for its translation"""
     if code not in languages():
         fail(f'lang {code!r} is not one of {", ".join(languages())}')
-    with open(os.path.join(LANG, code + '.json'), encoding='utf-8') as f:
-        t = json.load(f)
+    t = read_json(os.path.join(LANG, code + '.json'))
     own = OWN_LANG and os.path.join(OWN_LANG, code + '.json')
     if own and os.path.isfile(own):
         t.update(read_json(own))
-    return t
+    return {k: v for k, v in t.items() if v}
+
+
+def is_count(key, t):
+    """<key>.other beside <key>.one: the forms of a count {n}. "default.source.other" is a source, not a form"""
+    return bool(FORM.search(key)) and FORM.sub('.one', key) in t
+
+
+def load_lang(code):
+    """key -> text. What is not translated yet is in English; a count is in one language, with all its forms."""
+    en, t = own_texts('en'), own_texts(code)
+    missing = [k for k in en if k not in t and not (is_count(k, en) and FORM.sub('.other', k) in t)]
+    for k in missing:
+        if is_count(k, en):  # no general form yet: the few that are translated would stand beside English ones
+            t = {x: v for x, v in t.items() if FORM.sub('', x) != FORM.sub('', k)}
+    for k in list(t):
+        if k.endswith('.other') and is_count(k, en):
+            t.setdefault(FORM.sub('.one', k), t[k])
+    return {**{k: en[k] for k in missing}, **t}
 
 
 def ready_eggs(eggs):
@@ -94,6 +116,8 @@ def load_config(path):
     c = {**json.loads(json.dumps(DEFAULTS)), **raw}
     c['eggs'] = ready_eggs(c['eggs'])
     t = load_lang(c['lang'])
+    if not isinstance(c['languages'], list) or [x for x in c['languages'] if x not in languages()]:
+        fail(f'languages must be a list of codes from {", ".join(languages())}')
     for f, group in (('packages', 'default.pkg.'), ('sources', 'default.source.')):
         c[f] = c[f] or {k[len(group):]: v for k, v in t.items() if k.startswith(group)}
     p = c.get('project') or {}
@@ -179,104 +203,29 @@ VAR = re.compile(r'\{(\w+)\}')
 STRING = re.compile(r"'((?:[^'\\\n]|\\.)*)'")
 
 
-def js_args(src, i):
-    """src[i:] follows the { of T('key',{name:code,...}) -> ({name: code}, the place after the closing })"""
-    args, name, start, depth = {}, None, i, 0
-    while i < len(src):
-        c = src[i]
-        if c == "'":
-            i = STRING.match(src, i).end()
-            continue
-        if c == ':' and name is None:
-            name, start = src[start:i].strip(), i + 1
-        elif c in '([{':
-            depth += 1
-        elif depth and c in ')]}':
-            depth -= 1
-        elif not depth and c in ',}':
-            args[name], name, start = src[start:i].strip(), None, i + 1
-            if c == '}':
-                return args, i + 1
-        i += 1
-    fail('a T(...) call is not closed')
+CALL = re.compile(r"\bT\((?:'([^'\\]+)')?")
 
 
-def pick(forms):
-    """one JS expression from the same expression in every language of the page; LG is the number of the viewer's language, the board's own is 0"""
-    out = forms[0]
-    for i in range(len(forms) - 1, 0, -1):
-        if forms[i] != forms[0]:
-            out = f'(LG==={i}?{forms[i]}:{out})'
-    return out
-
-
-def translate_js(src, ts):
-    """T('key',{name:code}) -> the text itself, joined with the code. The page carries no dictionary, only the texts it shows.
-    ts: for each language, its texts and a function that puts in what the config says in that language."""
-    out, done = [], 0
-    for m in re.finditer(r"\bT\(", src):
-        if m.start() < done:
-            continue  # inside the arguments of the previous call
-        k = STRING.match(src, m.end())
-        if not k:
+def check_calls(src, t):
+    """every T('key') of the page has a text. T() itself is in 10-state.js and reads the texts of the viewer's language."""
+    for m in CALL.finditer(src):
+        if not m.group(1):
             fail(f'T() needs a fixed key: {src[m.start():m.start() + 60]!r}')
-        key, args, end = k.group(1), {}, k.end()
-        if src.startswith(',{', end):
-            args, end = js_args(src, end + 2)
-            args = {n: translate_js(code, ts) for n, code in args.items()}
-        if src[end:end + 1] != ')':
-            fail(f'T() takes a key and one {{...}}: {src[m.start():m.start() + 60]!r}')
-        out += [src[done:m.start()], pick([own(js_expr(key, {n: own(a) for n, a in args.items()}, t)) for t, own in ts])]
-        done = end + 1
-    return ''.join(out) + src[done:]
+        if m.group(1) not in t and m.group(1) + '.other' not in t:
+            fail(f'no text for {m.group(1)!r}')
 
 
-def js_expr(key, args, t):
-    if key + '.one' in t:
-        one, other = js_expr(key + '.one', args, t), js_expr(key + '.other', args, t)
-        return one if one == other else f"(({args['n']})===1?{one}:{other})"
-    if key not in t:
-        fail(f'no text for {key!r}')
-    parts, last = [], 0  # texts are quoted, code is not
-    for m in VAR.finditer(t[key]):
-        if m.group(1) not in args:
-            fail(f'{key}: nothing is given for {{{m.group(1)}}}')
-        parts += [("'", js_text(t[key][last:m.start()])), ('', args[m.group(1)])]
-        last = m.end()
-    parts.append(("'", js_text(t[key][last:])))
-    joined = []
-    for quote_, s in parts:
-        fixed = not quote_ and STRING.fullmatch(s)
-        if fixed:
-            quote_, s = "'", fixed.group(1)
-        if quote_ and joined and joined[-1][0]:
-            joined[-1] = ("'", joined[-1][1] + s)
-        else:
-            joined.append((quote_, s))
-    first, rest = joined[0], [x for x in joined[1:] if x != ("'", '')]
-    if first == ("'", '') and rest and any(q for q, _ in rest[1:2]):
-        joined = rest  # code + 'text' is a text already
-    else:
-        joined = [first] + rest
-    if len(joined) == 1:
-        return f"'{joined[0][1]}'"
-    return '(' + '+'.join(f"'{s}'" if q else s if re.fullmatch(r'[\w.$]+(\([\w.$]*\))?', s) else f'({s})' for q, s in joined) + ')'
+def escape(s):
+    return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;')
 
 
-def translate(src, t, ts=None):
-    """the source of the page, with every text put in: the markup in one language, the code in every language of ts"""
-    def put(m):
-        key, *args = m.group(1).split('|')
-        if key not in t:
-            fail(f'no text for {key!r}')
-        args = dict(a.split('=') for a in args)
-        s = t[key].replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;')
-        return VAR.sub(lambda v: '{{' + args[v.group(1)] + '}}' if v.group(1) in args else fail(f'{key}: nothing is given for {v.group()}'), s)
-    return translate_js(re.sub(r'\{\{t:([^{}]+)\}\}', put, src), ts or [(t, str)])
+def translate(markup, t):
+    """{{t:key}} -> its text; 10-state.js does the same when the viewer reads another language"""
+    return re.sub(r'\{\{t:([\w.]+)\}\}', lambda m: escape(t[m.group(1)]) if m.group(1) in t else fail(f'no text for {m.group(1)!r}'), markup)
 
 
 def fill(t, key, **values):
-    """a text of the board with its {names} filled in, for the scripts; the page gets the same through translate()"""
+    """a text of the board with its {names} filled in, for the scripts; T() in 10-state.js is the same for the page"""
     if key + '.one' in t:
         key += '.one' if values['n'] == 1 else '.other'
     return VAR.sub(lambda m: str(values[m.group(1)]), t[key])
@@ -331,7 +280,7 @@ def read_source(cfg=None):
 def enums(cfg):
     """field -> {allowed value: label}. Statuses, types and severities are wired into the page code, so they come from the source."""
     t = load_lang(cfg['lang'])
-    src = translate(read_source(), t)
+    src = re.sub(r"\bT\('([\w.]+)'\)", lambda m: "'" + js_text(t.get(m.group(1), '')) + "'", read_source())
     e = {k: js_map(src, v) for k, v in {'type': 'TYPE', 'sev': 'SEV', 'status': 'ST', 'release_status': 'RST'}.items()}
     e['owner'] = {'none': t['config.no_owner'], **{m['key']: m['name'] for m in cfg['members']}}
     e['pkg'] = cfg['packages']

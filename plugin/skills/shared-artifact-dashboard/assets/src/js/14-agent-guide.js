@@ -15,7 +15,7 @@
     '   '+T('guide.db.release',{which:activeRel()?T('guide.db.release_active',{id:activeRel().id}):T('guide.db.release_missing')}),
     T('guide.db.files'),
     T('guide.db.request'),
-    '   '+T('guide.db.branch',{branch_ex:'{{j:BRANCH_EX}}'}),
+    '   '+T('guide.db.branch',{branch_ex:T('hint.branch_example')}),
     T('guide.db.check'),
     T('guide.db.no_publish'),
     '   '+T('guide.db.backup'),

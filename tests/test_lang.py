@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,15 +16,18 @@ import board_config, build_board  # noqa: E402
 
 CONFIG = SKILL / 'assets' / 'board.config.example.json'
 CONFIG_HE = SKILL / 'assets' / 'board.config.example.he.json'
-LANGS = {p.stem: board_config.load_lang(p.stem) for p in sorted((SKILL / 'assets' / 'lang').glob('*.json'))}
+LANGS = {c: board_config.load_lang(c) for c in board_config.languages()}  # with English where a translation is missing
+OWN = {c: board_config.own_texts(c) for c in LANGS}
+EN = OWN['en']
 SOURCE = {p.relative_to(SKILL).as_posix(): p.read_text('utf-8') for p in sorted((SKILL / 'assets' / 'src').rglob('*.*'))}
 SCRIPTS = {n: (SKILL / 'scripts' / n).read_text('utf-8') for n in ('board_config.py', 'build_board.py', 'board_write.py')}
 HEBREW = re.compile('[\u0590-\u05ff]')
-FORMS = ('.one', '.other')
+STRING = re.compile(r"'((?:[^'\\\n]|\\.)*)'")
 
 
 def base(key):
-    return key[:key.rindex('.')] if key.endswith(FORMS) and not key.startswith('default.') else key
+    """the forms of a count are one text"""
+    return board_config.FORM.sub('', key) if board_config.is_count(key, EN) else key
 
 
 def variables(text):
@@ -55,25 +59,61 @@ class Lang(unittest.TestCase):
                     [(r[0], r[3]) for r in c['release_template']], c['eggs']['rules'])
         self.assertEqual(shape(en), shape(he))
 
-    def test_same_keys(self):
-        first = next(iter(LANGS.values()))
-        for code, t in LANGS.items():
+    def test_the_languages(self):
+        langs = board_config.languages()
+        self.assertEqual(len(langs), 24)
+        self.assertEqual(list(langs)[0], 'en')
+        self.assertEqual([c for c, v in langs.items() if set(v) != {'name', 'dir'} or v['dir'] not in ('ltr', 'rtl') or not v['name'].strip()], [])
+        self.assertEqual([c for c, v in langs.items() if v['dir'] == 'rtl'], ['ar', 'ur', 'pnb', 'he'])
+
+    def test_every_language_has_a_place_for_every_text(self):
+        r = subprocess.run(['node', str(Path(__file__).parent / 'lang_files.js'), '--check'], capture_output=True, encoding='utf-8')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_translations(self):
+        self.assertEqual({c: sorted({base(k) for k in EN} - {base(k) for k in OWN[c]}) for c in ('en', 'he')}, {'en': [], 'he': []}, 'these two are always whole')
+        for code, t in OWN.items():
             with self.subTest(code):
-                self.assertEqual(set(t), set(first))
-                self.assertEqual([k for k in t if variables(t[k]) != variables(first[k]) and not k.endswith('.one') and not k.startswith('format.')], [])
-                self.assertEqual([k for k in t if not t[k].strip() or t[k] != t[k].strip()], [], 'empty, or spaces around the text')
-                pairs = [{k[:-len(f)] for k in t if k.endswith(f) and base(k) != k} for f in FORMS]
-                self.assertEqual(pairs[0], pairs[1], 'a count needs both forms')
-                self.assertEqual([k for k in t if k.endswith('.one') and base(k) != k and t[k] == t[base(k) + '.other']], [], 'one is worded like many')
+                self.assertEqual([k for k in t if t[k] != t[k].strip()], [], 'spaces around the text')
+                want = {k: variables(EN.get(k) or EN[base(k) + '.other']) for k in t}
+                # a form of a count may say the number in words
+                self.assertEqual([k for k in t if not k.startswith('format.') and variables(t[k]) != want[k] and not (base(k) != k and not k.endswith('.other') and variables(t[k]) == want[k] - {'n'})], [])
+                self.assertEqual([k for k in t if base(k) != k and not t.get(base(k) + '.other')], [], 'a count needs its general form, "other"')
+
+    def test_a_missing_translation_is_in_english(self):
+        with tempfile.TemporaryDirectory() as d:
+            for text, want in (({}, {}), ({'count.files.few': 'x {n}'}, {}), ({'count.files.other': 'x {n}'}, {'count.files.one': 'x {n}', 'count.files.other': 'x {n}'})):
+                Path(d, 'ru.json').write_text(json.dumps(text), 'utf-8')
+                board_config.OWN_LANG = d
+                try:
+                    self.assertEqual(board_config.load_lang('ru'), {**EN, **OWN['ru'], **want})
+                finally:
+                    board_config.OWN_LANG = None
+
+    def test_languages_of_a_board(self):
+        cfg = board_config.load_config(CONFIG)
+        self.assertEqual(cfg['languages'], ['en', 'he'])
+
+        def offered(**c):
+            page = build_board.build({**cfg, **c}, board_config.read_source(cfg))
+            return [x[0] for x in json.loads(re.search(r'var LANGS=(\[\[.*?\]\]),', page).group(1))]
+        self.assertEqual(offered(), ['en', 'he'])
+        self.assertEqual(offered(lang='ar'), ['ar', 'en', 'he'])
+        self.assertEqual(offered(lang='he', languages=[]), ['he'])
+        self.assertEqual(offered(lang='he', languages=['pnb', 'en']), ['he', 'en', 'pnb'])
+        for bad in ('he', ['xx'], [1]):
+            with tempfile.TemporaryDirectory() as d, self.subTest(bad), self.assertRaises(SystemExit) as e:
+                p = Path(d, 'c.json')
+                p.write_text(json.dumps({**json.loads(CONFIG.read_text('utf-8')), 'languages': bad}), 'utf-8')
+                board_config.load_config(str(p))
+            self.assertIn('languages must be a list of codes', str(e.exception))
 
     def test_every_key_exists_and_is_used(self):
         used = {base(k) for s in SOURCE.values() for k in re.findall(r"\bT\('([^']+)'", s) + re.findall(r'\{\{t:([\w.]+)', s)}
-        used |= {k for s in SCRIPTS.values() for k in re.findall(r"(?:\bt|\bload_lang\(c\))\['([\w.]+)'\]", s)}
+        used |= {k for s in SCRIPTS.values() for k in re.findall(r"(?:\bt|\bself\.t)\['([\w.]+)'\]", s) + re.findall(r"fill\(self\.t, '([\w.]+)'", s)} | {'egg.dogs', 'person.unknown'}
         used |= {'hint.' + h for h in board_config.HINTS}
-        for code, t in LANGS.items():
-            with self.subTest(code):
-                have = {base(k) for k in t if not k.startswith('default.')}
-                self.assertEqual((sorted(used - have), sorted(have - used)), ([], []), '(missing, never used)')
+        have = {base(k) for k in EN if not k.startswith('default.')}
+        self.assertEqual((sorted(used - have), sorted(have - used)), ([], []), '(missing, never used)')
 
     def test_texts_stay_out_of_the_source(self):
         self.assertEqual([n for n, s in {**SOURCE, **SCRIPTS}.items() if HEBREW.search(s)], [])
@@ -87,12 +127,14 @@ class Lang(unittest.TestCase):
             board_config.load_lang('xx')
         self.assertIn("lang 'xx' is not one of", str(e.exception))
 
-    def test_a_built_page_has_no_calls_left(self):
+    def test_every_language_builds(self):
         for code in LANGS:
             cfg = {**board_config.load_config(CONFIG), 'lang': code}
-            page = build_board.build(cfg, board_config.read_source(cfg))
+            head, app = build_board.build(cfg, board_config.read_source(cfg)).split('<script id="app">')
             with self.subTest(code):
-                self.assertNotRegex(page, r"\bT\('|\{\{")
+                self.assertNotIn('{{', head)
+                self.assertEqual({x for x in re.findall(r'\{\{([^}]*)\}\}', app) if not x.startswith('t:')}, set())
+                self.assertIn(f'<div class="page" dir="{board_config.languages()[code]["dir"]}">', head)
 
     def test_value_labels_come_from_the_language(self):
         for config in (CONFIG, CONFIG_HE):
@@ -111,7 +153,7 @@ class Lang(unittest.TestCase):
         cfg = board_config.load_config(CONFIG)
         page = build_board.build(cfg, board_config.read_source(cfg))
         self.assertNotRegex(page.split('<script id="app">')[0], HEBREW)
-        self.assertIn('var LANGS=[["en","English","ltr"],["he","' + LANGS['he']['lang.name'] + '","rtl"]]', page)
+        self.assertIn('var LANGS=[["en","English","ltr"],["he","' + board_config.languages()['he']['name'] + '","rtl"]]', page)
 
     def test_hebrew_writes_claude_in_hebrew(self):
         """the name stays in Latin letters only in what a script or a file reads"""
@@ -122,40 +164,58 @@ class Lang(unittest.TestCase):
     def test_defaults_turn_with_the_language_and_own_words_stay(self):
         cfg = board_config.load_config(CONFIG)
         cfg['packages'] = {'general': LANGS['en']['default.pkg.general'], 'web': 'My site'}
-        he = build_board.in_language(cfg, 'he')
-        self.assertEqual(he['packages'], {'general': LANGS['he']['default.pkg.general'], 'web': 'My site'})
+        he = build_board.page_texts(cfg, 'he')
+        self.assertEqual((he['default.pkg.general'], he['default.pkg.web'], he['hint.privacy']), (LANGS['he']['default.pkg.general'], 'My site', LANGS['he']['hint.privacy']))
 
 
-class Compile(unittest.TestCase):
-    T = {'a': "it's\nhere", 'b': '{x} of {y}', 'c': 'to {x}!', 'n.one': 'one task', 'n.other': '{n} tasks', 'same.one': '{n} x', 'same.other': '{n} x', 'q': 'say "<b>"', 'two': '{x}{y}'}
+def js_args(src, i):
+    """src[i:] follows the { of T('key',{name:code,...}) -> the names"""
+    names, name, start, depth = set(), None, i, 0
+    while i < len(src):
+        c = src[i]
+        if c == "'":
+            i = STRING.match(src, i).end()
+            continue
+        if c == ':' and name is None:
+            name = src[start:i].strip()
+        elif c in '([{':
+            depth += 1
+        elif depth and c in ')]}':
+            depth -= 1
+        elif not depth and c in ',}':
+            names.add(name)
+            name, start = None, i + 1
+            if c == '}':
+                return names
+        i += 1
+    raise ValueError('a T(...) call is not closed')
 
-    def js(self, src):
-        return board_config.translate(src, self.T)
 
-    def test_calls_become_text(self):
-        for src, out in [
-            ("f(T('a'))", r"f('it\'s\nhere')"),
-            ("T('b',{x:i+1,y:n})", "((i+1)+' of '+n)"),
-            ("T('c',{x:'%NAME%'})", "'to %NAME%!'"),
-            ("T('c',{x:f(a,{b:'}'})||T('a')})", r"('to '+(f(a,{b:'}'})||'it\'s\nhere')+'!')"),
-            ("T('n',{n:L.length})", "((L.length)===1?'one task':(L.length+' tasks'))"),
-            ("T('same',{n:k})", "(k+' x')"),
-            ("T('two',{x:1,y:2})", "(''+1+2)"),
-            ("START(1);T=2", "START(1);T=2"),
-            ('<p title="{{t:q}}">{{t:c|x=h:NAME}}</p>', '<p title="say &quot;&lt;b&gt;&quot;">to {{h:NAME}}!</p>'),
-        ]:
-            with self.subTest(src):
-                self.assertEqual(self.js(src), out)
-
-    def test_code_holds_every_language(self):
-        other = {**self.T, 'a': 'x', 'b': '{y}/{x}'}
-        out = board_config.translate("f(T('a'),T('b',{x:T('a'),y:n}),T('q'))", self.T, [(self.T, str), (other, str)])
-        self.assertEqual(out, r"""f((LG===1?'x':'it\'s\nhere'),(LG===1?(n+'/'+((LG===1?'x':'it\'s\nhere'))):(((LG===1?'x':'it\'s\nhere'))+' of '+n)),'say "<b>"')""")
+class Calls(unittest.TestCase):
+    def test_every_call_gives_what_its_text_needs(self):
+        """T('key',{name:code}): the same names as in the English text"""
+        bad, seen = [], 0
+        for n, s in SOURCE.items():
+            for m in re.finditer(r"\bT\('([\w.]+)'(,\{)?", s):
+                key = m.group(1)
+                want = variables(EN[key]) if key in EN else variables(EN[key + '.other']) | {'n'}
+                seen += 1
+                given = js_args(s, m.end()) if m.group(2) else set()
+                if given != want and not (key.startswith('format.') and given > want):  # a language picks the parts of a date it needs
+                    bad.append((n, key))
+        self.assertGreater(seen, 400)
+        self.assertEqual(bad, [])
 
     def test_mistakes_stop_the_build(self):
-        for src in ("T('zz')", "T(key)", "T('c')", "T('c',{y:1})", "T('c',{x:1}", '{{t:zz}}', '{{t:c}}'):
+        for src in ("T('zz')", 'T(key)'):
             with self.subTest(src), self.assertRaises(SystemExit):
-                self.js(src)
+                board_config.check_calls(src, EN)
+        with self.assertRaises(SystemExit):
+            board_config.translate('{{t:zz}}', EN)
+        board_config.check_calls("START(1);T=2;T('count.files',{n:1})", EN)
+
+    def test_markup(self):
+        self.assertEqual(board_config.translate('<p title="{{t:q}}">{{h:NAME}}</p>', {'q': 'say "<b>"'}), '<p title="say &quot;&lt;b&gt;&quot;">{{h:NAME}}</p>')
 
 
 if __name__ == '__main__':

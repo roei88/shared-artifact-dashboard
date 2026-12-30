@@ -28,6 +28,6 @@
   function freshOf(i){return allItems.filter(function(x){return x.id===i.id})[0]||i}
   function addFiles(i,up){return patch('items',i.id,{files:(freshOf(i).files||[]).concat(up)},T('action.files_added'))}
   function saveLabels(i,mine){var was=labelsOf(i),cur=labelsOf(freshOf(i));return patch('items',i.id,{labels:mergeList(was,mine,cur)})}
-  /* each line of free text follows its own language: a line with Hebrew runs right to left, an English one left to right, one without letters like the page */
-  function bidiP(cls,text){var p=el('p',cls);String(text).split('\n').forEach(function(t){var s=el('span','bidi-line',t);s.dir=/[\u0590-\u08ff]/.test(t)?'rtl':/[A-Za-z]/.test(t)?'ltr':RTL?'rtl':'ltr';p.appendChild(s)});return p}
+  /* each line of free text follows its own language: a line with Hebrew or Arabic letters runs right to left, one with any other letters left to right, one without letters like the page */
+  function bidiP(cls,text){var p=el('p',cls);String(text).split('\n').forEach(function(t){var s=el('span','bidi-line',t);s.dir=/[\u0590-\u08ff]/.test(t)?'rtl':/\p{L}/u.test(t)?'ltr':RTL?'rtl':'ltr';p.appendChild(s)});return p}
 

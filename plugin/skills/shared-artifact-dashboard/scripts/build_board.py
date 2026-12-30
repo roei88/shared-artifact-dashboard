@@ -5,7 +5,7 @@
 The page is code only: tasks live in the artifact's shared database and never enter the file.
 """
 import argparse, base64, html, json, os, re, sys
-from board_config import EGGS, js_text as j, load_config, languages, load_lang, pick, read_source, symbol_icon, translate, use_source
+from board_config import EGGS, check_calls, is_count, js_text as j, languages, load_config, load_lang, own_texts, read_source, symbol_icon, translate, use_source
 
 
 def h(s):
@@ -31,44 +31,53 @@ def egg_rules(rules):
     return f'(function(p){{return {code}}})({js(pics)})'
 
 
-def in_language(cfg, code):
-    """the config as it reads in another language: what was left to the defaults changes with it, what the person wrote stays"""
-    t, new = load_lang(cfg['lang']), load_lang(code)
+def page_texts(cfg, code):
+    """the texts of the page in one language. What the config says in its own words stands in place of the board's own text; what was left to the defaults is in the viewer's language."""
+    first, t = load_lang(cfg['lang']), load_lang(code)
 
-    def turn(values, group):
-        return {k: new[group + k] if v == t.get(group + k) else v for k, v in values.items()}
-    return {**cfg, 'lang': code, 'packages': turn(cfg['packages'], 'default.pkg.'), 'sources': turn(cfg['sources'], 'default.source.'), 'hints': turn(cfg['hints'], 'hint.')}
+    def put(group, values):
+        t.update({group + k: v for k, v in values.items() if v != first.get(group + k)})
+    put('default.pkg.', cfg['packages'])
+    put('default.source.', cfg['sources'])
+    put('hint.', cfg['hints'])
+    eggs = cfg['eggs']
+    t['egg.label'] = eggs.get('label') or t['egg.dogs' if eggs.get('preset') == 'dogs' else 'egg.label']
+    t['page.search_tip'] = t['page.search_tip'].replace('{sym}', cfg['project']['symbol'])
+    t['backup.intro'] = t['backup.intro'].replace('{note}', t['backup.mirror_note'] if cfg['mirror_doc'] else '')
+    return t
 
 
-def values(cfg, codes):
+def used_texts(src, t, cfg):
+    """only what this page shows: an optional part that stayed out takes its texts along"""
+    keys = set(re.findall(r"\bT\('([\w.]+)'", src)) | set(re.findall(r'\{\{t:([\w.]+)\}\}', src))
+    keys |= {'default.pkg.' + k for k in cfg['packages']} | {'default.source.' + k for k in cfg['sources']}
+    return {k: v for k, v in sorted(t.items()) if k in keys or re.sub(r'\.\w+$', '', k) in keys}
+
+
+def values(cfg, codes, texts, base):
     """what the placeholders of the page source stand for"""
-    p, hi, by = cfg['project'], cfg['hints'], cfg['byline']
-    ms, t = cfg['members'], load_lang(cfg['lang'])
+    p, by, ms, known = cfg['project'], cfg['byline'], cfg['members'], languages()
     byline = ''
     if by.get('icon'):
         byline += f'<img src="{h(by["icon"])}" alt="" width="14" height="14">'
     if by.get('text'):
         byline += h(by['text']) + ' · '
     return {
-        'h:NAME': h(p['name']), 'j:NAME': j(p['name']), 'j:PID': j(p['id']), 'h:SYM': h(p['symbol']), 'j:SYM': j(p['symbol']),
+        'h:NAME': h(p['name']), 'j:NAME': j(p['name']), 'j:PID': j(p['id']), 'j:SYM': j(p['symbol']),
         'LS': cfg['storage_prefix'], 'j:URL': j(cfg['board_url']), 'h:LOGO': h(cfg['logo'] or symbol_icon(p['symbol'])),
-        'BYLINE': byline, 'DIR': t['page.dir'],
-        'js:LANGS': js([[c, load_lang(c)['lang.name'], load_lang(c)['page.dir']] for c in codes]),
-        'js:NOBODY': json.dumps([load_lang(c)['person.unknown'] for c in languages()]),
-        'js:OWN': js({'none': t['config.no_owner'], **{m['key']: m['name'] for m in ms}}),
-        'js:ME': js({'': t['config.pick_me'], **{m['key']: m['name'] for m in ms}, 'other': t['config.other_person']}),
+        'BYLINE': byline, 'DIR': known[cfg['lang']]['dir'],
+        'js:LANGS': js([[c, known[c]['name'], known[c]['dir']] for c in codes]),
+        'js:TEXTS': js(texts), 'js:BASE': str(base),
+        'js:NOBODY': json.dumps(sorted({own_texts(c).get('person.unknown', '') for c in known} - {''})),
+        'js:MEMBERS': js({m['key']: m['name'] for m in ms}),
         'js:USER_IDS': js({m['user_id']: m['key'] for m in ms if m.get('user_id')}),
         'j:OWNER_KEY': j(cfg['owner_key']), 'j:OWNER_NAME': j(next(m['name'] for m in ms if m['key'] == cfg['owner_key'])),
         'j:DEFAULT_OWNER': j(cfg['default_owner']), 'j:REQUEST_OWNER': j(cfg['request_owner']),
-        'js:PKG': js(cfg['packages']), 'js:SRC': js(cfg['sources']),
+        'js:PKG': js(list(cfg['packages'])), 'js:SRC': js(list(cfg['sources'])),
         'j:REPO': j(cfg['repo_url'].rstrip('/')), 'j:MIRROR': j(cfg['mirror_doc']),
-        'MIRROR_NOTE': h(t['backup.mirror_note']) if cfg['mirror_doc'] else '',
         'js:EGGS': egg_rules(cfg['eggs'].get('rules', [])),
-        'h:EGG_LABEL': h(cfg['eggs'].get('label') or (t['egg.dogs'] if cfg['eggs'].get('preset') == 'dogs' else t['egg.label'])),
         'EGG_HIDDEN': '' if cfg['eggs'].get('rules') else ' hidden',
         'j:THEME': cfg['theme'], 'j:MODE': cfg['mode'], 'js:REL_TPL': js(cfg['release_template']),
-        'h:TITLE_EX': h(hi['title_example']), 'h:DEVICE_LABEL': h(hi['device_label']), 'h:DEVICE_EX': h(hi['device_example']), 'h:LABEL_EX': h(hi['label_example']),
-        'j:BRANCH_EX': j(hi['branch_example']), 'j:NOREL_EX': j(hi['no_release_example']), 'j:PRIVACY': j(hi['privacy']),
     }
 
 
@@ -83,44 +92,35 @@ The code of this page: PolyForm Noncommercial License 1.0.0, https://polyformpro
 
 
 def build(cfg, template):
-    """The page in the language of the config, and beside it the same texts in every other language: each viewer chooses in the settings."""
-    codes = [cfg['lang']] + [c for c in languages() if c != cfg['lang']]
-    vs, used = [values(in_language(cfg, c), codes) for c in codes], set()
-
-    def fill_in(v):
-        def put(m):
-            used.add(m.group(1))
-            if m.group(1) not in v:
-                sys.exit(f'the page source uses an unknown placeholder {m.group(0)}')
-            return v[m.group(1)]
-        return lambda s: re.sub(r'\{\{([A-Za-z:_]+)\}\}', put, s)  # one pass: text from the config is never expanded again
-    ts = [load_lang(c) for c in codes]
-    differ = {k for k in vs[0] if any(v[k] != vs[0][k] for v in vs)}
-
-    def own(v):
-        """only what differs between the languages; the rest is filled in at the end, once"""
-        def put(m):
-            if m.group(1) not in differ:
-                return m.group(0)
-            used.add(m.group(1))
-            return v[m.group(1)]
-        return lambda s: re.sub(r'\{\{([A-Za-z:_]+)\}\}', put, s)
-    page = translate(template, ts[0], [(t, own(v)) for t, v in zip(ts, vs)])
-    head, code = page.split('<script id="app">')
-    others = [fill_in(v)(translate(MARKUP.search(template).group(), t)) for t, v in zip(ts[1:], vs[1:])]
-    code = code.replace('{{js:PAGES}}', js(others))
+    """The page in the language of the config, with the texts of every language that the config offers: each viewer chooses in the settings."""
+    codes = [cfg['lang']] + [c for c in languages() if c in cfg['languages'] and c != cfg['lang']]
+    texts = [used_texts(template, page_texts(cfg, c), cfg) for c in codes]
+    check_calls(template, texts[0])
+    base = codes.index('en') if 'en' in codes else 0  # its texts are there in full; the others hold what differs from it, so a language that waits for its translation weighs nothing
+    vs, used = values(cfg, codes, [t if i == base else {k: v for k, v in t.items() if v != texts[base].get(k)} for i, t in enumerate(texts)], base), set()
 
     def put(m):
-        k = m.group(1) or m.group(2)
-        if k not in differ:
-            return m.group(0)
-        used.add(k)
-        return pick([f"'{v[k]}'" if m.group(1) else v[k] for v in vs])
-    code = re.sub(r"'\{\{(j:\w+)\}\}'|\{\{(js:\w+)\}\}", put, code)
-    out = fill_in(vs[0])(head) + '<script id="app">' + fill_in(vs[0])(code)
-    if set(vs[0]) - used:
-        sys.exit(f'the page source no longer uses {sorted(set(vs[0]) - used)}')
+        used.add(m.group(1))
+        if m.group(1) not in vs:
+            sys.exit(f'the page source uses an unknown placeholder {m.group(0)}')
+        return vs[m.group(1)]
+
+    def fill_in(s):
+        return re.sub(r'\{\{([A-Za-z:_]+)\}\}', put, s)  # one pass: text from the config is never expanded again
+    head, code = template.split('<script id="app">')
+    # the markup once more, with its {{t:key}}: 10-state.js puts the viewer's texts in. A page in one language needs none
+    vs['js:MARKUP'] = js(fill_in(MARKUP.search(template).group())) if len(codes) > 1 else "''"
+    out = translate(fill_in(head), texts[0]) + '<script id="app">' + fill_in(code)
+    if set(vs) - used:
+        sys.exit(f'the page source no longer uses {sorted(set(vs) - used)}')
     return out.replace('</title>', '</title>\n' + NOTICE, 1)
+
+
+def progress(code):
+    """'he: 579 of 579 texts'; the forms of a count are one text"""
+    en, t = own_texts('en'), own_texts(code)
+    keys = [k for k in en if not (is_count(k, en) and not k.endswith('.other'))]
+    return f'{code}: {sum(k in t for k in keys)} of {len(keys)} texts'
 
 
 if __name__ == '__main__':
@@ -136,3 +136,6 @@ if __name__ == '__main__':
     with open(a.out, 'w', encoding='utf-8', newline='') as f:
         f.write(page)
     print('built', a.out, len(page.encode()), 'bytes')
+    half = [p for p in map(progress, dict.fromkeys([cfg['lang'], *cfg['languages']])) if len({*re.findall(r'\d+', p)}) > 1]
+    if half:
+        print('NOTE: not fully translated, the rest is in English: ' + ', '.join(half), file=sys.stderr)

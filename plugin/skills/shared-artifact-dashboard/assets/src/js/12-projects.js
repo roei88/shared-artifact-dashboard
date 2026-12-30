@@ -22,7 +22,7 @@
     T('guide.browser.4'),
     T('guide.browser.5'),
     T('guide.browser.6'),
-    T('guide.browser.7',{privacy:'{{j:PRIVACY}}'}),
+    T('guide.browser.7',{privacy:T('hint.privacy')}),
     T('guide.browser.8',{sym:'%SYM%'}),
     T('guide.browser.9')
   ].join('\n');

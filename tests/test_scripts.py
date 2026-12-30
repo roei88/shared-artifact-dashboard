@@ -467,7 +467,7 @@ class Build(unittest.TestCase):
             'board_url': 'https://claude.ai/artifact/zz', 'storage_prefix': 'zz', 'logo': 'data:zz', 'byline': {'icon': 'data:zz', 'text': 'by zz'}, 'repo_url': 'https://example.com/zz',
             'mirror_doc': 'zz', 'packages': {**cfg['packages'], 'zz': 'Zz'}, 'sources': {**cfg['sources'], 'zz': 'Zz'}, 'eggs': {'label': 'Zz', 'rules': cfg['eggs']['rules']},
             'release_template': [['task', 'Zz {v}', '', 'none']], 'default_owner': 'omer', 'request_owner': 'omer', 'members': [*cfg['members'], {'key': 'zz', 'name': 'Zz', 'user_id': 'u_zz'}],
-            'project': {'id': 'zz', 'name': 'Zz', 'symbol': 'ZZ'}, 'lang': 'he', 'tour': False, 'theme': 'editor', 'mode': 'device'}
+            'project': {'id': 'zz', 'name': 'Zz', 'symbol': 'ZZ'}, 'lang': 'he', 'languages': ['en'], 'tour': False, 'theme': 'editor', 'mode': 'device'}
         self.assertEqual(set(board_config.DEFAULTS) | {'project', 'members'}, set(seen) | {'hints'})
         for key, value in [*seen.items(), *(('hints', {**cfg['hints'], h: 'zz hint'}) for h in board_config.HINTS)]:
             with self.subTest(key):

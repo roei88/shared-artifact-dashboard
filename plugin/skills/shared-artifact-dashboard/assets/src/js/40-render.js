@@ -68,7 +68,7 @@
     var p=$('relpanel');p.textContent='';
     closeVerMenu();
     if(newRel&&!$('nr-pop'))setTimeout(showNewRelease,0);
-    if(selRel===NOREL){var nt=el('div','title-row verbar st-none');nt.appendChild(verPick(T('rel.none')));nt.appendChild(el('span','vb-f',T('rel.none_note',{n:itemsOf(NOREL).filter(function(i){return !i.archived}).length,norel_ex:'{{j:NOREL_EX}}'})));nt.appendChild(verAdd());p.appendChild(nt);return}
+    if(selRel===NOREL){var nt=el('div','title-row verbar st-none');nt.appendChild(verPick(T('rel.none')));nt.appendChild(el('span','vb-f',T('rel.none_note',{n:itemsOf(NOREL).filter(function(i){return !i.archived}).length,norel_ex:T('hint.no_release_example')})));nt.appendChild(verAdd());p.appendChild(nt);return}
     var r=releases.filter(function(x){return x.id===selRel})[0];if(!r)return;
     var pr=progressOf(r.id),its=itemsOf(r.id).filter(function(i){return !i.archived});
     var pct=pr.total?Math.round(100*pr.done/pr.total):0;

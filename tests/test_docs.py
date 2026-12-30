@@ -1,28 +1,66 @@
 """The documents match the repository: what the page loads is disclosed, and every file, script and option they name exists."""
+
 import json, re, subprocess, sys, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PLUGIN = ROOT / 'plugin'   # what is installed
-SKILL = PLUGIN / 'skills' / 'shared-artifact-dashboard'
-READMES = ['README.md']
-DOCS = ([ROOT / n for n in READMES + ['CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md', 'docs/details.md', 'plugin/README.md']]
-        + sorted((ROOT / 'docs' / 'releases').glob('*.md'))
-        + [SKILL / n for n in ('SKILL.md', 'SKILL_HE.md')] + sorted((SKILL / 'references').glob('*.md')))
-BASES = [ROOT, SKILL, SKILL / 'scripts', SKILL / 'assets', SKILL / 'assets' / 'src', SKILL / 'assets' / 'src' / 'js', SKILL / 'assets' / 'src' / 'css', SKILL / 'references', ROOT / 'tests']
+PLUGIN = ROOT / "plugin"  # what is installed
+SKILL = PLUGIN / "skills" / "shared-artifact-dashboard"
+READMES = ["README.md"]
+DOCS = (
+    [
+        ROOT / n
+        for n in READMES + ["CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "docs/details.md", "plugin/README.md"]
+    ]
+    + sorted((ROOT / "docs" / "releases").glob("*.md"))
+    + [SKILL / n for n in ("SKILL.md", "SKILL_HE.md")]
+    + sorted((SKILL / "references").glob("*.md"))
+)
+BASES = [
+    ROOT,
+    SKILL,
+    SKILL / "scripts",
+    SKILL / "assets",
+    SKILL / "assets" / "src",
+    SKILL / "assets" / "src" / "js",
+    SKILL / "assets" / "src" / "css",
+    SKILL / "references",
+    ROOT / "tests",
+]
 # files that a person or a script makes while working; the repository does not hold them
-MADE = {'board.html', 'board-he.html', 'board.config.json', 'request.json', 'plan.json', 'index.html', '.claude/board.json',
-        'items.jsonl', 'projects.jsonl', 'import.json', 'map.json', 'items2.jsonl', 'log.jsonl', 'log2.jsonl', 'releases.jsonl', '../boards/board.config.json', 'src/', 'shots/',
-        'js/NN-name.js', 'css/NN-name.css'}   # NN: a number to choose
-PATH = re.compile(r'(?<![\w./<>{}*-])((?:\.{0,2}[\w.-]*/)*[\w.-]+\.(?:py|js|json|md|css|html|png|yaml)\b|(?:\.?[\w-]+/)+(?![\w<{*.-]))')
+MADE = {
+    "board.html",
+    "board-he.html",
+    "board.config.json",
+    "request.json",
+    "plan.json",
+    "index.html",
+    ".claude/board.json",
+    "items.jsonl",
+    "projects.jsonl",
+    "import.json",
+    "map.json",
+    "items2.jsonl",
+    "log.jsonl",
+    "log2.jsonl",
+    "releases.jsonl",
+    "../boards/board.config.json",
+    "src/",
+    "shots/",
+    "js/NN-name.js",
+    "css/NN-name.css",
+}  # NN: a number to choose
+PATH = re.compile(
+    r"(?<![\w./<>{}*-])((?:\.{0,2}[\w.-]*/)*[\w.-]+\.(?:py|js|json|md|css|html|png|yaml)\b|(?:\.?[\w-]+/)+(?![\w<{*.-]))"
+)
 
 
 def code_parts(text):
     """the text of code blocks and inline code, one string per block line or span"""
     parts = []
-    for block in re.findall(r'^ *```[\w]*\n(.*?)^ *```', text, re.S | re.M):
-        parts += block.split('\n')
-    return parts + re.findall(r'`([^`\n]+)`', re.sub(r'^ *```.*?^ *```', '', text, flags=re.S | re.M))
+    for block in re.findall(r"^ *```[\w]*\n(.*?)^ *```", text, re.S | re.M):
+        parts += block.split("\n")
+    return parts + re.findall(r"`([^`\n]+)`", re.sub(r"^ *```.*?^ *```", "", text, flags=re.S | re.M))
 
 
 def exists(name, doc):
@@ -30,123 +68,142 @@ def exists(name, doc):
 
 
 def named_paths(doc):
-    text = doc.read_text('utf-8')
+    text = doc.read_text("utf-8")
     found = set()
     for part in code_parts(text):
-        part = re.sub(r'https?://\S+', '', part)
+        part = re.sub(r"https?://\S+", "", part)
         found.update(PATH.findall(part))
-    found.update(t for t in re.findall(r'\]\(([^)#\s]+)\)', text) if not t.startswith('http'))
+    found.update(t for t in re.findall(r"\]\(([^)#\s]+)\)", text) if not t.startswith("http"))
     return found
 
 
 class Docs(unittest.TestCase):
     def test_every_named_path_exists(self):
-        bad = [f'{d.relative_to(ROOT).as_posix()}: {p}' for d in DOCS for p in sorted(named_paths(d))
-               if p not in MADE and not p.startswith('../board-demo') and not exists(p, d)]
+        bad = [
+            f"{d.relative_to(ROOT).as_posix()}: {p}"
+            for d in DOCS
+            for p in sorted(named_paths(d))
+            if p not in MADE and not p.startswith("../board-demo") and not exists(p, d)
+        ]
         self.assertEqual(bad, [])
 
     def test_every_version_has_notes_whose_pictures_exist(self):
-        notes = ROOT / 'docs' / 'releases'
-        versions = re.findall(r'^## (\d+\.\d+\.\d+) - ', (ROOT / 'CHANGELOG.md').read_text('utf-8'), re.M)
-        self.assertEqual(sorted(p.stem for p in notes.glob('*.md')), sorted(versions))
-        named = {n for p in notes.glob('*.md') for n in re.findall(r'(?:\]\(|src=")(images/[^)"]+)', p.read_text('utf-8'))}
-        self.assertEqual(named, {p.relative_to(notes).as_posix() for p in notes.glob('images/*/*')})
+        notes = ROOT / "docs" / "releases"
+        versions = re.findall(r"^## (\d+\.\d+\.\d+) - ", (ROOT / "CHANGELOG.md").read_text("utf-8"), re.M)
+        self.assertEqual(sorted(p.stem for p in notes.glob("*.md")), sorted(versions))
+        named = {
+            n for p in notes.glob("*.md") for n in re.findall(r'(?:\]\(|src=")(images/[^)"]+)', p.read_text("utf-8"))
+        }
+        self.assertEqual(named, {p.relative_to(notes).as_posix() for p in notes.glob("images/*/*")})
 
     def test_every_option_of_a_command_exists(self):
-        sources = {p.name: p.read_text('utf-8') for p in (SKILL / 'scripts').iterdir() if p.suffix in ('.py', '.js')}
+        sources = {p.name: p.read_text("utf-8") for p in (SKILL / "scripts").iterdir() if p.suffix in (".py", ".js")}
         bad, seen = [], 0
         for doc in DOCS:
-            for part in code_parts(doc.read_text('utf-8')):
-                scripts = [n for n in sources if re.search(r'(?<![\w-])' + re.escape(n), part)]
+            for part in code_parts(doc.read_text("utf-8")):
+                scripts = [n for n in sources if re.search(r"(?<![\w-])" + re.escape(n), part)]
                 if not scripts:
                     continue
-                for flag in re.findall(r'(?<!\S)--[a-z][\w-]*', part):
+                for flag in re.findall(r"(?<!\S)--[a-z][\w-]*", part):
                     seen += 1
                     if not any(flag in sources[n] for n in scripts):
-                        bad.append(f'{doc.name}: {flag} is not in {", ".join(scripts)}')
-        self.assertTrue(seen, 'no command with an option was found')
+                        bad.append(f"{doc.name}: {flag} is not in {', '.join(scripts)}")
+        self.assertTrue(seen, "no command with an option was found")
         self.assertEqual(bad, [])
 
     def test_the_plugin_is_installed_by_its_name(self):
-        name = json.loads((PLUGIN / '.claude-plugin' / 'plugin.json').read_text('utf-8'))['name']
-        market = json.loads((ROOT / '.claude-plugin' / 'marketplace.json').read_text('utf-8'))['name']
+        name = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text("utf-8"))["name"]
+        market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text("utf-8"))["name"]
         for readme in READMES:
-            self.assertIn(f'/plugin install {name}@{market}', (ROOT / readme).read_text('utf-8'))
+            self.assertIn(f"/plugin install {name}@{market}", (ROOT / readme).read_text("utf-8"))
 
     def test_the_skill_can_be_listed(self):
         """what catalogs of skills check: the description says when to use it, and the Hebrew text follows the English one part by part"""
-        en, he = ((SKILL / n).read_text('utf-8') for n in ('SKILL.md', 'SKILL_HE.md'))
-        description = re.search(r'(?m)^description: (.*)$', en).group(1)
-        self.assertIn('Use when', description)
+        en, he = ((SKILL / n).read_text("utf-8") for n in ("SKILL.md", "SKILL_HE.md"))
+        description = re.search(r"(?m)^description: (.*)$", en).group(1)
+        self.assertIn("Use when", description)
         self.assertLessEqual(len(description), 1000)
-        self.assertNotRegex(en.split('---')[1], r'[<>]|: .*: ')
+        self.assertNotRegex(en.split("---")[1], r"[<>]|: .*: ")
         self.assertLess(len(en.split()), 5000)
-        levels = [[len(m) for m in re.findall(r'(?m)^(#+) ', re.sub(r'(?ms)^ *```.*?^ *```', '', x))] for x in (en, he)]
+        levels = [[len(m) for m in re.findall(r"(?m)^(#+) ", re.sub(r"(?ms)^ *```.*?^ *```", "", x))] for x in (en, he)]
         self.assertEqual(*levels)
 
     def test_only_the_plugin_folder_is_installed(self):
-        entry, = json.loads((ROOT / '.claude-plugin' / 'marketplace.json').read_text('utf-8'))['plugins']
-        self.assertEqual((ROOT / entry['source']).resolve(), PLUGIN)
-        self.assertFalse((ROOT / '.claude-plugin' / 'plugin.json').exists())
-        out = subprocess.run(['git', '-C', str(PLUGIN), 'ls-files', '-co', '--exclude-standard', '-z'], capture_output=True, check=True).stdout.decode('utf-8')
-        tops = {n.split('/')[0] for n in out.split('\0') if n and (PLUGIN / n).is_file()}
-        self.assertEqual(tops, {'.claude-plugin', 'skills', 'evals', 'README.md', 'LICENSE'})
-        self.assertEqual((PLUGIN / 'LICENSE').read_text('utf-8'), (ROOT / 'LICENSE').read_text('utf-8'))
+        (entry,) = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text("utf-8"))["plugins"]
+        self.assertEqual((ROOT / entry["source"]).resolve(), PLUGIN)
+        self.assertFalse((ROOT / ".claude-plugin" / "plugin.json").exists())
+        out = subprocess.run(
+            ["git", "-C", str(PLUGIN), "ls-files", "-co", "--exclude-standard", "-z"], capture_output=True, check=True
+        ).stdout.decode("utf-8")
+        tops = {n.split("/")[0] for n in out.split("\0") if n and (PLUGIN / n).is_file()}
+        self.assertEqual(tops, {".claude-plugin", "skills", "evals", "README.md", "LICENSE"})
+        self.assertEqual((PLUGIN / "LICENSE").read_text("utf-8"), (ROOT / "LICENSE").read_text("utf-8"))
 
     def test_one_license_everywhere(self):
-        text = (ROOT / 'LICENSE').read_text('utf-8')
-        self.assertTrue(text.startswith('Required Notice: Copyright'))
-        self.assertIn('# PolyForm Noncommercial License 1.0.0', text)
-        for folder in (PLUGIN, SKILL):   # a tool that takes only the skill folder must get the terms too
-            self.assertEqual((folder / 'LICENSE').read_text('utf-8'), text)
-        name = 'PolyForm-Noncommercial-1.0.0'
-        self.assertEqual(json.loads((PLUGIN / '.claude-plugin' / 'plugin.json').read_text('utf-8'))['license'], name)
-        self.assertIn(f'\nlicense: {name}\n', (SKILL / 'SKILL.md').read_text('utf-8'))
+        text = (ROOT / "LICENSE").read_text("utf-8")
+        self.assertTrue(text.startswith("Required Notice: Copyright"))
+        self.assertIn("# PolyForm Noncommercial License 1.0.0", text)
+        for folder in (PLUGIN, SKILL):  # a tool that takes only the skill folder must get the terms too
+            self.assertEqual((folder / "LICENSE").read_text("utf-8"), text)
+        name = "PolyForm-Noncommercial-1.0.0"
+        self.assertEqual(json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text("utf-8"))["license"], name)
+        self.assertIn(f"\nlicense: {name}\n", (SKILL / "SKILL.md").read_text("utf-8"))
 
     def test_the_built_page_carries_the_notice(self):
-        sys.path.insert(0, str(SKILL / 'scripts'))
+        sys.path.insert(0, str(SKILL / "scripts"))
         import board_config, build_board
-        cfg = board_config.load_config(SKILL / 'assets' / 'board.config.example.json')
+
+        cfg = board_config.load_config(SKILL / "assets" / "board.config.example.json")
         page = build_board.build(cfg, board_config.read_source(cfg))
-        self.assertEqual(page.count((ROOT / 'LICENSE').read_text('utf-8').split('\n')[0]), 1)
-        self.assertEqual(page.count('https://polyformproject.org/licenses/noncommercial/1.0.0'), 1)
+        self.assertEqual(page.count((ROOT / "LICENSE").read_text("utf-8").split("\n")[0]), 1)
+        self.assertEqual(page.count("https://polyformproject.org/licenses/noncommercial/1.0.0"), 1)
 
     def test_evals_are_where_the_tool_looks(self):
-        self.assertTrue(list((PLUGIN / 'evals').glob('*/case.yaml')))
-        self.assertEqual(list(SKILL.rglob('case.yaml')), [])
-        for script in (PLUGIN / 'evals').glob('*/*.sh'):
-            up = re.search(r'dirname "\$0"\)/([^"]+)"', script.read_text('utf-8')).group(1)
+        self.assertTrue(list((PLUGIN / "evals").glob("*/case.yaml")))
+        self.assertEqual(list(SKILL.rglob("case.yaml")), [])
+        for script in (PLUGIN / "evals").glob("*/*.sh"):
+            up = re.search(r'dirname "\$0"\)/([^"]+)"', script.read_text("utf-8")).group(1)
             self.assertEqual((script.parent / up).resolve(), SKILL, script)
 
     def test_every_outside_address_of_the_page_is_disclosed(self):
         urls = set()
-        for p in (SKILL / 'assets' / 'src').rglob('*'):
+        for p in (SKILL / "assets" / "src").rglob("*"):
             if p.is_file():
-                urls.update(re.findall(r'https?://[^\s\'"()<>]+', p.read_text('utf-8')))
-        urls = {u for u in urls if not u.startswith('http://www.w3.org/')}   # names of XML namespaces, never loaded
-        self.assertTrue(urls, 'no address was found in the page source')
-        need = {u.split('/')[2] for u in urls} | {u.split('/libs/')[1].split('/')[0] for u in urls if '/libs/' in u}
-        for readme in READMES + ['plugin/README.md']:
-            text = (ROOT / readme).read_text('utf-8').lower()
+                urls.update(re.findall(r'https?://[^\s\'"()<>]+', p.read_text("utf-8")))
+        urls = {u for u in urls if not u.startswith("http://www.w3.org/")}  # names of XML namespaces, never loaded
+        self.assertTrue(urls, "no address was found in the page source")
+        need = {u.split("/")[2] for u in urls} | {u.split("/libs/")[1].split("/")[0] for u in urls if "/libs/" in u}
+        for readme in READMES + ["plugin/README.md"]:
+            text = (ROOT / readme).read_text("utf-8").lower()
             self.assertEqual(sorted(n for n in need if n.lower() not in text), [], readme)
-
 
     def test_the_egg_examples_can_fire(self):
         """a rule with a field or a value that no task has never plays, and nothing says why"""
-        sys.path.insert(0, str(SKILL / 'scripts'))
+        sys.path.insert(0, str(SKILL / "scripts"))
         import board_config
-        known = board_config.enums(board_config.load_config(SKILL / 'assets' / 'board.config.example.json'))
-        fields = {k for f in (SKILL / 'assets' / 'sample-data' / 'items').glob('*.json') for k in json.loads(f.read_text('utf-8'))}
+
+        known = board_config.enums(board_config.load_config(SKILL / "assets" / "board.config.example.json"))
+        fields = {
+            k
+            for f in (SKILL / "assets" / "sample-data" / "items").glob("*.json")
+            for k in json.loads(f.read_text("utf-8"))
+        }
         seen, bad = 0, []
-        for line in (SKILL / 'references' / 'easter-eggs.md').read_text('utf-8').split('\n'):
-            for span in re.findall(r'`(\{.*?\})`', line):
+        for line in (SKILL / "references" / "easter-eggs.md").read_text("utf-8").split("\n"):
+            for span in re.findall(r"`(\{.*?\})`", line):
                 o = json.loads(span)
-                pairs = [(o['change'], v) for v in (o.get('to'), o.get('from'))] if 'change' in o else list(o.items()) if line.startswith('- `where`') else []
+                pairs = (
+                    [(o["change"], v) for v in (o.get("to"), o.get("from"))]
+                    if "change" in o
+                    else list(o.items())
+                    if line.startswith("- `where`")
+                    else []
+                )
                 seen += len(pairs)
                 bad += [(k, v) for k, v in pairs if k not in fields or (k in known and str(v) not in known[k])]
-        self.assertTrue(seen > 3, 'the examples were not found')
+        self.assertTrue(seen > 3, "the examples were not found")
         self.assertEqual(bad, [])
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

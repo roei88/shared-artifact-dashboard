@@ -1,3 +1,4 @@
+  /* eslint-disable one-var, curly, eqeqeq */
   /* ---------- tour ----------
      A few words beside the real controls. Opens by itself once per browser, on the first visit, and again from the "?" button.
      It writes nothing to the database, and closing it gives back the scroll and the focus of before.

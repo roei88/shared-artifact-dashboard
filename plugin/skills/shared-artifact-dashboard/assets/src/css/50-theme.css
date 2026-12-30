@@ -1,10 +1,48 @@
-.pane{background:var(--app-bg);border:0!important}
-.tasks-head{background:var(--app-bg)}
-.card{background-color:var(--paper)!important;border-color:var(--line)!important}
-.inbox-panel .card.ask{background-color:var(--paper)!important}
+.pane {
+  background: var(--app-bg);
+  border: 0 !important;
+}
+.tasks-head {
+  background: var(--app-bg);
+}
+.card {
+  background-color: var(--paper) !important;
+  border-color: var(--line) !important;
+}
+.inbox-panel .card.ask {
+  background-color: var(--paper) !important;
+}
 /* no status cards; type tags sit right after the version capsule, compact, all on one line */
-.pane.side .rel-panel>.row.tight{order:8!important;flex:0 0 auto!important;flex-wrap:nowrap;gap:3px!important;margin-inline-start:0!important;align-items:center}
-.pane.side .rel-panel>.row.tight .pill{font-size:.7rem!important;padding:0 7px!important;line-height:1.75!important}
-@media (min-width:1180px){#frames>[data-frame="side"]>.pane{flex-wrap:nowrap;padding-block:5px}}
-@media (min-width:1180px) and (max-width:1300px){.ovr-top .vline .vchip{font-size:.68rem;padding:0 6px}.verbar .vb-prog{display:none}}
-@media (max-width:1179px){.pane.side .rel-panel>.row.tight{flex-wrap:wrap}}
+.pane.side .rel-panel > .row.tight {
+  order: 8 !important;
+  flex: 0 0 auto !important;
+  flex-wrap: nowrap;
+  gap: 3px !important;
+  margin-inline-start: 0 !important;
+  align-items: center;
+}
+.pane.side .rel-panel > .row.tight .pill {
+  font-size: 0.7rem !important;
+  padding: 0 7px !important;
+  line-height: 1.75 !important;
+}
+@media (min-width: 1180px) {
+  #frames > [data-frame='side'] > .pane {
+    flex-wrap: nowrap;
+    padding-block: 5px;
+  }
+}
+@media (min-width: 1180px) and (max-width: 1300px) {
+  .ovr-top .vline .vchip {
+    font-size: 0.68rem;
+    padding: 0 6px;
+  }
+  .verbar .vb-prog {
+    display: none;
+  }
+}
+@media (max-width: 1179px) {
+  .pane.side .rel-panel > .row.tight {
+    flex-wrap: wrap;
+  }
+}

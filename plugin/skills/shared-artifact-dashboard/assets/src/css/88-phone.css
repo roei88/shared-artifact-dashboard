@@ -1,36 +1,280 @@
 /* phones and tablets, in both looks: one row for the areas, one for search and what is used most; filters, sorting and the view open under the filter button.
    What a finger presses is 40px high, and fields have 16px letters: with smaller ones an iPhone zooms in on every touch */
-.flt-btn{display:none}
-@media (max-width:1179px){
-.hero{padding-block:env(safe-area-inset-top,0px) 0}.hero-strip{display:none}
-.shell{gap:8px;padding:8px max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px))}
-.shell>.tabs{gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}.shell>.tabs .opt{height:38px;padding:0;border:0!important;border-radius:0!important;font-size:.92rem;font-weight:600}
-.pane.tasks{padding:0 10px!important;border-radius:12px}.tasks-head{margin:0 -10px!important;padding:4px 10px 8px!important}
-.tasks-head>.thead{gap:8px!important;align-items:center}.thead>.glbl,.fbar>.glbl{display:none}
-.thead .ltabs{flex:1 1 100%!important;flex-wrap:nowrap;justify-content:space-between;gap:0;overflow-x:auto}
-.thead .ltab{flex:none;height:38px;background:none!important;padding:0 3px!important;font-size:clamp(.7rem,3.35vw,.9rem)!important;white-space:nowrap}
-.tasks-actions{order:2;flex:1 1 0!important;min-width:0;display:flex;gap:8px;margin:0}
-.tasks-actions>*{height:40px!important;margin:0!important}.tasks-actions input[type=search]{flex:1 1 0!important;width:0;min-width:0!important}.tasks-actions .create{padding:0 12px!important}
-.flt-btn,.tasks-actions .set-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;position:relative;width:40px;box-sizing:border-box;padding:0;border:1px solid var(--line)!important;border-radius:8px;background:var(--paper)!important;color:var(--ink)}.set-btn span+span{display:none}
-.flt-ico{width:18px;height:18px;background:currentColor;--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 7h9M19 7h1M4 17h1M11 17h9'/%3E%3Ccircle cx='16' cy='7' r='2.500'/%3E%3Ccircle cx='8' cy='17' r='2.500'/%3E%3C/svg%3E");-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
-.flt-btn[aria-expanded="true"],.set-btn[aria-pressed="true"]{border-color:var(--brand)!important}
-.thead:has(.fbar .on) .flt-btn::after{content:"";position:absolute;top:5px;inset-inline-end:5px;width:8px;height:8px;border-radius:50%;background:var(--tomato)}
-.fbar{order:4;display:none;flex:1 1 100%!important;overflow:visible;padding:0!important;border:0}
-.flt-open .fbar{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:8px!important}
-.fbar .fdd{width:100%;min-width:0;height:40px!important;box-sizing:border-box}.fbar .fdd select{flex:1;min-width:0;height:38px;text-overflow:ellipsis}.sgrp{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-width:0;margin:0;padding:0}.sgrp .fdd{flex:1}.sgrp .glbl{flex:none}.fclear{height:40px;margin:0}
-#view{order:3;display:none;height:40px!important}.flt-open #view{display:flex;flex:1 1 100%}#view .opt{flex:1;height:38px!important;justify-content:center;text-align:center}
-#pane-tasks:not([data-tt="items"]) :is(.flt-btn,#view){display:none!important}
-input:not([type=checkbox],[type=radio],[type=file]),#q,select,textarea{font-size:16px!important}#btn-create{height:40px!important}
-#items,.tpanel,.inbox-panel{padding-bottom:12px!important}.inbox-panel .list{grid-template-columns:minmax(0,1fr)}
+.flt-btn {
+  display: none;
+}
+@media (max-width: 1179px) {
+  .hero {
+    padding-block: env(safe-area-inset-top, 0px) 0;
+  }
+  .hero-strip {
+    display: none;
+  }
+  .shell {
+    gap: 8px;
+    padding: 8px max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px));
+  }
+  .shell > .tabs {
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .shell > .tabs .opt {
+    height: 38px;
+    padding: 0;
+    border: 0 !important;
+    border-radius: 0 !important;
+    font-size: 0.92rem;
+    font-weight: 600;
+  }
+  .pane.tasks {
+    padding: 0 10px !important;
+    border-radius: 12px;
+  }
+  .tasks-head {
+    margin: 0 -10px !important;
+    padding: 4px 10px 8px !important;
+  }
+  .tasks-head > .thead {
+    gap: 8px !important;
+    align-items: center;
+  }
+  .thead > .glbl,
+  .fbar > .glbl {
+    display: none;
+  }
+  .thead .ltabs {
+    flex: 1 1 100% !important;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0;
+    overflow-x: auto;
+  }
+  .thead .ltab {
+    flex: none;
+    height: 38px;
+    background: none !important;
+    padding: 0 3px !important;
+    font-size: clamp(0.7rem, 3.35vw, 0.9rem) !important;
+    white-space: nowrap;
+  }
+  .tasks-actions {
+    order: 2;
+    flex: 1 1 0 !important;
+    min-width: 0;
+    display: flex;
+    gap: 8px;
+    margin: 0;
+  }
+  .tasks-actions > * {
+    height: 40px !important;
+    margin: 0 !important;
+  }
+  .tasks-actions input[type='search'] {
+    flex: 1 1 0 !important;
+    width: 0;
+    min-width: 0 !important;
+  }
+  .tasks-actions .create {
+    padding: 0 12px !important;
+  }
+  .flt-btn,
+  .tasks-actions .set-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    width: 40px;
+    box-sizing: border-box;
+    padding: 0;
+    border: 1px solid var(--line) !important;
+    border-radius: 8px;
+    background: var(--paper) !important;
+    color: var(--ink);
+  }
+  .set-btn span + span {
+    display: none;
+  }
+  .flt-ico {
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+    --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 7h9M19 7h1M4 17h1M11 17h9'/%3E%3Ccircle cx='16' cy='7' r='2.500'/%3E%3Ccircle cx='8' cy='17' r='2.500'/%3E%3C/svg%3E");
+    -webkit-mask: var(--i) center/contain no-repeat;
+    mask: var(--i) center/contain no-repeat;
+  }
+  .flt-btn[aria-expanded='true'],
+  .set-btn[aria-pressed='true'] {
+    border-color: var(--brand) !important;
+  }
+  .thead:has(.fbar .on) .flt-btn::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    inset-inline-end: 5px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--tomato);
+  }
+  .fbar {
+    order: 4;
+    display: none;
+    flex: 1 1 100% !important;
+    overflow: visible;
+    padding: 0 !important;
+    border: 0;
+  }
+  .flt-open .fbar {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    gap: 8px !important;
+  }
+  .fbar .fdd {
+    width: 100%;
+    min-width: 0;
+    height: 40px !important;
+    box-sizing: border-box;
+  }
+  .fbar .fdd select {
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    text-overflow: ellipsis;
+  }
+  .sgrp {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .sgrp .fdd {
+    flex: 1;
+  }
+  .sgrp .glbl {
+    flex: none;
+  }
+  .fclear {
+    height: 40px;
+    margin: 0;
+  }
+  #view {
+    order: 3;
+    display: none;
+    height: 40px !important;
+  }
+  .flt-open #view {
+    display: flex;
+    flex: 1 1 100%;
+  }
+  #view .opt {
+    flex: 1;
+    height: 38px !important;
+    justify-content: center;
+    text-align: center;
+  }
+  #pane-tasks:not([data-tt='items']) :is(.flt-btn, #view) {
+    display: none !important;
+  }
+  input:not([type='checkbox'], [type='radio'], [type='file']),
+  #q,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  #btn-create {
+    height: 40px !important;
+  }
+  #items,
+  .tpanel,
+  .inbox-panel {
+    padding-bottom: 12px !important;
+  }
+  .inbox-panel .list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 /* a tablet has room for the view beside the search */
-@media (min-width:700px) and (max-width:1179px){#view{display:flex;flex:none!important}#view .opt{flex:none}.thead .ltabs{justify-content:flex-start;gap:14px}}
+@media (min-width: 700px) and (max-width: 1179px) {
+  #view {
+    display: flex;
+    flex: none !important;
+  }
+  #view .opt {
+    flex: none;
+  }
+  .thead .ltabs {
+    justify-content: flex-start;
+    gap: 14px;
+  }
+}
 /* a large tablet or half of a computer screen: room for the filters too, so they stand in a row of their own and need no button */
-@media (min-width:1000px) and (max-width:1179px){.thead .ltabs{flex:0 0 auto!important;gap:8px}.thead .ltab{font-size:.84rem!important}.flt-btn{display:none!important}.fbar,.flt-open .fbar{display:flex;flex-wrap:nowrap}.fbar>.fdd{flex:1 1 0}.sgrp{flex:1.2 1 0}.sgrp .glbl{display:none}}
+@media (min-width: 1000px) and (max-width: 1179px) {
+  .thead .ltabs {
+    flex: 0 0 auto !important;
+    gap: 8px;
+  }
+  .thead .ltab {
+    font-size: 0.84rem !important;
+  }
+  .flt-btn {
+    display: none !important;
+  }
+  .fbar,
+  .flt-open .fbar {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+  .fbar > .fdd {
+    flex: 1 1 0;
+  }
+  .sgrp {
+    flex: 1.2 1 0;
+  }
+  .sgrp .glbl {
+    display: none;
+  }
+}
 /* a small phone: the button says "+" */
-@media (max-width:350px){.tasks-actions{gap:6px}.tasks-actions .create{padding:0 8px!important;font-size:.76rem!important}}
+@media (max-width: 350px) {
+  .tasks-actions {
+    gap: 6px;
+  }
+  .tasks-actions .create {
+    padding: 0 8px !important;
+    font-size: 0.76rem !important;
+  }
+}
 /* a phone: the technical details open from the settings, one column fills most of the screen and the next one peeks in, and the title of an open task has a line of its own */
-@media (max-width:600px){#tt-diag,#log-count{display:none}
-#items .board{grid-template-columns:repeat(4,84%);scroll-snap-type:x proximity}#items .col{scroll-snap-align:center}
-#fl-back .fl-head .fl-title{order:5;flex:1 1 100%;font-size:1.1rem}#fl-back .fl-x{margin-inline-start:auto;width:40px;height:40px}
-.pane.side .rel-panel>.verbar{border-radius:12px;padding:6px}}
+@media (max-width: 600px) {
+  #tt-diag,
+  #log-count {
+    display: none;
+  }
+  #items .board {
+    grid-template-columns: repeat(4, 84%);
+    scroll-snap-type: x proximity;
+  }
+  #items .col {
+    scroll-snap-align: center;
+  }
+  #fl-back .fl-head .fl-title {
+    order: 5;
+    flex: 1 1 100%;
+    font-size: 1.1rem;
+  }
+  #fl-back .fl-x {
+    margin-inline-start: auto;
+    width: 40px;
+    height: 40px;
+  }
+  .pane.side .rel-panel > .verbar {
+    border-radius: 12px;
+    padding: 6px;
+  }
+}

@@ -1,4 +1,5 @@
 """The demo project and its documents keep up with the code: names are read from the source, not typed here."""
+
 import datetime as dt
 import os
 import pathlib
@@ -9,68 +10,81 @@ import sys
 import tempfile
 import unittest
 
-SKILL = pathlib.Path(__file__).resolve().parents[1] / 'plugin' / 'skills' / 'shared-artifact-dashboard'
-DEMO = pathlib.Path(__file__).resolve().parents[1] / 'demo' / 'project'
-ENGINE = (SKILL / 'assets' / 'src' / 'js' / '20-eggs.js').read_text(encoding='utf-8')
+SKILL = pathlib.Path(__file__).resolve().parents[1] / "plugin" / "skills" / "shared-artifact-dashboard"
+DEMO = pathlib.Path(__file__).resolve().parents[1] / "demo" / "project"
+ENGINE = (SKILL / "assets" / "src" / "js" / "20-eggs.js").read_text(encoding="utf-8")
 
-sys.path.insert(0, str(SKILL / 'scripts'))
+sys.path.insert(0, str(SKILL / "scripts"))
 from board_config import enums, load_config, load_docs, load_lang  # noqa: E402
 from validate_data import validate  # noqa: E402
+
 sys.path.insert(0, str(DEMO.parent))
 from make_demo import make  # noqa: E402
 
 
 def scene_names():
-    scenes = ENGINE.split('var SCENES={', 1)[1].split('function drift', 1)[0]
-    return re.findall(r'(\w+):function\(r,c\)', scenes)
+    scenes = ENGINE.split("var SCENES = {", 1)[1].split("function drift", 1)[0]
+    return re.findall(r"(\w+):\s*function\s*\(r,\s*c\)", scenes)
 
 
 class DemoConfig(unittest.TestCase):
     def test_every_trigger_and_scene_has_a_rule_in_both_languages(self):
-        triggers = set(re.findall(r"kind===['\"](\w+)['\"]\)return", ENGINE)) | set(re.findall(r'!o\.(\w+)', ENGINE))
+        triggers = set(re.findall(r"kind\s*===\s*['\"](\w+)['\"]\)\s*return", ENGINE)) | set(
+            re.findall(r"!o\.(\w+)", ENGINE)
+        )
         self.assertEqual(len(triggers), 5, triggers)
-        for lang in ('en', 'he'):
-            rules = load_config(str(DEMO / ('board.config.%s.json' % lang)))['eggs']['rules']
-            used = {k for r in rules for k in r['on']}
+        for lang in ("en", "he"):
+            rules = load_config(str(DEMO / ("board.config.%s.json" % lang)))["eggs"]["rules"]
+            used = {k for r in rules for k in r["on"]}
             self.assertEqual(triggers - used, set(), lang)
-            self.assertEqual(set(scene_names()) - {r['scene'] for r in rules}, set(), lang)
+            self.assertEqual(set(scene_names()) - {r["scene"] for r in rules}, set(), lang)
+
 
 class DemoData(unittest.TestCase):
     def test_demo_covers_everything(self):
         now = dt.datetime.now().astimezone()
-        today = now.strftime('%Y-%m-%d')
-        for lang in ('en', 'he'):
-            cfg = load_config(str(DEMO / ('board.config.%s.json' % lang)))
+        today = now.strftime("%Y-%m-%d")
+        for lang in ("en", "he"):
+            cfg = load_config(str(DEMO / ("board.config.%s.json" % lang)))
             with tempfile.TemporaryDirectory() as out:
                 make(lang, out, now)
-                items, log, releases, projects = (load_docs(str(pathlib.Path(out, c))) for c in ('items', 'log', 'releases', 'projects'))
+                items, log, releases, projects = (
+                    load_docs(str(pathlib.Path(out, c))) for c in ("items", "log", "releases", "projects")
+                )
                 kinds = set()
                 for i in items.values():
-                    for f in i['data']['files']:
-                        self.assertTrue(pathlib.Path(out, 'assets', f['id'].split(':', 1)[1]).is_file(), f)
-                        kinds.add(f['type'])
-                self.assertEqual({'image/png', 'image/gif', 'text/plain'}, kinds, lang)  # no video: a binary file that is not a picture is held for review in the Claude directory
+                    for f in i["data"]["files"]:
+                        self.assertTrue(pathlib.Path(out, "assets", f["id"].split(":", 1)[1]).is_file(), f)
+                        kinds.add(f["type"])
+                self.assertEqual(
+                    {"image/png", "image/gif", "text/plain"}, kinds, lang
+                )  # no video: a binary file that is not a picture is held for review in the Claude directory
                 # there is a task that nobody started, one in progress and one that waits for another
-                tasks = [i['data'] for i in items.values()]
-                self.assertTrue({'new', 'doing'} <= {t['status'] for t in tasks}, lang)
-                self.assertTrue(any(t.get('blockedBy') for t in tasks), lang)
-            self.assertEqual(validate(cfg, items, log, releases, projects, dt.datetime.now(dt.timezone.utc)), ([], []), lang)
-            docs = [d['data'] for d in items.values()]
+                tasks = [i["data"] for i in items.values()]
+                self.assertTrue({"new", "doing"} <= {t["status"] for t in tasks}, lang)
+                self.assertTrue(any(t.get("blockedBy") for t in tasks), lang)
+            self.assertEqual(
+                validate(cfg, items, log, releases, projects, dt.datetime.now(dt.timezone.utc)), ([], []), lang
+            )
+            docs = [d["data"] for d in items.values()]
             values = enums(cfg)
-            for field in ('type', 'status', 'sev', 'owner', 'pkg', 'source'):
+            for field in ("type", "status", "sev", "owner", "pkg", "source"):
                 self.assertEqual(set(values[field]) - {str(d[field]) for d in docs}, set(), (lang, field))
-            self.assertEqual(set(values['release_status']) - {d['data']['status'] for d in releases.values()}, set(), lang)
-            actions = {v for k, v in load_lang(lang).items() if k.startswith('action.')}
-            self.assertEqual(actions - {d['data']['action'] for d in log.values()}, set(), lang)
-            requests = [bool(d.get('answer')) for d in docs if d['type'] == 'request']
+            self.assertEqual(
+                set(values["release_status"]) - {d["data"]["status"] for d in releases.values()}, set(), lang
+            )
+            actions = {v for k, v in load_lang(lang).items() if k.startswith("action.")}
+            self.assertEqual(actions - {d["data"]["action"] for d in log.values()}, set(), lang)
+            requests = [bool(d.get("answer")) for d in docs if d["type"] == "request"]
             self.assertEqual(set(requests), {True, False}, lang)
-            self.assertEqual({(d['due'] > today) - (d['due'] < today) for d in docs if d['due']}, {-1, 0, 1}, lang)
-            for field in ('due', 'labels', 'branch', 'screen', 'device', 'files', 'blockedBy'):
+            self.assertEqual({(d["due"] > today) - (d["due"] < today) for d in docs if d["due"]}, {-1, 0, 1}, lang)
+            for field in ("due", "labels", "branch", "screen", "device", "files", "blockedBy"):
                 self.assertTrue(any(d.get(field) for d in docs), (lang, field))
-            self.assertTrue(any(d['archived'] for d in docs) and any(d['reporters'] > 1 for d in docs))
-            self.assertTrue(any(len(d['desc']) > 500 for d in docs))
-            self.assertTrue(any(re.search('[א-ת]', d['title']) and re.search('[a-z]', d['title']) for d in docs))
+            self.assertTrue(any(d["archived"] for d in docs) and any(d["reporters"] > 1 for d in docs))
+            self.assertTrue(any(len(d["desc"]) > 500 for d in docs))
+            self.assertTrue(any(re.search("[א-ת]", d["title"]) and re.search("[a-z]", d["title"]) for d in docs))
             self.assertTrue(projects)
+
 
 EGGS_ON_PAGE = r"""
 // Each rule of the demo board, set off the way a person would, in a fresh page: once with motion allowed, once with less motion asked.
@@ -117,33 +131,35 @@ const [skill, out] = process.argv.slice(2), { launch, loadData, sleep } = requir
 """
 
 
-@unittest.skipUnless(shutil.which('node'), 'needs Node and Chrome')
+@unittest.skipUnless(shutil.which("node"), "needs Node and Chrome")
 class DemoEggsOnPage(unittest.TestCase):
     def test_every_rule_plays_and_stays_off_with_less_motion(self):
         with tempfile.TemporaryDirectory() as out:
-            for lang in ('en', 'he'):
+            for lang in ("en", "he"):
                 make(lang, os.path.join(out, lang))
-            r = subprocess.run(['node', '-', str(SKILL), out], input=EGGS_ON_PAGE, capture_output=True, text=True, encoding='utf-8')
+            r = subprocess.run(
+                ["node", "-", str(SKILL), out], input=EGGS_ON_PAGE, capture_output=True, text=True, encoding="utf-8"
+            )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(r.stdout.count('PASS '), 28, r.stdout)
+        self.assertEqual(r.stdout.count("PASS "), 28, r.stdout)
 
 
 class EasterEggsDoc(unittest.TestCase):
     def setUp(self):
-        self.doc = (SKILL / 'references' / 'easter-eggs.md').read_text(encoding='utf-8')
+        self.doc = (SKILL / "references" / "easter-eggs.md").read_text(encoding="utf-8")
 
     def assert_named(self, names):
         self.assertTrue(names)
-        self.assertEqual([n for n in names if '`%s`' % n not in self.doc], [])
+        self.assertEqual([n for n in names if "`%s`" % n not in self.doc], [])
 
     def test_every_rule_key_is_documented(self):
-        base = re.search(r'var BASE=\{(.*?)\};', ENGINE, re.S).group(1)
-        base = re.sub(r"\[[^\]]*\]|'[^']*'", '0', base)
-        self.assert_named(re.findall(r'(\w+):', base) + ['id', 'on', 'where'])
+        base = re.search(r"var BASE = \{(.*?)\};", ENGINE, re.S).group(1)
+        base = re.sub(r"\[[^\]]*\]|'[^']*'", "0", base)
+        self.assert_named(re.findall(r"(\w+):", base) + ["id", "on", "where"])
 
     def test_every_scene_is_documented(self):
         self.assert_named(scene_names())
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

@@ -8,3 +8,6 @@ page.html
 00-config.js
 # until its tests are files by subject
 test_board.js
+# the tour is written by hand and densely: tests/test_size.py limits the bytes it adds to a page
+18-tour.js
+90-tour.css

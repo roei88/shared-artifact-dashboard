@@ -1,4 +1,5 @@
-/* instructions for a Claude session that writes straight to the database (no browser); shown in the tools tab with a copy button */
+// instructions for a Claude session that writes straight to the database (no browser); shown in the tools tab with a
+// copy button
 var AGENT = [
   T('guide.browser.1', { name: '%NAME%' }),
   T('guide.browser.2', { url: '%URL%' }),
@@ -12,26 +13,26 @@ var AGENT = [
   T('guide.browser.9'),
 ].join('\n');
 function agentText() {
-  var P = currentProject();
-  return AGENT.replace(/%(NAME|SYM|URL)%/g, function (m, k) {
-    if (k === 'NAME') {
-      return P.name;
+  var project = currentProject();
+  return AGENT.replace(/%(NAME|SYM|URL)%/g, function (whole, word) {
+    if (word === 'NAME') {
+      return project.name;
     }
-    return k === 'SYM' ? P.symbol : BOARD_URL;
+    return word === 'SYM' ? project.symbol : BOARD_URL;
   });
 }
 var BOARD_URL = CONFIG.boardUrl;
-function keysOf(m) {
-  return Object.keys(m)
-    .map(function (k) {
-      return k + ' (' + m[k] + ')';
+function keysOf(map) {
+  return Object.keys(map)
+    .map(function (key) {
+      return key + ' (' + map[key] + ')';
     })
     .join(', ');
 }
 function agentDbText() {
-  var P = currentProject();
+  var project = currentProject();
   return [
-    T('guide.db.intro', { name: P.name }),
+    T('guide.db.intro', { name: project.name }),
     T('guide.db.link', { url: BOARD_URL }),
     T('guide.db.skill'),
     '',
@@ -39,8 +40,8 @@ function agentDbText() {
     '   ' + T('guide.db.text'),
     T('guide.db.time'),
     T('guide.db.values', { statuses: keysOf(STATUS_LABELS), owners: keysOf(OWNER_LABELS), types: keysOf(TYPE_LABELS) }),
-    T('guide.db.log', { symbol: P.symbol }),
-    T('guide.db.new', { project: P.id }),
+    T('guide.db.log', { symbol: project.symbol }),
+    T('guide.db.new', { project: project.id }),
     '   ' +
       T('guide.db.release', {
         which: activeRelease()

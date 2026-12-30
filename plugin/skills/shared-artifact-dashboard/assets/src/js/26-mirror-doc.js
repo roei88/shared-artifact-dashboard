@@ -1,24 +1,24 @@
-/* ---------- live copy outside the artifact (Google Doc) ---------- */
+// live copy outside the artifact (Google Doc)
 function signature() {
-  var m = '';
-  items.concat(releases).forEach(function (x) {
-    if (String(x.updatedAt || '') > m) {
-      m = String(x.updatedAt || '');
+  var newest = '';
+  items.concat(releases).forEach(function (record) {
+    if (String(record.updatedAt || '') > newest) {
+      newest = String(record.updatedAt || '');
     }
   });
-  return m + '|' + items.length + '|' + logs.length;
+  return newest + '|' + items.length + '|' + logs.length;
 }
-function docEnd(p) {
-  if (typeof p === 'string') {
+function docEnd(answer) {
+  if (typeof answer === 'string') {
     try {
-      p = JSON.parse(p);
-    } catch (e) {
+      answer = JSON.parse(answer);
+    } catch (error) {
       return 0;
     }
   }
-  var c = p && (p.content || p);
-  var tabs = c && c.tabs;
-  var body = (tabs && tabs[0] && tabs[0].documentTab && tabs[0].documentTab.body) || (c && c.body);
+  var content = answer && (answer.content || answer);
+  var tabs = content && content.tabs;
+  var body = (tabs && tabs[0] && tabs[0].documentTab && tabs[0].documentTab.body) || (content && content.body);
   var arr = body && body.content;
   return arr && arr.length ? arr[arr.length - 1].endIndex : 0;
 }
@@ -30,7 +30,7 @@ function scheduleMirror() {
   mirrorTimer = setTimeout(mirrorNow, 6000);
 }
 async function mirrorNow() {
-  /* only the main project, and only from confirmed data: otherwise look again later */
+  // only the main project, and only from confirmed data: otherwise look again later
   if (!mcpApi) {
     return;
   }
@@ -46,8 +46,8 @@ async function mirrorNow() {
   mirrorBusy = true;
   try {
     var text = exportMd();
-    var r = await mcpApi.callTool('Google Docs', 'read_doc', { documentId: MIRROR_DOC });
-    var end = docEnd(r && 'payload' in r ? r.payload : r);
+    var reply = await mcpApi.callTool('Google Docs', 'read_doc', { documentId: MIRROR_DOC });
+    var end = docEnd(reply && 'payload' in reply ? reply.payload : reply);
     var reqs = [];
     if (end > 2) {
       reqs.push({ deleteContentRange: { range: { startIndex: 1, endIndex: end - 1 } } });
@@ -64,15 +64,19 @@ async function mirrorNow() {
     saveSetting('mirror_sig', sig);
     logStep('mirror ok (' + text.length + ' chars)');
     showSyncState(T('sync.mirrored', { state: liveDocs.items ? T('sync.connected') : T('sync.copy') }));
-  } catch (e) {
-    logStep('mirror ' + ((e && e.code) || 'error') + (e && e.message ? ': ' + String(e.message).slice(0, 80) : ''));
+  } catch (error) {
+    logStep(
+      'mirror ' +
+        ((error && error.code) || 'error') +
+        (error && error.message ? ': ' + String(error.message).slice(0, 80) : ''),
+    );
   }
   mirrorBusy = false;
 }
 function startMirror() {
-  window.claude.use('mcp').then(function (m) {
-    mcpApi = m;
-    logStep('use mcp: ' + (m ? 'ok' : 'null'));
+  window.claude.use('mcp').then(function (connectors) {
+    mcpApi = connectors;
+    logStep('use mcp: ' + (connectors ? 'ok' : 'null'));
     scheduleMirror();
   });
 }

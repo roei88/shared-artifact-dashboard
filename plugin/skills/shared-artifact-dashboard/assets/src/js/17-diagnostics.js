@@ -1,10 +1,10 @@
-/* What the page did and how long it took, for the person who reports a fault; waiting and trying again. */
+// What the page did and how long it took, for the person who reports a fault; waiting and trying again.
 function diagData() {
   var newest = '';
-  (liveDocs.items || []).forEach(function (d) {
-    var u = String(d.updatedAt || '');
-    if (u > newest) {
-      newest = u;
+  (liveDocs.items || []).forEach(function (doc) {
+    var updated = String(doc.updatedAt || '');
+    if (updated > newest) {
+      newest = updated;
     }
   });
   return {
@@ -27,16 +27,16 @@ function diagData() {
     steps: diagState.steps.slice(-60),
   };
 }
-function logStep(s) {
-  diagState.steps.push(new Date().toISOString().slice(11, 19) + ' ' + s);
-  var d = $('diag');
-  if (d) {
-    d.textContent = JSON.stringify(diagData(), null, 1);
+function logStep(text) {
+  diagState.steps.push(new Date().toISOString().slice(11, 19) + ' ' + text);
+  var box = $('diag');
+  if (box) {
+    box.textContent = JSON.stringify(diagData(), null, 1);
   }
 }
-function withTimeout(p, ms) {
+function withTimeout(promise, ms) {
   return Promise.race([
-    p,
+    promise,
     new Promise(function (_, rej) {
       setTimeout(function () {
         rej({ code: 'timeout' });
@@ -45,58 +45,60 @@ function withTimeout(p, ms) {
   ]);
 }
 function sleep(ms) {
-  return new Promise(function (r) {
-    setTimeout(r, ms);
+  return new Promise(function (resolve) {
+    setTimeout(resolve, ms);
   });
 }
-async function retry(fn, tries) {
+async function retry(task, tries) {
   var last;
   for (var k = 0; k < (tries || 3); k++) {
     try {
-      return await fn();
-    } catch (e) {
-      last = e;
+      return await task();
+    } catch (error) {
+      last = error;
       await sleep(700 * (k + 1));
     }
   }
   throw last;
 }
 async function sendDiag() {
-  var m = $('diag-msg');
+  var message = $('diag-msg');
   if (!db || !myId) {
-    m.textContent = T('diag.no_connection');
+    message.textContent = T('diag.no_connection');
     return;
   }
-  m.textContent = T('diag.sending');
+  message.textContent = T('diag.sending');
   try {
-    var d = diagData();
+    var report = diagData();
     await withTimeout(
       db
         .collection('data/users/' + myId)
         .doc('diag')
-        .set({ at: d.now, json: JSON.stringify(d) }),
+        .set({ at: report.now, json: JSON.stringify(report) }),
       15000,
     );
-    m.textContent = T('diag.sent');
+    message.textContent = T('diag.sent');
     logStep('diagnostics sent');
-  } catch (e) {
-    m.textContent = T('diag.failed', { why: (e && e.code) || (e && e.message) || T('common.error') });
-    logStep('diagnostics send failed: ' + ((e && e.code) || 'error'));
+  } catch (error) {
+    message.textContent = T('diag.failed', {
+      why: (error && error.code) || (error && error.message) || T('common.error'),
+    });
+    logStep('diagnostics send failed: ' + ((error && error.code) || 'error'));
   }
 }
 function copyDiag() {
-  var t = JSON.stringify(diagData(), null, 1);
-  var m = $('diag-msg');
+  var report = JSON.stringify(diagData(), null, 1);
+  var message = $('diag-msg');
   try {
-    navigator.clipboard.writeText(t).then(
+    navigator.clipboard.writeText(report).then(
       function () {
-        m.textContent = T('diag.copied');
+        message.textContent = T('diag.copied');
       },
       function () {
-        m.textContent = T('diag.copy_blocked');
+        message.textContent = T('diag.copy_blocked');
       },
     );
-  } catch (e) {
-    m.textContent = T('diag.copy_blocked');
+  } catch (error) {
+    message.textContent = T('diag.copy_blocked');
   }
 }

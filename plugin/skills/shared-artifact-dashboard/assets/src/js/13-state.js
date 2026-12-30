@@ -1,5 +1,5 @@
-/* The variables the files of the page share. This file is code only: the data lives in the shared database and reaches every
-   open page live; the page never republishes itself. */
+// The variables the files of the page share. This file is code only: the data lives in the shared database and reaches
+// every open page live; the page never republishes itself.
 var projects = []; // the projects, as the database holds them
 var allItems = []; // the tasks of every project
 var allReleases = []; // the versions of every project

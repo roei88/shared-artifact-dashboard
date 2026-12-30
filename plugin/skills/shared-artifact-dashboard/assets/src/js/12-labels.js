@@ -1,4 +1,5 @@
-/* What is shown for each stored value: the labels of types, statuses and people, the columns of the board, the logged fields. */
+// What is shown for each stored value: the labels of types, statuses and people, the columns of the board, the logged
+// fields.
 var TYPE_LABELS = {
   bug: T('type.bug'),
   feedback: T('type.feedback'),

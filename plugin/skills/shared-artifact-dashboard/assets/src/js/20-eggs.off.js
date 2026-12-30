@@ -1,4 +1,4 @@
-/* in place of 20-eggs.js on a board without eggs.rules */
+// in place of 20-eggs.js on a board without eggs.rules
 function eggOn() {
   return false;
 }

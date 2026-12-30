@@ -212,4 +212,25 @@ test(
   { timeout: 120000 },
 );
 
+test('someone invited while the board is open: it offers to load again, and keeps the view and what was typed', async (h) => {
+  await fill(h);
+  const p = await open(h, await ownerLink(h));
+  await p.click('#btn-create');
+  await p.run(() => (document.querySelector('#f-title').value = 'half a title'));
+  await h.invite('Noa');
+  assert.ok(await p.until(() => !!document.querySelector('#home-new button'), [], 8000), 'nothing was offered');
+  await p.click('#home-new button');
+  assert.ok(
+    await p.until(
+      () => [...document.querySelectorAll('#f-owner option')].some((o) => o.textContent === 'Noa'),
+      [],
+      15000,
+    ),
+    'the new person is not offered',
+  );
+  assert.equal(await p.run(() => document.querySelector('#f-title').value), 'half a title');
+  assert.equal(await p.run(() => !!document.querySelector('#createbox').hidden), false);
+  assert.deepEqual(p.errors, []);
+});
+
 home.run(tests, process.argv[2], {}, () => browser && browser.close());

@@ -42,6 +42,7 @@ const writes = (op, col) => window.__m.writes.filter((w) => w[0] === op && w[1] 
 const SUBJECTS = [
   'layout',
   'language_and_settings',
+  'home',
   'saving',
   'kept_texts',
   'connection',

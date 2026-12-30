@@ -102,4 +102,7 @@
   onClick($('set-diag'), function () {
     $('tt-diag').click();
   });
+  if (HOME) {
+    homePage();
+  }
 })();

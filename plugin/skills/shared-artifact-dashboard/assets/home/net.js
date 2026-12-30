@@ -16,6 +16,7 @@
   let socketFails = 0;
   let socketTried = 0;
   let timer = 0;
+  let roster = home.people;
 
   const colOf = (path) => path.slice(0, path.lastIndexOf('/'));
   const backoff = () => Math.min(8000, 500 * 2 ** failures++) + Math.random() * 300;
@@ -96,6 +97,11 @@
     const changed = take(news);
     (first || news.reset ? new Set([...subs.keys(), ...changed]) : changed).forEach(tell);
     arrivals.forEach((wake) => wake());
+    // the names of the people stand in the page: it offers to load again
+    if (news.people !== roster) {
+      roster = news.people;
+      window.dispatchEvent(new Event('board-people'));
+    }
   }
 
   // the board asks again by itself after an error of a subscription
@@ -210,8 +216,8 @@
     const mine = (connection = { stop: () => abort.abort() });
     try {
       while (connection === mine) {
-        const answer = await ask(news() + '&wait=25', { signal: abort.signal });
-        if (connection === mine && (answer.docs.length || answer.reset || !fresh)) {
+        const answer = await ask(news() + '&wait=25&people=' + roster, { signal: abort.signal });
+        if (connection === mine && (answer.docs.length || answer.reset || answer.people !== roster || !fresh)) {
           receive(answer);
         }
         if (connection === mine && Date.now() - socketTried > 300000) {

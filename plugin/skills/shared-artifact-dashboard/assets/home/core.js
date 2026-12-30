@@ -298,6 +298,12 @@ export class Board extends DurableObject {
     return { path: row.path, data: row.data && JSON.parse(row.data), version: row.v, updatedAt: row.at, by: row.by };
   }
 
+  // changes when a person is added or leaves
+  roster() {
+    const r = this.get("select count(*) n, sum(left) gone from people where kind='person'");
+    return `${r.n}.${r.gone || 0}`;
+  }
+
   since(n, home, me) {
     const current = this.homeOf(me);
     const reset = !!home && home !== current;
@@ -305,7 +311,7 @@ export class Board extends DurableObject {
     const docs = this.all('select path,col,data,v,at,by from docs where seq>? order by seq', from)
       .filter((r) => !LAZY.includes(r.col) && visible(r.path, me) && (from || r.data))
       .map((r) => this.doc(r));
-    return { home: current, reset, seq: this.top(), docs };
+    return { home: current, reset, seq: this.top(), people: this.roster(), docs };
   }
 
   // the documents of one collection or one path, the lazy ones too
@@ -397,9 +403,9 @@ export class Board extends DurableObject {
         return;
       }
       const news = this.since(seen.seq, seen.home, me);
-      if (news.docs.length || news.reset) {
+      if (news.docs.length || news.reset || news.people !== seen.people) {
         socket.send(JSON.stringify(news));
-        socket.serializeAttachment({ person: me.id, seq: news.seq, home: news.home });
+        socket.serializeAttachment({ person: me.id, seq: news.seq, home: news.home, people: news.people });
       }
     } catch (e) {
       // the socket is closing
@@ -410,7 +416,7 @@ export class Board extends DurableObject {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, [me.id]);
     const start = this.since(Number(url.searchParams.get('since')) || 0, url.searchParams.get('home'), me);
-    server.serializeAttachment({ person: me.id, seq: start.seq, home: start.home });
+    server.serializeAttachment({ person: me.id, seq: start.seq, home: start.home, people: start.people });
     server.send(JSON.stringify(start));
     return new Response(null, { status: 101, webSocket: client, headers: { 'x-board': this.board } });
   }
@@ -425,7 +431,8 @@ export class Board extends DurableObject {
     const home = url.searchParams.get('home');
     const seconds = Math.min(25, Number(url.searchParams.get('wait')) || 0);
     let out = this.since(n, home, me);
-    if (seconds && !out.docs.length && !out.reset) {
+    const known = url.searchParams.get('people');
+    if (seconds && !out.docs.length && !out.reset && (known === null || known === out.people)) {
       let wake;
       const change = new Promise((r) => (wake = r));
       const timer = setTimeout(wake, seconds * 1000);
@@ -471,7 +478,11 @@ export class Board extends DurableObject {
       address,
       can: ['people', 'agents', 'files', 'copy', 'wait'],
       maxFile: MAX_FILE,
-      members: this.all("select key,name,left from people where kind='person'").map((m) => ({ ...m, left: !!m.left })),
+      members: this.all("select id,key,name,role,left from people where kind='person'").map((m) => ({
+        ...m,
+        left: !!m.left,
+      })),
+      people: this.roster(),
       me,
     };
   }
@@ -598,7 +609,12 @@ export class Board extends DurableObject {
       tool: String(tool || '').slice(0, 30),
       of: agent ? me.id : '',
     });
-    return agent ? { id, key: await this.newKey(id) } : { id, member, link: await this.newLink(id, address) };
+    if (agent) {
+      return { id, key: await this.newKey(id) };
+    }
+    const link = await this.newLink(id, address);
+    this.news();
+    return { id, member, link };
   }
 
   // the owner removes anyone but the last owner; a person removes their own agents

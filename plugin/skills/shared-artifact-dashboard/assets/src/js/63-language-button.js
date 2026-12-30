@@ -5,6 +5,10 @@ function setLanguage(code) {
     return;
   }
   saveSetting('lang', code);
+  reloadInPlace(code);
+}
+// load the page again where the viewer was, with what they typed
+function reloadInPlace(code) {
   var mine = {};
   try {
     Object.keys(localStorage).forEach(function (key) {

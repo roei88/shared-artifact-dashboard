@@ -2,7 +2,7 @@
 // copy button
 var AGENT = [
   T('guide.browser.1', { name: '%NAME%' }),
-  T('guide.browser.2', { url: '%URL%' }),
+  HOME ? T('guide.home.browser', { url: '%URL%' }) : T('guide.browser.2', { url: '%URL%' }),
   '',
   T('guide.browser.3'),
   T('guide.browser.4'),
@@ -31,6 +31,9 @@ function keysOf(map) {
 }
 function agentDbText() {
   var project = currentProject();
+  if (HOME) {
+    return homeAgentText(project);
+  }
   return [
     T('guide.db.intro', { name: project.name }),
     T('guide.db.link', { url: BOARD_URL }),

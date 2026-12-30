@@ -78,6 +78,10 @@ function onClick(element, handler) {
 function fillSelect(select, map, def) {
   select.textContent = '';
   Object.keys(map).forEach(function (key) {
+    // on a home: someone who left is not offered, only shown where they already are
+    if (CONFIG.left && CONFIG.left[key] === map[key] && key !== String(def)) {
+      return;
+    }
     var option = document.createElement('option');
     option.value = key;
     option.textContent = map[key];

@@ -598,5 +598,16 @@
 "home.people_left": "",
 "home.copy": "",
 "home.copied": "",
-"home.error": ""
+"home.error": "",
+"home.new_people": "",
+"home.reload": "",
+"guide.db.intro_home": "",
+"guide.home.about": "",
+"guide.home.browser": "",
+"guide.home.link": "",
+"guide.home.key": "",
+"guide.home.tools": "",
+"guide.home.plain": "",
+"guide.home.data": "",
+"guide.home.report": ""
 }

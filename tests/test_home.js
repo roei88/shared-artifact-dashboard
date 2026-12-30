@@ -1,6 +1,9 @@
 // The home of a board (assets/home/) tried over HTTP against a real workerd, with made-up data.
 //   WORKERD=<program> node tests/test_home.js [part of a name]
 // Without WORKERD the program of node_modules is used.
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
 const assert = require('assert/strict');
 const home = require('./home_kit.js');
 
@@ -316,6 +319,168 @@ test('killed in the middle of 200 writes: every answered write is there', async 
     done.filter((p) => !there.has(p)),
     [],
   );
+});
+
+const sqlite = (h, script, ...args) => {
+  const db = path.join(h.folder, 'data', h.databases()[0]);
+  execFileSync(home.PYTHON, ['-I', '-c', 'import sqlite3,sys\n' + script, db, ...args], { stdio: 'inherit' });
+};
+
+test('setup makes the owner once; a new code gives the owner a new key', async (h) => {
+  const again = () => h.call('', '/api/setup', 'POST', { code: h.code, name: 'Eve', key: 'eve' });
+  assert.equal((await again()).status, 403);
+  const before = (await h.call(h.owner, '/api/home')).json;
+  h.code = 'a-new-code-' + Date.now();
+  await h.kill();
+  await h.start();
+  const r = await again();
+  assert.equal(r.status, 200);
+  assert.notEqual(r.json.key, h.owner);
+  const now = (await h.call(r.json.key, '/api/home')).json;
+  assert.equal(now.me.id, before.me.id);
+  assert.equal(now.members.length, 1);
+});
+
+test('a join link changes nothing until it is used, and works once', async (h) => {
+  const { link } = await h.invite('Omer');
+  assert.ok(link.startsWith(h.base + '/join?code='), link);
+  const at = link.slice(h.base.length);
+  for (let i = 0; i < 10; i++) {
+    const r = await h.call('', at);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('referrer-policy'), 'same-origin');
+    assert.match(r.text, /<form method="post" action="\/join">/);
+  }
+  const joined = await h.join(link);
+  assert.equal(joined.status, 303);
+  assert.equal(joined.headers.get('location'), '/');
+  const board = (await h.call(h.owner, '/api/home')).json.board;
+  assert.match(joined.cookie, new RegExp(`^board_${board}=brd_`));
+  assert.match(joined.cookie, /; HttpOnly; SameSite=Lax; Path=\/; Max-Age=31536000$/);
+  const me = await h.call('', '/api/home', 'GET', undefined, { Cookie: joined.cookie.split(';')[0] });
+  assert.equal(me.json.me.name, 'Omer');
+  const twice = await h.join(link);
+  assert.equal(twice.status, 401);
+  assert.match(twice.headers.get('content-type'), /text\/html/);
+  assert.equal((await h.call('', at)).status, 401);
+});
+
+test('a join link stops after 7 days, and after the person was removed', async (h) => {
+  const old = await h.invite('Omer');
+  const gone = await h.invite('Lee');
+  await h.call(h.owner, '/api/people', 'DELETE', { id: gone.id });
+  assert.equal((await h.join(gone.link)).status, 401);
+  await h.kill();
+  sqlite(h, "d=sqlite3.connect(sys.argv[1]);d.execute('update invites set made=made-8*864e5');d.commit()");
+  await h.start();
+  assert.equal((await h.join(old.link)).status, 401);
+  const fresh = await h.call(h.owner, '/api/invites', 'POST', { id: old.id });
+  assert.equal((await h.join(fresh.json.link)).status, 303);
+});
+
+test('a new link and the list of people are for the owner', async (h) => {
+  const editor = await h.person('Omer', 'editor');
+  const { id } = await h.invite('Lee', 'viewer');
+  assert.equal((await h.call(editor, '/api/invites', 'POST', { id })).status, 403);
+  assert.equal((await h.call(editor, '/api/people', 'POST', { name: 'x' })).status, 403);
+  assert.equal((await h.call(h.owner, '/api/invites', 'POST', { id: 'u_none' })).status, 400);
+  const list = (await h.call(h.owner, '/api/people')).json;
+  assert.deepEqual(
+    list.map((p) => [p.name, p.role]),
+    [
+      ['Dana', 'owner'],
+      ['Omer', 'editor'],
+      ['Lee', 'viewer'],
+    ],
+  );
+});
+
+test('a short name on tasks is unique, and stays when the person left', async (h) => {
+  const a = await h.invite('Omer');
+  assert.equal(a.member, 'omer');
+  assert.equal((await h.invite('Omer')).member, 'omer2');
+  assert.match((await h.invite('עומר')).member, /^[a-z][a-z0-9_]{0,30}$/);
+  await h.call(h.owner, '/api/people', 'DELETE', { id: a.id });
+  assert.equal((await h.invite('Omer')).member, 'omer3');
+  for (const key of ['none', 'other', 'Dana', 'dana', '1x', 'a b']) {
+    const r = await h.call(h.owner, '/api/people', 'POST', { name: 'x', key });
+    assert.equal(r.status, 400, key);
+  }
+});
+
+test(
+  'behind a proxy the public address counts',
+  async (h) => {
+    const host = 'board.example.com';
+    const base = 'https://' + host;
+    const post = (p, body, more = {}) =>
+      h.raw(p, { method: 'POST', headers: { Host: host, 'Content-Type': 'application/json', ...more }, body });
+    const setup = await post('/api/setup', JSON.stringify({ code: h.code, name: 'Dana', key: 'dana' }));
+    assert.equal(setup.status, 200, setup.text);
+    const auth = { Authorization: 'Bearer ' + JSON.parse(setup.text).key };
+    const write = (origin) => post('/api/write', '{"ops":[]}', { ...auth, Origin: origin });
+    assert.equal((await write(base)).status, 200);
+    assert.equal((await write('http://' + host)).status, 403);
+    assert.equal((await write('https://other.example')).status, 403);
+    const invite = await post('/api/people', '{"name":"Omer"}', auth);
+    const link = JSON.parse(invite.text).link;
+    assert.ok(link.startsWith(base + '/join?code='), link);
+    const code = new URL(link).searchParams.get('code');
+    const joined = await post('/join', 'code=' + code, {
+      Origin: base,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    });
+    assert.equal(joined.status, 303, joined.text);
+    assert.match(joined.headers['set-cookie'][0], /; Secure$/);
+    const other = await h.raw('/api/home', { headers: { Host: 'evil.example', ...auth } });
+    assert.equal(other.status, 421);
+    assert.ok(other.headers['x-board']);
+    const forwarded = await h.raw('/api/home', {
+      headers: { Host: host, 'X-Forwarded-Host': 'evil.example', ...auth },
+    });
+    assert.equal(JSON.parse(forwarded.text).address, base);
+  },
+  { bare: true, env: { PUBLIC_URL: 'https://board.example.com' } },
+);
+
+test('no key and no code is kept or printed', async (h) => {
+  const { link } = await h.invite('Omer');
+  const joined = await h.join(link);
+  const agent = await h.agent(joined.key, 'Cursor');
+  const open = await h.invite('Lee');
+  const secrets = [h.owner, joined.key, agent, h.code];
+  secrets.push(...[link, open.link].map((l) => new URL(l).searchParams.get('code')));
+  await h.kill();
+  const data = path.join(h.folder, 'data');
+  const kept = fs
+    .readdirSync(data, { recursive: true })
+    .map((n) => path.join(data, n))
+    .filter((f) => fs.statSync(f).isFile())
+    .map((f) => fs.readFileSync(f).toString('latin1'));
+  assert.ok(
+    kept.some((t) => t.includes('Omer')),
+    'the files were read',
+  );
+  for (const s of secrets) {
+    assert.ok(![...kept, h.output].some((t) => t.includes(s)), 'found ' + s.slice(0, 8));
+  }
+});
+
+test('the pages are in the language of the board and name nobody to a stranger', async (h) => {
+  for (const p of ['/', '/people']) {
+    const r = await h.call('', p);
+    assert.equal(r.status, 401);
+    assert.match(r.headers.get('content-type'), /text\/html/);
+    assert.match(r.text, /<html lang="en" dir="ltr">/);
+    assert.ok(!/Dana|My project/.test(r.text), p);
+    assert.match(r.text, /invite/i);
+  }
+  const editor = await h.person('Omer', 'editor');
+  for (const k of [h.owner, editor]) {
+    const r = await h.call(k, '/people');
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('content-security-policy').includes("frame-ancestors 'none'"), true);
+  }
 });
 
 home.run(tests, process.argv[2]);

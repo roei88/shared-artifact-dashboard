@@ -2,6 +2,7 @@
 const fs = require('fs');
 const os = require('os');
 const net = require('net');
+const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn, execFileSync } = require('child_process');
@@ -34,8 +35,8 @@ function freePort() {
 }
 
 // the board page is not needed to try the server, and building it takes a while
-function build(folder, page) {
-  const config = path.join(SKILL, 'assets', 'board.config.example.json');
+function build(folder, page, name = 'board.config.example.json') {
+  const config = path.join(SKILL, 'assets', name);
   const args = [path.join(SKILL, 'scripts', 'build_home.py'), config, path.join(folder, 'out')];
   if (page !== undefined) {
     const file = path.join(folder, 'page.html');
@@ -51,7 +52,7 @@ class Home {
     this.folder = fs.mkdtempSync(path.join(os.tmpdir(), 'board-home-'));
     this.code = crypto.randomBytes(24).toString('base64url');
     this.output = '';
-    build(this.folder, 'page' in options ? options.page : '<title>test</title><p>board');
+    build(this.folder, 'page' in options ? options.page : '<title>test</title><p>board', options.config);
   }
 
   env() {
@@ -87,7 +88,7 @@ class Home {
   }
 
   async kill() {
-    if (this.child && this.child.exitCode === null) {
+    if (this.child && this.child.exitCode === null && this.child.signalCode === null) {
       const gone = new Promise((r) => this.child.once('exit', r));
       this.child.kill('SIGKILL');
       await gone;
@@ -134,12 +135,40 @@ class Home {
     this.owner = r.json.key;
   }
 
-  async person(name, role) {
-    const r = await this.call(this.owner, '/api/people', 'POST', { name, role });
+  async invite(name, role = 'editor', key = this.owner) {
+    const r = await this.call(key, '/api/people', 'POST', { name, role });
     if (r.status !== 200) {
-      throw new Error('person: ' + r.status + ' ' + r.text);
+      throw new Error('invite: ' + r.status + ' ' + r.text);
     }
-    return r.json.key;
+    return r.json;
+  }
+
+  // what the button of a join page sends; the key is in the cookie of the answer
+  async join(link) {
+    const code = new URL(link).searchParams.get('code');
+    const r = await this.call('', '/join', 'POST', 'code=' + encodeURIComponent(code), {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    });
+    const cookie = r.headers.get('set-cookie') || '';
+    return { ...r, cookie, key: (/=(brd_[A-Za-z0-9_-]+)/.exec(cookie) || [])[1] };
+  }
+
+  async person(name, role) {
+    return (await this.join((await this.invite(name, role)).link)).key;
+  }
+
+  // a request that names the host it is meant for, as one behind a proxy does
+  raw(p, { method = 'GET', headers = {}, body } = {}) {
+    return new Promise((resolve, reject) => {
+      const options = { host: '127.0.0.1', port: this.port, path: p, method, headers };
+      const req = http.request(options, (res) => {
+        let text = '';
+        res.on('data', (d) => (text += d));
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }));
+      });
+      req.on('error', reject);
+      req.end(body);
+    });
   }
 
   async agent(of, name) {
@@ -186,15 +215,10 @@ class Home {
   }
 }
 
-async function start(options) {
-  const h = new Home(options);
-  await h.start();
-  return h;
-}
-
 // every test gets a home of its own that already has its owner, unless it asks for a bare one
 async function run(tests, only, options = {}) {
   let failed = 0;
+  process.exitCode = 1; // a run that ends early is not a pass
   let ran = 0;
   for (const [name, fn, own] of tests) {
     if (only && !name.includes(only)) {
@@ -202,17 +226,22 @@ async function run(tests, only, options = {}) {
     }
     ran++;
     let h;
-    try {
-      h = await start({ ...options, ...own });
+    let timer;
+    let at = 'start';
+    const attempt = async () => {
+      h = new Home({ ...options, ...own });
+      await h.start();
       if (!(own && own.bare)) {
+        at = 'setup';
         await h.setup();
       }
-      await Promise.race([
-        fn(h),
-        sleep(30000).then(() => {
-          throw new Error('took more than 30 s');
-        }),
-      ]);
+      at = 'test';
+      await fn(h);
+    };
+    try {
+      // the timer also keeps node running while a request has no handle of its own
+      const late = new Promise((_, no) => (timer = setTimeout(() => no(new Error('over 30 s, at ' + at)), 30000)));
+      await Promise.race([attempt(), late]);
       console.log('PASS ' + name);
     } catch (e) {
       failed++;
@@ -226,6 +255,7 @@ async function run(tests, only, options = {}) {
             .join('\n  '),
       );
     } finally {
+      clearTimeout(timer);
       if (h) {
         await h.stop();
       }
@@ -235,4 +265,4 @@ async function run(tests, only, options = {}) {
   process.exit(failed || !ran ? 1 : 0);
 }
 
-module.exports = { Home, start, run, sleep, hash, SKILL, ROOT, PYTHON };
+module.exports = { Home, run, sleep, hash, SKILL, ROOT, PYTHON };

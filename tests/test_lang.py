@@ -22,7 +22,9 @@ LANGS = {c: board_config.load_lang(c) for c in board_config.languages()}  # with
 OWN = {c: board_config.own_texts(c) for c in LANGS}
 EN = OWN["en"]
 SOURCE = {
-    p.relative_to(SKILL).as_posix(): p.read_text("utf-8") for p in sorted((SKILL / "assets" / "src").rglob("*.*"))
+    p.relative_to(SKILL).as_posix(): p.read_text("utf-8")
+    for folder in ("src", "home")
+    for p in sorted((SKILL / "assets" / folder).rglob("*.*"))
 }
 SCRIPTS = {
     n: (SKILL / "scripts" / n).read_text("utf-8") for n in ("board_config.py", "build_board.py", "board_write.py")

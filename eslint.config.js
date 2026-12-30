@@ -27,14 +27,26 @@ module.exports = [
   // the home of a board: modules for workerd, joined into one worker.js by build_home.py
   {
     files: ['plugin/skills/shared-artifact-dashboard/assets/home/**/*.js'],
+    // the pages are used by core.js, which is joined to them
+    rules: {
+      ...rules,
+      'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', varsIgnorePattern: 'Page$' }],
+    },
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
       globals: Object.fromEntries(
-        ['Request', 'Response', 'Headers', 'WebSocketPair', 'WebSocketRequestResponsePair', 'btoa', 'atob'].map((n) => [
-          n,
-          'readonly',
-        ]),
+        [
+          'Request',
+          'Response',
+          'Headers',
+          'WebSocketPair',
+          'WebSocketRequestResponsePair',
+          'btoa',
+          'atob',
+          'document',
+          'navigator',
+        ].map((n) => [n, 'readonly']),
       ),
     },
   },

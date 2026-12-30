@@ -1,0 +1,137 @@
+// The plain pages of a home: an invite is needed, join, and the people of the board. In the board's language, both
+// directions, without a library.
+/* global TEXTS, ABOUT */
+
+const escapeHtml = (s) =>
+  String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+const T = (key, values = {}) => (TEXTS[key] || key).replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
+
+const STYLE = `:root{color-scheme:light dark;--line:#8886;--accent:#1c5b37}
+body{font:17px/1.6 system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:6vh 20px}
+h1{font-size:1.35rem}h2{font-size:1.1rem;margin-block-start:2rem}
+button,input,select{font:inherit;padding:.4rem .8rem;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+button{cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:#fff}
+form,.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+ul{list-style:none;padding:0}li{padding:.6rem 0;border-block-end:1px solid var(--line)}
+li .name{flex:1 1 10rem}.left{opacity:.55}.note{opacity:.75}
+code{display:block;word-break:break-all;background:#8882;padding:.6rem;border-radius:8px;margin-block:.5rem}
+@media(prefers-color-scheme:dark){:root{--accent:#2e7d52}}`;
+
+function htmlPage(title, body, { status = 200, policy = '' } = {}) {
+  const html = `<!doctype html><html lang="${ABOUT.lang}" dir="${ABOUT.dir}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body><h1>${escapeHtml(title)}</h1>${body}</body></html>`;
+  return new Response(html, {
+    status,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Referrer-Policy': 'same-origin',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'${policy}`,
+    },
+  });
+}
+
+const paragraph = (text) => `<p>${escapeHtml(text)}</p>`;
+
+// says nothing of the board or its people
+const needInvitePage = () =>
+  htmlPage(T('home.invite_needed_title'), paragraph(T('home.invite_needed_text')), { status: 401 });
+
+const usedPage = () => htmlPage(T('home.used_title'), paragraph(T('home.used_text')), { status: 401 });
+
+const joinPage = (name, code) =>
+  htmlPage(
+    T('home.join_title'),
+    paragraph(T('home.join_text', { name: name })) +
+      `<form method="post" action="/join"><input type="hidden" name="code" value="${escapeHtml(code)}">
+<button class="main">${escapeHtml(T('home.join_button'))}</button></form>`,
+  );
+
+// runs in the browser; written as a function so that it is checked as code. T and me come with it
+// eslint-disable-next-line max-lines-per-function -- one script of one page, sent to the browser as it is
+function peopleScript(texts, me) {
+  // eslint-disable-next-line no-shadow
+  const T = (key, values = {}) => (texts[key] || key).replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
+  const el = (tag, text, more) => {
+    const node = document.createElement(tag);
+    node.textContent = text || '';
+    return Object.assign(node, more);
+  };
+  const roles = { owner: T('home.role_owner'), editor: T('home.role_editor'), viewer: T('home.role_viewer') };
+  const out = document.getElementById('out');
+  const list = document.getElementById('list');
+  async function api(path, method, body) {
+    const r = await fetch(path, { method, body: body && JSON.stringify(body) });
+    const answer = await r.json();
+    if (!r.ok) {
+      throw new Error(answer.message || r.status);
+    }
+    return answer;
+  }
+  const failed = (e) => (out.textContent = T('home.error', { why: e.message }));
+  // a link or a key is shown once
+  function show(text, secret) {
+    const copy = el('button', T('home.copy'), { type: 'button' });
+    copy.onclick = () => navigator.clipboard.writeText(secret).then(() => (copy.textContent = T('home.copied')));
+    out.replaceChildren(el('p', text), el('code', secret, { dir: 'ltr' }), copy);
+  }
+  const invite = (name, link) => show(T('home.people_link', { name: name }), link);
+  function row(p) {
+    const li = el('li', '', { className: p.left ? 'row left' : 'row' });
+    const name = el('span', '', { className: 'name' });
+    name.append(el('bdi', p.name));
+    li.append(name);
+    li.append(el('span', p.left ? T('home.people_left') : roles[p.role], { className: 'note' }));
+    if (!p.left && p.id !== me.id) {
+      const again = el('button', T('home.people_new_link'), { type: 'button' });
+      again.onclick = () => api('/api/invites', 'POST', { id: p.id }).then((a) => invite(p.name, a.link), failed);
+      const remove = el('button', T('home.people_remove'), { type: 'button' });
+      remove.onclick = () => {
+        if (window.confirm(T('home.people_remove_ask', { name: p.name }))) {
+          api('/api/people', 'DELETE', { id: p.id }).then(load, failed);
+        }
+      };
+      li.append(...(p.kind === 'person' ? [again, remove] : [remove]));
+    }
+    return li;
+  }
+  function load() {
+    return api('/api/people', 'GET').then((people) => {
+      list.replaceChildren(...people.filter((p) => p.kind === 'person').map(row));
+    }, failed);
+  }
+  const form = document.getElementById('invite');
+  if (form) {
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const name = form.elements.name.value;
+      api('/api/people', 'POST', { name, role: form.elements.role.value }).then((a) => {
+        form.reset();
+        invite(name, a.link);
+        load();
+      }, failed);
+    };
+    load();
+  }
+}
+
+function inviteForm() {
+  return `<h2>${escapeHtml(T('home.people_invite'))}</h2><form id="invite">
+<label>${escapeHtml(T('home.people_name'))} <input name="name" required maxlength="60" autocomplete="off"></label>
+<label>${escapeHtml(T('home.people_role'))} <select name="role">
+<option value="editor">${escapeHtml(T('home.role_editor'))}</option>
+<option value="viewer">${escapeHtml(T('home.role_viewer'))}</option></select></label>
+<button class="main">${escapeHtml(T('home.people_invite'))}</button></form><ul id="list"></ul>`;
+}
+
+function peoplePage(me) {
+  const texts = Object.fromEntries(Object.entries(TEXTS).filter(([k]) => k.startsWith('home.')));
+  const data = [texts, { id: me.id, role: me.role }].map((v) => JSON.stringify(v).replaceAll('<', '\\u003c'));
+  const body = `<p><a href="/">${escapeHtml(T('home.people_back'))}</a></p>
+${me.role === 'owner' ? inviteForm() : ''}<div id="out" role="status"></div>
+<script>(${peopleScript})(${data.join(',')});</script>`;
+  return htmlPage(T('home.people_title'), body, { policy: "; script-src 'unsafe-inline'; connect-src 'self'" });
+}

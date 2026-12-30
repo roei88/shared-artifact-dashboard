@@ -12,12 +12,12 @@ import re
 import sys
 
 import build_board
-from board_config import enums, load_config, load_lang, read_source
+from board_config import enums, languages, load_config, load_lang, read_source
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.join(SKILL, "assets", "home")
 # in this order: a module may use what is above it
-MODULES = ["core.js"]
+MODULES = ["pages.js", "core.js"]
 ADAPTER = "net.js"  # runs in the page, before the board
 COMPATIBILITY = "2026-12-01"
 
@@ -51,6 +51,7 @@ def constants(cfg, page):
         "project": {k: cfg["project"][k] for k in ("id", "name", "symbol")},
         "version": version(),
         "lang": cfg["lang"],
+        "dir": languages()[cfg["lang"]]["dir"],
         "packages": cfg["packages"],
         "sources": cfg["sources"],
     }

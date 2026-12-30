@@ -1,6 +1,6 @@
 // The home of a board: its requests, documents, people and files. scripts/build_home.py joins the modules of this folder
 // into one worker.js, puts in BOARD_PAGE, LISTS, TEXTS and ABOUT, and imports DurableObject.
-/* global DurableObject, BOARD_PAGE, ABOUT */
+/* global DurableObject, BOARD_PAGE, ABOUT, needInvitePage, usedPage, joinPage, peoplePage */
 
 const MAX_OPS = 50;
 const MAX_DOC = 256 * 1024;
@@ -9,6 +9,8 @@ const MAX_FILE = 7000000;
 const CHUNK = 1024 * 1024; // a row of Cloudflare's SQLite holds up to 2 MB
 const LAZY = ['backups', 'backup_parts']; // never in the news: every opening would load all stored copies
 const ROLES = ['viewer', 'editor', 'owner'];
+const KEY = /^[a-z][a-z0-9_]{0,30}$/; // a short name on tasks, by the rule for keys of the config
+const INVITE_MS = 7 * 864e5;
 const SHOWN = /^(image\/(png|jpeg|gif|webp|avif)|video\/|text\/plain|application\/pdf)/;
 const STATUS = {
   invalid_argument: 400,
@@ -90,20 +92,29 @@ function keysOf(request) {
     return bearer.startsWith('brd_') ? [bearer] : [];
   }
   const cookies = request.headers.get('Cookie') || '';
-  return [...cookies.matchAll(/(?:^|;\s*)board_[A-Za-z0-9]+=(brd_[A-Za-z0-9_-]+)/g)].map((m) => m[1]).slice(0, 5);
+  return [...cookies.matchAll(/(?:^|;\s*)board_[A-Za-z0-9_-]+=(brd_[A-Za-z0-9_-]+)/g)].map((m) => m[1]).slice(0, 5);
 }
 
-const OPEN = ['/api/setup']; // answered without a key
+const OPEN = ['/api/setup', '/join']; // answered without a key
+const PAGES = ['/', '/people']; // a stranger gets a page here, not JSON
 
 async function front(request, env) {
   const url = new URL(request.url);
-  const address = url.origin;
+  // behind a proxy the address of the request is not the one people use; X-Forwarded-* is never trusted
+  const open = env.PUBLIC_URL && new URL(env.PUBLIC_URL);
+  if (open && url.host !== open.host) {
+    throw new Refusal('invalid_argument', 'this home answers only at its public address', undefined, 421);
+  }
+  const address = (open || url).origin;
   const origin = request.headers.get('Origin');
   if (origin && origin !== address) {
     throw new Refusal('permission_denied', 'this request came from another site');
   }
   const keys = keysOf(request);
   if (!keys.length && !OPEN.includes(url.pathname)) {
+    if (PAGES.includes(url.pathname)) {
+      return needInvitePage();
+    }
     throw new Refusal('signed_out', 'ask the owner of the board for a link');
   }
   if (Number(request.headers.get('Content-Length')) > MAX_BODY) {
@@ -202,6 +213,7 @@ const SCHEMA = [
   'create table if not exists writes(person text, key text, seq integer, at text, primary key(person, key))',
   'create table if not exists files(id text primary key, type text, size integer, at text, by text)',
   'create table if not exists parts(id text, n integer, body blob, primary key(id, n))',
+  'create table if not exists invites(hash text primary key, person text, made integer, used integer)',
   'create table if not exists leases(name text primary key, holder text, until integer)',
 ];
 
@@ -477,21 +489,102 @@ export class Board extends DurableObject {
     return { id: owner.id, key: await this.newKey(owner.id) };
   }
 
-  async addRequest({ name, key, role, kind, tool }, me) {
+  // a short name that nobody had, also nobody who left: their name stays on old tasks
+  memberKey(wanted, name) {
+    const taken = new Set([
+      'none',
+      'other',
+      ...this.all("select key from people where kind='person'").map((p) => p.key),
+    ]);
+    if (wanted !== undefined) {
+      if (!KEY.test(wanted) || taken.has(wanted)) {
+        throw new Refusal(
+          'invalid_argument',
+          'a short name is new, lower-case letters, digits or _, and starts with a letter',
+        );
+      }
+      return wanted;
+    }
+    const base =
+      name
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '')
+        .replace(/^[^a-z]+/, '')
+        .slice(0, 20) || 'p';
+    let key = base;
+    for (let n = 2; taken.has(key); n++) {
+      key = base + n;
+    }
+    return key;
+  }
+
+  // a new link for a person; it works once, for 7 days
+  async newLink(person, address) {
+    const code = random(24);
+    this.sql.exec('insert into invites values(?,?,?,null)', await sha256(code), person, Date.now());
+    return `${address}/join?code=${code}`;
+  }
+
+  async invitation(code) {
+    const hash = await sha256(String(code || ''));
+    const row = this.get('select person,made from invites where hash=? and used is null', hash);
+    const me = row && row.made > Date.now() - INVITE_MS && this.who(row.person);
+    return me ? { hash, me } : null;
+  }
+
+  // opening the link changes nothing: chat apps open links for a preview. The button uses it up
+  async join(request, url, address) {
+    if (request.method !== 'POST') {
+      const code = url.searchParams.get('code');
+      const found = await this.invitation(code);
+      return found ? joinPage(found.me.name, code) : usedPage();
+    }
+    const found = await this.invitation((await request.formData()).get('code'));
+    const used =
+      found && this.sql.exec('update invites set used=? where hash=? and used is null', Date.now(), found.hash);
+    if (!used || !used.rowsWritten) {
+      return usedPage();
+    }
+    const key = await this.newKey(found.me.id);
+    const secure = address.startsWith('https:') ? '; Secure' : '';
+    return new Response(null, {
+      status: 303,
+      headers: {
+        Location: '/',
+        'Referrer-Policy': 'same-origin',
+        'Set-Cookie': `board_${this.board}=${key}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000${secure}`,
+      },
+    });
+  }
+
+  async inviteRequest({ id }, me, address) {
+    const target = this.who(String(id));
+    if (me.kind !== 'person' || me.role !== 'owner') {
+      throw new Refusal('permission_denied', 'only the owner makes links');
+    }
+    if (!target || target.kind !== 'person') {
+      throw new Refusal('invalid_argument', 'there is no such person');
+    }
+    return { link: await this.newLink(target.id, address) };
+  }
+
+  async addRequest({ name, key, role, kind, tool }, me, address) {
     const agent = kind === 'agent';
     if (me.kind !== 'person' || me.role === 'viewer' || (!agent && me.role !== 'owner')) {
       throw new Refusal('permission_denied', 'only the owner adds people');
     }
     const fallback = agent ? me.role : 'editor';
+    const clean = cleanName(name);
+    const member = agent ? '' : this.memberKey(key, clean);
     const id = this.addPerson({
-      name: cleanName(name),
-      key: agent ? '' : String(key || '').slice(0, 20),
+      name: clean,
+      key: member,
       role: ROLES.includes(role) ? role : fallback,
       kind: agent ? 'agent' : 'person',
       tool: String(tool || '').slice(0, 30),
       of: agent ? me.id : '',
     });
-    return { id, key: await this.newKey(id) };
+    return agent ? { id, key: await this.newKey(id) } : { id, member, link: await this.newLink(id, address) };
   }
 
   // the owner removes anyone but the last owner; a person removes their own agents
@@ -628,9 +721,15 @@ export class Board extends DurableObject {
     if (path === '/api/setup' && method === 'POST') {
       return json(await this.setup(await request.json()));
     }
+    if (path === '/join') {
+      return this.join(request, url, address);
+    }
     const me = await this.authenticate(JSON.parse(request.headers.get('x-keys') || '[]'));
     if (path === '/' && method === 'GET') {
       return this.page(me, address);
+    }
+    if (path === '/people' && method === 'GET') {
+      return peoplePage(me);
     }
     if (path === '/api/home') {
       return json(this.home(me, address));
@@ -648,6 +747,7 @@ export class Board extends DurableObject {
   }
 
   async act(request, url, me) {
+    const address = request.headers.get('x-address');
     const path = url.pathname;
     const method = request.method;
     const body = () => request.json();
@@ -665,7 +765,10 @@ export class Board extends DurableObject {
       return json(await this.upload(request, me, random(24)));
     }
     if (path === '/api/people') {
-      return this.people(method, body, me);
+      return this.people(method, body, me, address);
+    }
+    if (path === '/api/invites' && method === 'POST') {
+      return json(await this.inviteRequest(await body(), me, address));
     }
     if (path === '/api/copy' || path.startsWith('/api/files/')) {
       return this.copies(request, path, me);
@@ -673,9 +776,9 @@ export class Board extends DurableObject {
     throw new Refusal('invalid_argument', 'there is no such address', undefined, 404);
   }
 
-  async people(method, body, me) {
+  async people(method, body, me, address) {
     if (method === 'POST') {
-      return json(await this.addRequest(await body(), me));
+      return json(await this.addRequest(await body(), me, address));
     }
     if (method === 'DELETE') {
       return json(this.remove(await body(), me));
@@ -708,7 +811,9 @@ export class Board extends DurableObject {
     try {
       response = await this.route(request);
     } catch (e) {
-      response = refuse(e);
+      const refusal = refusalOf(e);
+      const page = PAGES.includes(new URL(request.url).pathname) && refusal.status === 401;
+      response = page ? needInvitePage() : refuse(refusal);
     }
     if (response.status !== 101) {
       response = new Response(response.body, response);

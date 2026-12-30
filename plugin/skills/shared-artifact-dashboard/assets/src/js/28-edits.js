@@ -31,6 +31,8 @@
     e.t=Date.now();delete stuck[col+'/'+id];if(!cur)e.n=1;else if(col!=='log')e.name=col==='items'?keyOf(Object.assign({id:id},cur))+' '+(cur.title||''):cur.name;m[id]=e;lsSet(l)}
   function acked(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id],due=[];if(!e)return;var ids=covered(e,upto);Object.keys(data).forEach(function(k){if(k in e.d&&same(e.d[k],data[k]))e.s[k]=Date.now();settle(e,k,true,ids,due)});if(e.n)e.s['*']=Date.now();lsSet(l);tell(due)}
   /* refused: the change stays here and may still be saved after a reload, so its words for the log stay too, marked: they are not said when another change takes its place */
+  /* what still waits from an earlier visit has no answer to come */
+  function noAnswer(){var l=lsGet(),n=0;['items','releases','projects'].forEach(function(c){Object.keys(l[c]||{}).forEach(function(id){(l[c][id].log||[]).forEach(function(h){h.no=1;n++})})});if(n)lsSet(l)}
   function refused(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id];if(!e||!e.log)return;var ids=covered(e,upto);e.log.forEach(function(h){if((!ids||ids.indexOf(h.ev.id)>=0)&&Object.keys(data).some(function(k){return k in h.parts}))h.no=1});lsSet(l)}
   function forget(col,id){var l=lsGet();if(l[col])delete l[col][id];if(col==='items'&&l.deleted)delete l.deleted[id];if(col==='releases'&&l.deletedRel)delete l.deletedRel[id];lsSet(l)}
   /* a deletion hides the document at once; what still waits for it stays until the deletion is seen in the database, so a deletion that fails loses nothing */

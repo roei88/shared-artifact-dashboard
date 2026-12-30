@@ -15,18 +15,20 @@
   /* entries whose change is saved: written now, and the copy outside the board gets them too */
   function tell(due){due.forEach(logSend);if(due.length)scheduleMirror()}
   /* what a change says in the log waits beside it, field by field, until the database is seen to have it */
-  function holdLog(col,id,ev,cur,data){var l=lsGet(),e=(l[col]||{})[id],parts={};if(!e)return false;
+  function holdLog(col,id,ev,cur,data){var l=lsGet(),e=(l[col]||{})[id],parts={},vals={};if(!e)return false;
     var ks=Object.keys(data).filter(function(k){return k!=='updatedAt'}),named=ks.filter(function(k){return FIELD[k]});
     /* a move also writes the order: the log waits for the fields it names, and for the others only when it names none */
-    (named.length?named:ks).forEach(function(k){parts[k]=FIELD[k]?changeText(cur,data,k):''});if(!ks.length)return false;
-    (e.log=e.log||[]).push({ev:ev,parts:parts,done:[]});lsSet(l);return true}
+    (named.length?named:ks).forEach(function(k){parts[k]=FIELD[k]?changeText(cur,data,k):'';vals[k]=[cur&&cur[k]!==undefined?cur[k]:null,data[k]]});if(!ks.length)return false;
+    (e.log=e.log||[]).push({ev:ev,parts:parts,vals:vals,done:[]});lsSet(l);return true}
   /* the held changes that a write carried: those up to upto ('': none; none given: all). One that is no longer held was told when it was seen, and what waits now came after it.
      Worked out once per write, before any field is settled: settling takes entries away */
   function covered(e,upto){if(!upto&&upto!=='')return null;var ids=(e.log||[]).map(function(h){return h.ev.id});return ids.slice(0,ids.indexOf(upto)+1)}
-  /* field k is now known to be in the database (saved), or will never be. ids: only these changes. Entries with nothing left to wait for go to due */
-  function settle(e,k,saved,ids,due){if(!e.log)return;function mine(h){return !ids||ids.indexOf(h.ev.id)>=0}var last=e.log.filter(function(h){return mine(h)&&k in h.parts}).pop();
+  /* field k is now known to be in the database (saved), or will never be. ids: only these changes. Entries with nothing left to wait for go to due.
+     A change whose write failed (no) and that was changed again never got there: the one after it is told from the value before both, and not at all when that is the same value */
+  function settle(e,k,saved,ids,due){if(!e.log)return;function mine(h){return !ids||ids.indexOf(h.ev.id)>=0}var last=e.log.filter(function(h){return mine(h)&&k in h.parts}).pop(),from=null;
+    function words(h){var v=(h.vals||{})[k],a={},b={},f=from;from=null;if(!f||!v||!FIELD[k])return h.parts[k];if(alike(f[0],v[1]))return null;a[k]=f[0];b[k]=v[1];return changeText(a,b,k)}
     e.log=e.log.filter(function(h){if(!mine(h))return true;
-      if(k in h.parts){if(saved&&(!h.no||h===last))h.done.push(h.parts[k]);delete h.parts[k]}
+      if(k in h.parts){if(saved){if(!h.no||h===last){var w=words(h);if(w!==null)h.done.push(w)}else from=from||(h.vals||{})[k]||null}delete h.parts[k]}
       if(Object.keys(h.parts).length)return true;
       if(h.done.length)due.push(Object.assign({},h.ev,{details:h.done.filter(Boolean).join(' · ')}));return false})}
   /* the last change waiting beside this entry now: a write that is about to go out carries those, and none made after it */
@@ -57,7 +59,7 @@
     refresh();if(!quiet)scheduleMirror();
     eggCheck(col,cur,data);
     try{await sent;acked(col,id,data,told&&told.id);setTimeout(function(){if((lsGet()[col]||{})[id])scheduleRefresh()},ACK_MS+500);return true}
-    catch(e){step('update '+col+' '+saveFailed(col,id,e));if(told&&stuck[col+'/'+id])refused(col,id,data,told.id);scheduleRefresh();return false}
+    catch(e){step('update '+col+' '+saveFailed(col,id,e));if(told)refused(col,id,data,told.id);scheduleRefresh();return false}
   }
   /* eggs answer only to this person's own action, so they start here and not from the live data */
   function eggCheck(col,cur,data){var next=Object.assign({},cur,data);

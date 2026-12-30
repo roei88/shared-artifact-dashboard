@@ -39,7 +39,7 @@
   async function flushLocal(why){if(flushBusy||!db||!canWrite)return;var p=pendingWrites();if(!p.length)return;flushBusy=true;step('resending '+p.length+' unsaved change(s) ('+why+')');var done=0;
     /* in line with the other writes to the same document: a newer change waits its turn, and what is seen before the answer is not taken for saved */
     for(var i=0;i<p.length;i++){var w=p[i];try{if(await inOrder(w.col+'/'+w.id,resend.bind(null,w)))done++}
-      catch(er){step('resend '+w.col+' '+w.id+' failed: '+saveFailed(w.col,w.id,er));if(stuck[w.col+'/'+w.id])refused(w.col,w.id,w.data,w.upto)}}
+      catch(er){step('resend '+w.col+' '+w.id+' failed: '+saveFailed(w.col,w.id,er));refused(w.col,w.id,w.data,w.upto)}}
     flushBusy=false;step('resent '+done+'/'+p.length);
     if(done)toast(T('alert.resent',{n:done}),4000)}
   var bkDue=null;
@@ -64,12 +64,15 @@
         if(!cacheShown&&!live.items&&col==='items'){loadNote=true;setStatus(T('load.failed'),T('load.failed_hint',{owner_name:'{{j:OWNER_NAME}}'}))}});
       sub(col,0);
     });
-    clearInterval(syncTimer);syncTimer=setInterval(syncTick,2000);
+    noAnswer();clearInterval(syncTimer);syncTimer=setInterval(syncTick,2000);
   }
   var subN={},subTimer={},subDead={},FINAL=/^(invalid_argument|revoked|not_granted|capability_|transform_error)/;
   function sub(col,n){subN[col]=n;subDead[col]=0;clearTimeout(subTimer[col]);subTimer[col]=null;
-    try{db.collection(col).onSnapshot(function(s){if(!(s.metadata&&s.metadata.fromCache))subN[col]=0;applySnap(col,s)},function(e){var c=(e&&e.code)||'error';step('live '+col+' error: '+c);if(c==='revoked')dropCache();liveFresh[col]=false;
-      if(FINAL.test(c))subDead[col]=1;else{var k=subN[col]||0,d=Math.min(30000,2000*Math.pow(2,k))+Math.floor(Math.random()*1000);clearTimeout(subTimer[col]);subTimer[col]=setTimeout(function(){subTimer[col]=null;step('live '+col+' resubscribe #'+(k+1));sub(col,k+1)},d)}})}catch(e){step('live '+col+' throw: '+e.message)}}
+    try{db.collection(col).onSnapshot(function(s){if(!(s.metadata&&s.metadata.fromCache))subN[col]=0;applySnap(col,s);
+      /* it began with this page's own change, and perhaps nothing follows: ask */
+      if(!(s.metadata&&s.metadata.fromCache)&&!liveFresh[col]&&navigator.onLine!==false){clearTimeout(reTimer[col]);reTimer[col]=setTimeout(function(){if(!liveFresh[col])reread(col,0)},2000)}},ended)}catch(e){ended(e)}
+    function ended(e){var c=(e&&e.code)||'error';step('live '+col+' error: '+c);if(c==='revoked')dropCache();liveFresh[col]=false;
+      subDead[col]=1;if(!FINAL.test(c)){var k=subN[col]||0,d=Math.min(30000,2000*Math.pow(2,k))+Math.floor(Math.random()*1000);clearTimeout(subTimer[col]);subTimer[col]=setTimeout(function(){subTimer[col]=null;step('live '+col+' resubscribe #'+(k+1));sub(col,k+1)},d)}}}
   function resubNow(why){scheduleFlush(why,3000);Object.keys(subTimer).forEach(function(col){if(subTimer[col]){clearTimeout(subTimer[col]);subTimer[col]=null;step('live '+col+' resubscribe now ('+why+')');sub(col,subN[col]||0)}})}
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')resubNow('tab visible')});
   /* claude.ai may say nothing while the network is gone (its contract), so the device is asked: offline, what is shown is a saved copy; back online, each collection is read until the answer is confirmed. For one that was never confirmed, perhaps too large to read whole, ten saved copies are enough */

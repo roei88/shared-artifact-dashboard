@@ -1110,6 +1110,32 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(n > 1 && a === n && b === n, '124 the first change after a slow start does not hide the tasks that are known from the saved copy ' + JSON.stringify([n, a, b]));
   });
 
+  // ---- found by the tenth review ----
+  for (const [what, steps, want] of [['there and back', ['approved', 'doing'], []], ['twice', ['approved', 'closed'], [['doing', 'closed']]]]) t('122', {}, async p => {
+    await p.until(cards); await failing(p, true); for (const s of steps) { await change(p, 'e-status-s2', s); await sleep(600); } await failing(p, false);
+    await p.until(v => window.__m.store.items.s2.d.status === v, [steps[1]], 60000); await sleep(2500); await p.run(() => window.__m.emit('items')); await sleep(9000);
+    const d = await p.run(() => Object.values(window.__m.store.log).filter(x => x.d.itemId === 's2' && x.d.at > new Date(Date.now() - 100000).toISOString()).map(x => x.d.details)), line = ([a, b]) => T['log.change'].replace('{field}', T['field.status']).replace('{old}', T['status.' + a]).replace('{new}', T['status.' + b]);
+    ok(JSON.stringify(d) === JSON.stringify(want.map(line)), '122 a status changed ' + what + ' while nothing could be saved: the log has only what the database got ' + JSON.stringify(d));
+  });
+  for (const how of ['ends for a while', 'throws once']) t('124', {}, async p => {
+    // reading works, but the live connection does not
+    await p.until(cards); await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']]);
+    if (how === 'throws once') await before(p, () => { const use = window.claude.use; window.claude.use = async k => { const db = await use(k); if (k !== 'db' || db.__th) return db; db.__th = 1; const old = db.collection; db.collection = c => { const C = old(c); return c !== 'items' ? C : { ...C, onSnapshot: (f, e) => { if (!window.__threw) { window.__threw = 1; throw new Error('once'); } return C.onSnapshot(f, e); } }; }; return db; }; });
+    else await p.run(async () => { const db = await window.claude.use('db'), old = db.collection; db.collection = c => { const C = old(c); return c !== 'items' ? C : { ...C, get: async () => { const s = await C.get(); await new Promise(ok => setTimeout(ok, 500)); return s; } }; };
+      window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online')); setTimeout(() => { const m = window.__m, l = m.subs.items; m.subs.items = []; l.forEach(x => x.err({ code: 'unavailable' })); }, 100); });
+    await sleep(900); const early = await p.run(s => document.getElementById('sync').textContent === s, T['sync.ok']); await other(p, 's2', { title: 'renamed by a teammate' });
+    const seen = await p.until(() => document.querySelector('#items').textContent.includes('renamed by a teammate'), [], 12000), back = await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']], 4000);
+    ok(!early && seen && back, '124 the live connection ' + how + ': "connected" only when it is there again ' + JSON.stringify({ early, seen, back }));
+  });
+  t('124', {}, async p => {
+    // connected again, and the first thing that comes holds this person's own change; nothing follows
+    await p.until(cards); await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']]);
+    await p.run(() => { const m = window.__m, l = m.subs.items; l.forEach(x => x.err({ code: 'unavailable' })); m.subs.items = []; });
+    await p.run(async () => { const db = await window.claude.use('db'), old = db.collection; db.collection = c => { const C = old(c); return c !== 'items' ? C : { ...C, onSnapshot: (f, e) => { const m = window.__m, s = m.snapOf(Object.keys(m.store.items).map(id => ({ id, d: m.store.items[id].d }))); s.metadata = { fromCache: false, hasPendingWrites: true }; setTimeout(() => f(s), 50); return () => {}; } }; }; });
+    await sleep(3600); await other(p, 's2', { title: 'renamed by a teammate' }); const seen = await p.until(() => document.querySelector('#items').textContent.includes('renamed by a teammate'), [], 6000);
+    ok(seen, '124 a connection that starts with this person\'s own change is asked again a moment later');
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

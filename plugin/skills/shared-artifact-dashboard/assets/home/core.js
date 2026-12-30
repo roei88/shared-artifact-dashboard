@@ -1,0 +1,738 @@
+// The home of a board: its requests, documents, people and files. scripts/build_home.py joins the modules of this folder
+// into one worker.js, puts in BOARD_PAGE, LISTS, TEXTS and ABOUT, and imports DurableObject.
+/* global DurableObject, BOARD_PAGE, ABOUT */
+
+const MAX_OPS = 50;
+const MAX_DOC = 256 * 1024;
+const MAX_BODY = 14 * 1024 * 1024;
+const MAX_FILE = 7000000;
+const CHUNK = 1024 * 1024; // a row of Cloudflare's SQLite holds up to 2 MB
+const LAZY = ['backups', 'backup_parts']; // never in the news: every opening would load all stored copies
+const ROLES = ['viewer', 'editor', 'owner'];
+const SHOWN = /^(image\/(png|jpeg|gif|webp|avif)|video\/|text\/plain|application\/pdf)/;
+const STATUS = {
+  invalid_argument: 400,
+  signed_out: 401,
+  removed: 401,
+  permission_denied: 403,
+  conflict: 409,
+  too_large: 413,
+  resource_exhausted: 429,
+  resting: 503,
+  quota_exceeded: 507,
+};
+let boardId = null; // learned from the first answer of the object
+
+class Refusal extends Error {
+  constructor(code, message, more, status) {
+    super(message);
+    this.code = code;
+    this.more = more;
+    this.status = status || STATUS[code] || 500;
+  }
+}
+
+function json(value, status = 200, headers = {}) {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      ...headers,
+    },
+  });
+}
+
+function refusalOf(e) {
+  if (e instanceof Refusal) {
+    return e;
+  }
+  const text = String((e && e.message) || e);
+  if (/free tier|exceeded allowed/i.test(text)) {
+    const until = new Date();
+    until.setUTCHours(24, 0, 0, 0);
+    return new Refusal('resting', 'the free allowance of the day is used up; try again after the time in "until"', {
+      until: until.toISOString(),
+    });
+  }
+  if (/SQLITE_FULL/.test(text)) {
+    return new Refusal('quota_exceeded', 'the home is full; delete files or old copies');
+  }
+  if (e instanceof SyntaxError) {
+    return new Refusal('invalid_argument', 'send a JSON body');
+  }
+  console.error(text);
+  return new Refusal('unavailable', 'something went wrong in the home; try again', undefined, 500);
+}
+
+function refuse(e) {
+  const r = refusalOf(e);
+  return json({ code: r.code, message: r.message, ...r.more }, r.status);
+}
+
+const random = (bytes) =>
+  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(bytes))))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '');
+
+async function sha256(text) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// the keys that came with a request: a bearer key, or the cookies of boards of this address
+function keysOf(request) {
+  const auth = request.headers.get('Authorization') || '';
+  const bearer = auth.replace(/^Bearer\s+/i, '').trim();
+  if (bearer) {
+    return bearer.startsWith('brd_') ? [bearer] : [];
+  }
+  const cookies = request.headers.get('Cookie') || '';
+  return [...cookies.matchAll(/(?:^|;\s*)board_[A-Za-z0-9]+=(brd_[A-Za-z0-9_-]+)/g)].map((m) => m[1]).slice(0, 5);
+}
+
+const OPEN = ['/api/setup']; // answered without a key
+
+async function front(request, env) {
+  const url = new URL(request.url);
+  const address = url.origin;
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== address) {
+    throw new Refusal('permission_denied', 'this request came from another site');
+  }
+  const keys = keysOf(request);
+  if (!keys.length && !OPEN.includes(url.pathname)) {
+    throw new Refusal('signed_out', 'ask the owner of the board for a link');
+  }
+  if (Number(request.headers.get('Content-Length')) > MAX_BODY) {
+    throw new Refusal('too_large', 'the request is too large');
+  }
+  const headers = new Headers(request.headers);
+  headers.set('x-keys', JSON.stringify(keys));
+  headers.set('x-address', address);
+  return env.BOARD.get(env.BOARD.idFromName('main')).fetch(new Request(request, { headers }));
+}
+
+export default {
+  async fetch(request, env) {
+    let response;
+    try {
+      response = await front(request, env);
+    } catch (e) {
+      response = refuse(e);
+    }
+    const known = response.headers.get('x-board');
+    if (known) {
+      boardId = known;
+      return response;
+    }
+    const out = new Response(response.body, response);
+    out.headers.set('x-board', boardId || 'unknown');
+    return out;
+  },
+};
+
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// objects merge, lists and values are replaced
+function merge(old, news) {
+  const added = Object.entries(news).map(([k, v]) => [
+    k,
+    isObject(v) && Object.hasOwn(old, k) && isObject(old[k]) ? merge(old[k], v) : v,
+  ]);
+  return Object.fromEntries([...Object.entries(old), ...added]);
+}
+
+const colOf = (path) => path.slice(0, path.lastIndexOf('/'));
+
+function checkPath(path) {
+  const parts = typeof path === 'string' && path.length <= 512 ? path.split('/') : [];
+  if (![2, 4].includes(parts.length) || parts.some((p) => !p || p === '.') || path.includes('..')) {
+    throw new Refusal('invalid_argument', 'a path is <collection>/<id>, of 2 or 4 parts');
+  }
+}
+
+function visible(path, me) {
+  const [first, second, third] = path.split('/');
+  if (LAZY.includes(first)) {
+    return me.kind === 'person' && me.role !== 'viewer';
+  }
+  if (first === 'data' && second === 'users') {
+    return me.kind === 'person' && third === me.id;
+  }
+  return true;
+}
+
+function allowed(op, me) {
+  if (me.kind !== 'person') {
+    return false;
+  }
+  const [first, second, third] = op.path.split('/');
+  if (first === 'data' && second === 'users') {
+    return third === me.id;
+  }
+  return me.role !== 'viewer';
+}
+
+function checkOps(ops) {
+  if (!Array.isArray(ops) || ops.length > MAX_OPS) {
+    throw new Refusal('invalid_argument', `"ops" is a list of up to ${MAX_OPS}`);
+  }
+  for (const o of ops) {
+    if (!isObject(o) || !['set', 'update', 'delete'].includes(o.op)) {
+      throw new Refusal('invalid_argument', 'an op is "set", "update" or "delete"');
+    }
+    checkPath(o.path);
+    if (o.op !== 'delete' && !isObject(o.data)) {
+      throw new Refusal('invalid_argument', '"data" is an object');
+    }
+  }
+}
+
+const SCHEMA = [
+  'create table if not exists about(k text primary key, v text)',
+  `create table if not exists docs(path text primary key, col text, data text, v integer, at text, seq integer,
+    by text)`,
+  'create index if not exists docs_seq on docs(seq)',
+  'create index if not exists docs_col on docs(col)',
+  'create table if not exists people(id text primary key, key text, name text, role text, kind text, tool text, of text, left integer)',
+  'create table if not exists keys(hash text primary key, person text, made text, used text)',
+  'create table if not exists writes(person text, key text, seq integer, at text, primary key(person, key))',
+  'create table if not exists files(id text primary key, type text, size integer, at text, by text)',
+  'create table if not exists parts(id text, n integer, body blob, primary key(id, n))',
+  'create table if not exists leases(name text primary key, holder text, until integer)',
+];
+
+export class Board extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    SCHEMA.forEach((s) => this.sql.exec(s));
+    this.sql.exec('insert or ignore into about values(?,?)', 'board', random(12));
+    this.sql.exec('insert or ignore into about values(?,?)', 'edition', random(6));
+    this.board = this.about('board');
+    this.waiting = new Set();
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  all(query, ...values) {
+    return this.sql.exec(query, ...values).toArray();
+  }
+
+  get(query, ...values) {
+    return this.all(query, ...values)[0];
+  }
+
+  about(k) {
+    return this.get('select v from about where k=?', k)?.v;
+  }
+
+  // the person or agent with this id as they are now; an agent never has more than the person it belongs to
+  who(id) {
+    const p = this.get('select id,key,name,role,kind,tool,of,left from people where id=?', id);
+    const of = p && p.of ? this.who(p.of) : null;
+    if (!p || p.left || (p.of && !of)) {
+      return null;
+    }
+    const role = of ? ROLES[Math.min(ROLES.indexOf(p.role), ROLES.indexOf(of.role))] : p.role;
+    return { id: p.id, key: p.key, name: p.name, role, kind: p.kind, of: p.of || null };
+  }
+
+  async authenticate(keys) {
+    let gone = false;
+    for (const key of keys) {
+      const row = this.get('select person,used from keys where hash=?', await sha256(key));
+      const me = row && this.who(row.person);
+      if (me) {
+        const today = new Date().toISOString().slice(0, 10);
+        if (row.used !== today) {
+          this.sql.exec('update keys set used=? where hash=?', today, await sha256(key));
+        }
+        return me;
+      }
+      gone ||= !!row;
+    }
+    if (gone) {
+      throw new Refusal('removed', 'your access to this board ended');
+    }
+    throw new Refusal('signed_out', 'ask the owner of the board for a link');
+  }
+
+  top() {
+    return this.get('select coalesce(max(seq),0) n from docs').n;
+  }
+
+  homeOf(me) {
+    return `${this.board}.${this.about('edition')}${me.role[0]}`;
+  }
+
+  doc(row) {
+    return { path: row.path, data: row.data && JSON.parse(row.data), version: row.v, updatedAt: row.at, by: row.by };
+  }
+
+  since(n, home, me) {
+    const current = this.homeOf(me);
+    const reset = !!home && home !== current;
+    const from = reset ? 0 : n;
+    const docs = this.all('select path,col,data,v,at,by from docs where seq>? order by seq', from)
+      .filter((r) => !LAZY.includes(r.col) && visible(r.path, me) && (from || r.data))
+      .map((r) => this.doc(r));
+    return { home: current, reset, seq: this.top(), docs };
+  }
+
+  // the documents of one collection or one path, the lazy ones too
+  read(column, value, me) {
+    const rows = this.all(`select path,data,v,at,by from docs where ${column}=? and data is not null`, value);
+    return {
+      home: this.homeOf(me),
+      seq: this.top(),
+      docs: rows.filter((r) => visible(r.path, me)).map((r) => this.doc(r)),
+    };
+  }
+
+  // one operation inside a transaction
+  apply(o, seq, by) {
+    const row = this.get('select data,v from docs where path=?', o.path);
+    const have = !!row && row.data !== null;
+    if (('ifVersion' in o && (!have || row.v !== o.ifVersion)) || (o.strict && have && !('ifVersion' in o))) {
+      throw new Refusal('conflict', `"${o.path}" was changed meanwhile; read it again`);
+    }
+    if (o.op === 'update' && !have) {
+      throw new Refusal('invalid_argument', `there is no "${o.path}" to update`);
+    }
+    if (o.op === 'delete' && !have) {
+      return false;
+    }
+    let data = null;
+    if (o.op !== 'delete') {
+      data = JSON.stringify(o.op === 'update' ? merge(JSON.parse(row.data), o.data) : o.data);
+      if (new TextEncoder().encode(data).length > MAX_DOC) {
+        throw new Refusal('too_large', `"${o.path}" is over ${MAX_DOC / 1024} KiB`);
+      }
+    }
+    this.sql.exec(
+      'insert or replace into docs values(?,?,?,?,?,?,?)',
+      o.path,
+      colOf(o.path),
+      data,
+      (row ? row.v : 0) + 1,
+      new Date().toISOString(),
+      seq,
+      by,
+    );
+    return true;
+  }
+
+  // all of a call or none of it; an object runs one request at a time, so nobody comes in between
+  write(ops, me, key) {
+    checkOps(ops);
+    if (ops.some((o) => !allowed(o, me))) {
+      throw new Refusal('permission_denied', 'you may not write this');
+    }
+    const seq = this.ctx.storage.transactionSync(() => {
+      const done = key && this.get('select seq from writes where person=? and key=?', me.id, key);
+      if (done) {
+        return done.seq;
+      }
+      let n = this.top();
+      for (const o of ops) {
+        if (this.apply(o, n + 1, me.id)) {
+          n++;
+        }
+      }
+      if (key) {
+        this.sql.exec('insert into writes values(?,?,?,?)', me.id, key, n, new Date().toISOString());
+        this.sql.exec('delete from writes where at<?', new Date(Date.now() - 864e5).toISOString());
+      }
+      return n;
+    });
+    this.news();
+    return seq;
+  }
+
+  // tell the open boards and the waiting requests
+  news() {
+    for (const wake of this.waiting) {
+      wake();
+    }
+    for (const socket of this.ctx.getWebSockets()) {
+      this.tell(socket);
+    }
+  }
+
+  tell(socket) {
+    const seen = socket.deserializeAttachment();
+    const me = seen && this.who(seen.person);
+    try {
+      if (!me) {
+        socket.close(4401, 'removed');
+        return;
+      }
+      const news = this.since(seen.seq, seen.home, me);
+      if (news.docs.length || news.reset) {
+        socket.send(JSON.stringify(news));
+        socket.serializeAttachment({ person: me.id, seq: news.seq, home: news.home });
+      }
+    } catch (e) {
+      // the socket is closing
+    }
+  }
+
+  live(url, me) {
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server, [me.id]);
+    const start = this.since(Number(url.searchParams.get('since')) || 0, url.searchParams.get('home'), me);
+    server.serializeAttachment({ person: me.id, seq: start.seq, home: start.home });
+    server.send(JSON.stringify(start));
+    return new Response(null, { status: 101, webSocket: client, headers: { 'x-board': this.board } });
+  }
+
+  async docsRequest(url, me) {
+    const col = url.searchParams.get('col');
+    const one = url.searchParams.get('path');
+    if (col || one) {
+      return this.read(col ? 'col' : 'path', col || one, me);
+    }
+    const n = Number(url.searchParams.get('since')) || 0;
+    const home = url.searchParams.get('home');
+    const seconds = Math.min(25, Number(url.searchParams.get('wait')) || 0);
+    let out = this.since(n, home, me);
+    if (seconds && !out.docs.length && !out.reset) {
+      let wake;
+      const change = new Promise((r) => (wake = r));
+      const timer = setTimeout(wake, seconds * 1000);
+      this.waiting.add(wake);
+      await change;
+      clearTimeout(timer);
+      this.waiting.delete(wake);
+      const still = this.who(me.id);
+      if (!still) {
+        throw new Refusal('removed', 'your access to this board ended');
+      }
+      out = this.since(n, home, still);
+    }
+    return out;
+  }
+
+  async lease({ name, holder, ttlMs, data }, me) {
+    checkPath(name);
+    if (typeof holder !== 'string' || !holder || !allowed({ path: name }, me)) {
+      throw new Refusal('permission_denied', 'you may not take this');
+    }
+    const now = Date.now();
+    const held = this.get('select holder,until from leases where name=?', name);
+    if (held && held.until > now && held.holder !== holder) {
+      return { acquired: false };
+    }
+    const ttl = Math.min(600000, Math.max(1000, Number(ttlMs) || 0));
+    this.sql.exec('insert or replace into leases values(?,?,?)', name, holder, now + ttl);
+    if (isObject(data) && Object.keys(data).length) {
+      const have = this.get('select 1 from docs where path=? and data is not null', name);
+      this.write([{ op: have ? 'update' : 'set', path: name, data }], me);
+    }
+    return { acquired: true };
+  }
+
+  home(me, address) {
+    return {
+      api: 1,
+      version: ABOUT.version,
+      kind: this.env.KIND || 'cloudflare',
+      board: this.board,
+      edition: this.homeOf(me).slice(this.board.length + 1),
+      address,
+      can: ['people', 'agents', 'files', 'copy', 'wait'],
+      maxFile: MAX_FILE,
+      members: this.all("select key,name,left from people where kind='person'").map((m) => ({ ...m, left: !!m.left })),
+      me,
+    };
+  }
+
+  async newKey(person) {
+    const key = 'brd_' + random(32);
+    this.sql.exec('insert into keys values(?,?,?,?)', await sha256(key), person, new Date().toISOString(), '');
+    return key;
+  }
+
+  addPerson({ name, key, role, kind, tool, of }) {
+    const id = (kind === 'agent' ? 'a_' : 'u_') + random(8);
+    this.sql.exec('insert into people values(?,?,?,?,?,?,?,0)', id, key || '', name, role, kind, tool || '', of || '');
+    return id;
+  }
+
+  // the owner of a new home, and a new key for an owner who lost theirs: SETUP holds the hash of a one-time code
+  async setup({ code, name, key }) {
+    const hash = typeof code === 'string' && (await sha256(code));
+    if (!hash || hash !== this.env.SETUP || this.about('setup') === hash) {
+      throw new Refusal('permission_denied', 'this setup code was used, or is not the one of this home');
+    }
+    this.sql.exec('insert or replace into about values(?,?)', 'setup', hash);
+    let owner = this.get("select id from people where role='owner' and kind='person' and not left order by rowid");
+    if (!owner) {
+      const short = String(key || 'owner').slice(0, 20);
+      owner = { id: this.addPerson({ name: cleanName(name), key: short, role: 'owner', kind: 'person' }) };
+    }
+    return { id: owner.id, key: await this.newKey(owner.id) };
+  }
+
+  async addRequest({ name, key, role, kind, tool }, me) {
+    const agent = kind === 'agent';
+    if (me.kind !== 'person' || me.role === 'viewer' || (!agent && me.role !== 'owner')) {
+      throw new Refusal('permission_denied', 'only the owner adds people');
+    }
+    const fallback = agent ? me.role : 'editor';
+    const id = this.addPerson({
+      name: cleanName(name),
+      key: agent ? '' : String(key || '').slice(0, 20),
+      role: ROLES.includes(role) ? role : fallback,
+      kind: agent ? 'agent' : 'person',
+      tool: String(tool || '').slice(0, 30),
+      of: agent ? me.id : '',
+    });
+    return { id, key: await this.newKey(id) };
+  }
+
+  // the owner removes anyone but the last owner; a person removes their own agents
+  remove({ id }, me) {
+    const target = this.get('select id,role,kind,of from people where id=?', String(id));
+    const own = target && target.kind === 'agent' && target.of === me.id;
+    if (me.kind !== 'person' || (me.role !== 'owner' && !own)) {
+      throw new Refusal('permission_denied', 'only the owner removes people');
+    }
+    const owners = this.get("select count(*) n from people where role='owner' and kind='person' and not left").n;
+    if (!target || (target.role === 'owner' && target.kind === 'person' && owners < 2)) {
+      throw new Refusal('invalid_argument', 'there is no such person, or they are the last owner');
+    }
+    this.sql.exec('update people set left=1 where id=? or of=?', target.id, target.id);
+    this.news();
+    return { ok: true };
+  }
+
+  async upload(request, me, id) {
+    if (me.kind !== 'person' || me.role === 'viewer') {
+      throw new Refusal('permission_denied', 'you may not add files');
+    }
+    const tooLarge = new Refusal('too_large', `a file is up to ${MAX_FILE / 1e6} MB`);
+    if (Number(request.headers.get('Content-Length')) > MAX_FILE) {
+      throw tooLarge;
+    }
+    const body = new Uint8Array(await request.arrayBuffer());
+    if (body.length > MAX_FILE) {
+      throw tooLarge;
+    }
+    const type = (request.headers.get('Content-Type') || 'application/octet-stream').slice(0, 100);
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('delete from parts where id=?', id);
+      for (let n = 0; n * CHUNK < body.length || n === 0; n++) {
+        this.sql.exec('insert into parts values(?,?,?)', id, n, body.slice(n * CHUNK, (n + 1) * CHUNK));
+      }
+      this.sql.exec(
+        'insert or replace into files values(?,?,?,?,?)',
+        id,
+        type,
+        body.length,
+        new Date().toISOString(),
+        me.id,
+      );
+    });
+    return { id, contentType: type };
+  }
+
+  blob(id) {
+    const file = this.get('select type,size from files where id=?', id);
+    if (!file) {
+      throw new Refusal('invalid_argument', 'there is no such file', undefined, 404);
+    }
+    const body = new Uint8Array(file.size);
+    let at = 0;
+    for (const part of this.all('select body from parts where id=? order by n', id)) {
+      body.set(new Uint8Array(part.body), at);
+      at += part.body.byteLength;
+    }
+    const shown = SHOWN.test(file.type);
+    return new Response(body, {
+      headers: {
+        'Content-Type': shown ? file.type : 'application/octet-stream',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Cache-Control': 'private, max-age=31536000, immutable',
+        ...(!shown && { 'Content-Disposition': 'attachment' }),
+      },
+    });
+  }
+
+  copy(me) {
+    const rows = this.all('select path,data,v,at,by from docs where data is not null order by path');
+    return {
+      format: 'board-copy',
+      api: 1,
+      board: this.board,
+      docs: rows.filter((r) => visible(r.path, me)).map((r) => this.doc(r)),
+      files: this.all('select id,type,size from files order by id'),
+    };
+  }
+
+  // a copy that was put back starts a new edition: every open board starts over
+  restore({ docs, replace }, me) {
+    if (!Array.isArray(docs)) {
+      throw new Refusal('invalid_argument', '"docs" is a list');
+    }
+    docs.forEach((d) => checkOps([{ op: 'set', path: d && d.path, data: d && d.data }]));
+    this.ctx.storage.transactionSync(() => {
+      if (!replace && this.get('select 1 from docs where data is not null limit 1')) {
+        throw new Refusal('conflict', 'the board has documents; send "replace": true to put the copy in their place');
+      }
+      let seq = this.top();
+      this.sql.exec('delete from docs');
+      for (const d of docs) {
+        this.sql.exec(
+          'insert into docs values(?,?,?,?,?,?,?)',
+          d.path,
+          colOf(d.path),
+          JSON.stringify(d.data),
+          Number(d.version) || 1,
+          String(d.updatedAt || ''),
+          ++seq,
+          String(d.by || me.id),
+        );
+      }
+      this.sql.exec("update about set v=? where k='edition'", random(6));
+    });
+    this.news();
+    return { docs: docs.length };
+  }
+
+  page(me, address) {
+    const data = JSON.stringify(this.home(me, address)).replaceAll('<', '\\u003c');
+    return new Response(
+      BOARD_PAGE.replace('/*BOARD_HOME*/null', () => data),
+      {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Referrer-Policy': 'same-origin',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "frame-ancestors 'none'",
+        },
+      },
+    );
+  }
+
+  async route(request) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const address = request.headers.get('x-address');
+    const method = request.method;
+    if (path === '/api/setup' && method === 'POST') {
+      return json(await this.setup(await request.json()));
+    }
+    const me = await this.authenticate(JSON.parse(request.headers.get('x-keys') || '[]'));
+    if (path === '/' && method === 'GET') {
+      return this.page(me, address);
+    }
+    if (path === '/api/home') {
+      return json(this.home(me, address));
+    }
+    if (path === '/api/docs') {
+      return json(await this.docsRequest(url, me));
+    }
+    if (path === '/api/live') {
+      return this.live(url, me);
+    }
+    if (path.startsWith('/_blob/')) {
+      return this.blob(path.slice(7));
+    }
+    return this.act(request, url, me);
+  }
+
+  async act(request, url, me) {
+    const path = url.pathname;
+    const method = request.method;
+    const body = () => request.json();
+    if (path === '/api/write' && method === 'POST') {
+      const { ops, key } = await body();
+      if (key !== undefined && !/^[A-Za-z0-9_-]{16,128}$/.test(key)) {
+        throw new Refusal('invalid_argument', '"key" is 16 to 128 letters, digits, _ or -');
+      }
+      return json({ seq: this.write(ops, me, key) });
+    }
+    if (path === '/api/lease' && method === 'POST') {
+      return json(await this.lease(await body(), me));
+    }
+    if (path === '/api/files' && method === 'POST') {
+      return json(await this.upload(request, me, random(24)));
+    }
+    if (path === '/api/people') {
+      return this.people(method, body, me);
+    }
+    if (path === '/api/copy' || path.startsWith('/api/files/')) {
+      return this.copies(request, path, me);
+    }
+    throw new Refusal('invalid_argument', 'there is no such address', undefined, 404);
+  }
+
+  async people(method, body, me) {
+    if (method === 'POST') {
+      return json(await this.addRequest(await body(), me));
+    }
+    if (method === 'DELETE') {
+      return json(this.remove(await body(), me));
+    }
+    if (me.kind !== 'person' || me.role !== 'owner') {
+      throw new Refusal('permission_denied', 'only the owner sees the people');
+    }
+    const rows = this.all('select id,key,name,role,kind,tool,of,left from people');
+    return json(rows.map((p) => ({ ...p, left: !!p.left })));
+  }
+
+  async copies(request, path, me) {
+    if (me.kind !== 'person' || me.role !== 'owner') {
+      throw new Refusal('permission_denied', 'copies are for the owner only');
+    }
+    if (path === '/api/copy' && request.method === 'GET') {
+      return json(this.copy(me));
+    }
+    if (path === '/api/copy' && request.method === 'POST') {
+      return json(this.restore(await request.json(), me));
+    }
+    if (request.method === 'PUT' && /^\/api\/files\/[A-Za-z0-9_-]{8,64}$/.test(path)) {
+      return json(await this.upload(request, me, path.slice(11)));
+    }
+    throw new Refusal('invalid_argument', 'there is no such address', undefined, 404);
+  }
+
+  async fetch(request) {
+    let response;
+    try {
+      response = await this.route(request);
+    } catch (e) {
+      response = refuse(e);
+    }
+    if (response.status !== 101) {
+      response = new Response(response.body, response);
+      response.headers.set('x-board', this.board);
+    }
+    return response;
+  }
+
+  webSocketClose(socket) {
+    try {
+      socket.close();
+    } catch (e) {
+      // closed already
+    }
+  }
+}
+
+function cleanName(name) {
+  const clean = String(name || '')
+    .replace(/[\p{Cc}]/gu, ' ')
+    .trim()
+    .slice(0, 60);
+  if (!clean) {
+    throw new Refusal('invalid_argument', 'a name is needed');
+  }
+  return clean;
+}

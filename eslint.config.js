@@ -24,6 +24,20 @@ module.exports = [
     ignores: ['node_modules/', 'plugin/skills/shared-artifact-dashboard/assets/src/'],
   },
   { files: ['**/*.js'], languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals }, rules },
+  // the home of a board: modules for workerd, joined into one worker.js by build_home.py
+  {
+    files: ['plugin/skills/shared-artifact-dashboard/assets/home/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: Object.fromEntries(
+        ['Request', 'Response', 'Headers', 'WebSocketPair', 'WebSocketRequestResponsePair', 'btoa', 'atob'].map((n) => [
+          n,
+          'readonly',
+        ]),
+      ),
+    },
+  },
   // a file of board tests is a list of tests in one function
   { files: ['**/board_tests/*.js'], rules: { 'max-lines-per-function': 'off' } },
 ];

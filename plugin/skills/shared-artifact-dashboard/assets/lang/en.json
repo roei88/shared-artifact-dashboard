@@ -438,6 +438,7 @@
 "restore.done.other": "{n} items restored",
 "restore.changed": "{name} has changed since this comparison was shown, so nothing was restored. Look at the comparison again and choose",
 "restore.failed": "Restore stopped: {why}. Whatever wasn't restored stays as it was",
+"restore.stopped": "{name} was changed by someone while the restore was running, so it stopped there. Restored until then: {n}. Look at the comparison again and choose",
 "project.name": "Project {name}",
 "project.label": "Project",
 "project.pick_tip": "Selected project: {name} ({symbol}). Click to switch, add or edit",

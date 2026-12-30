@@ -1,14 +1,24 @@
   /* what a restore would change: only documents that are missing now or differ in a real field */
   function diffBackup(d){var out=[],newer=0;[['projects',merged('projects')],['releases',merged('releases')],['items',merged('items')]].forEach(function(p){var cur={},old={};p[1].forEach(function(x){cur[x.id]=x});(d[p[0]]||[]).forEach(function(x){old[x.id]=x;var c=cur[x.id];
-        if(!c){out.push({col:p[0],doc:x,gone:true});return}var ch={};Object.keys(Object.assign({},x,c)).forEach(function(k){if(k==='id'||k==='updatedAt'||k==='rank'||k.charAt(0)==='_')return;if(!same(x[k],c[k])&&!(emptyV(x[k])&&emptyV(c[k])))ch[k]=x[k]===undefined?'':x[k]});
+        if(!c){out.push({col:p[0],doc:x,gone:true});return}var ch=fieldsBack(x,c);
         if(Object.keys(ch).length)out.push({col:p[0],doc:x,now:c,ch:ch})});p[1].forEach(function(x){if(!old[x.id])newer++})});return {rows:out,newer:newer}}
+  function fieldsBack(x,c){var ch={};Object.keys(Object.assign({},x,c)).forEach(function(k){if(k==='id'||k==='updatedAt'||k==='rank'||k.charAt(0)==='_')return;if(!alike(x[k],c[k]))ch[k]=x[k]===undefined?'':x[k]});return ch}
+  function alike(a,b){return same(a,b)||(emptyV(a)&&emptyV(b))}
   function emptyV(v){return v==null||v===''||v===false||(Array.isArray(v)&&!v.length)}
-  /* the person chose from what the comparison showed. A chosen row that is no longer that (somebody changed one of its fields, deleted the document, or brought a missing one back) stops the restore before anything is written. A change of theirs that still waits to be saved was in what they saw */
-  async function changedSince(rows){for(var k=0;k<rows.length;k++){var r=rows[k],sn=await withTimeout(db.collection(r.col).doc(r.doc.id).get(),15000),c=sn.exists?sn.data():null,e=(lsGet()[r.col]||{})[r.doc.id];
-      if(r.gone?c:!c||Object.keys(r.ch).some(function(f){var a=c[f],b=r.now[f];return !(same(a,b)||(emptyV(a)&&emptyV(b))||(e&&f in e.d&&same(e.d[f],b)&&known(e,f,a)))}))return r}return null}
-  async function restoreRows(rows,at){var w=await changedSince(rows);if(w)throw {code:'changed',message:T('restore.changed',{name:rowName(w)})};await makeBackup('before');var n=0;for(var k=0;k<rows.length;k++){var r=rows[k],ref=db.collection(r.col).doc(r.doc.id),sn=await withTimeout(ref.get(),15000),part=sn.exists&&!!r.ch,o=part?Object.assign({},r.ch):strip(r.doc);delete o.id;o.updatedAt=stampAfter(sn.exists?sn.data():null);forget(r.col,r.doc.id);
+  /* the person chose from what the comparison showed. A chosen row that is no longer that (somebody changed one of its fields, deleted the document, or brought a missing one back) stops the restore: before anything is written, or right before its own turn.
+     Not a change by somebody: this person's own that still waits to be saved, for it was in what they saw, and what an earlier try of this restore wrote */
+  function rowMoved(r,c){if(r.gone)return !!c&&!(r.tried&&!Object.keys(fieldsBack(r.doc,c)).length);if(!c)return true;var e=(lsGet()[r.col]||{})[r.doc.id];
+    return Object.keys(r.ch).some(function(f){var a=c[f],b=r.now[f];return !(alike(a,b)||(r.tried&&(alike(a,r.ch[f])||same(a,r.tried[f])))||(e&&f in e.d&&same(e.d[f],b)&&known(e,f,a)))})}
+  async function rowNow(r){var sn=await withTimeout(db.collection(r.col).doc(r.doc.id).get(),15000);return sn.exists?sn.data():null}
+  async function restoreRows(rows,at){var n=0,k,r,c;function moved(){return {code:'changed',message:n?T('restore.stopped',{name:rowName(r),n:n}):T('restore.changed',{name:rowName(r)})}}
+    for(k=0;k<rows.length;k++){r=rows[k];if(r.done)n++}
+    for(k=0;k<rows.length;k++){r=rows[k];if(!r.done&&rowMoved(r,await rowNow(r)))throw moved()}
+    await makeBackup('before');
+    for(k=0;k<rows.length;k++){r=rows[k];if(r.done)continue;c=await rowNow(r);if(rowMoved(r,c))throw moved();
+      var ref=db.collection(r.col).doc(r.doc.id),o=r.gone?strip(r.doc):Object.assign({},r.ch);delete o.id;o.updatedAt=stampAfter(c);r.tried=c||{};forget(r.col,r.doc.id);
       /* a document that is still there gets only the fields that were shown */
-      await retry((function(ref,part,o){return function(){return part?ref.update(o):ref.set(o)}})(ref,part,o));logEvent(T('action.from_backup'),r.col,Object.assign({},r.doc),T('restore.from',{at:fmt(at),gone:r.gone?' · '+T('restore.was_deleted'):''}));n++}
+      await retry((function(ref,part,o){return function(){return part?ref.update(o):ref.set(o)}})(ref,!r.gone,o));r.done=true;n++;
+      logEvent(T('action.from_backup'),r.col,Object.assign({},r.doc),T('restore.from',{at:fmt(at),gone:r.gone?' · '+T('restore.was_deleted'):''}))}
     refresh();scheduleMirror();return n}
   function bkMsg(t){var m=$('bk2-msg');if(m)m.textContent=t||''}
   function nItems(n,one){return n===1?(one||T('count.items.one')):T('count.items.other',{n:n})}

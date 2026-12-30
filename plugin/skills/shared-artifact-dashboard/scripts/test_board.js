@@ -1045,6 +1045,49 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(n === 1 && k.includes('the first text') && k.includes('the second text'), '120 a second kept text for the same task does not replace the first ' + JSON.stringify({ n, k }));
   });
 
+  // ---- found by the eighth review ----
+  t('124', {}, async p => {
+    // offline, this person's own change shows at once: that says nothing about what the others did meanwhile
+    await p.until(cards); await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']]);
+    await p.run(() => { window.dispatchEvent(new Event('offline')); const m = window.__m, all = Object.keys(m.store.items).map(id => ({ id, d: id === 's1' ? { ...m.store.items[id].d, note: 'mine' } : m.store.items[id].d })), s = m.snapOf(all); s.metadata = { fromCache: false, hasPendingWrites: true }; m.emit('items', false, s); });
+    await other(p, 's2', { title: 'renamed while away' }, true); await sleep(300); await p.run(() => window.dispatchEvent(new Event('online')));
+    const back = await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']], 8000), seen = await p.until(() => document.querySelector('#items').textContent.includes('renamed while away'), [], 4000);
+    ok(back && seen, '124 a change made while offline does not hide what others did meanwhile ' + JSON.stringify({ back, seen }));
+  });
+  t('124', {}, async p => {
+    // the live connection ends for good while the tasks are being read again
+    await p.until(cards); await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']]);
+    await p.run(async () => { const db = await window.claude.use('db'), old = db.collection; db.collection = c => { const C = old(c); return c !== 'items' ? C : { ...C, get: async () => { const s = await C.get(); await new Promise(ok => setTimeout(ok, 700)); return s; } }; };
+      window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online')); setTimeout(() => { const m = window.__m, l = m.subs.items; m.subs.items = []; l.forEach(x => x.err({ code: 'transform_error' })); }, 200); });
+    await sleep(1400); const early = await p.run(s => document.getElementById('sync').textContent === s, T['sync.ok']); await other(p, 's2', { title: 'renamed by a teammate' });
+    const seen = await p.until(() => document.querySelector('#items').textContent.includes('renamed by a teammate'), [], 8000), back = await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']], 4000);
+    ok(!early && seen && back, '124 a live connection that ends during the reading is opened again before the board says it is connected ' + JSON.stringify({ early, seen, back }));
+  });
+  t('121', {}, async p => {
+    await p.until(cards); await change(p, 'e-note-s2', 'p1\np2'); await saved(p, 's2', 'note', 'p1\np2'); await sleep(1500); await other(p, 's2', { note: 'p1\n\np2' }); await sleep(7000);
+    const v = await val(p, 'items', 's2', 'note'); ok(v === 'p1\n\np2', '121 the first text of an empty note, and a teammate puts an empty line in it a moment later: the text stays once ' + JSON.stringify(v));
+  });
+  for (const [what, from, mine, theirs, want] of [
+    ['adds', 't1\nt2\ndone', 't1\ndone\nt2\ndone', 't1\nt2\ndone\ndone', 't1\ndone\nt2\ndone\ndone'], ['takes out', 't1\ndone\nt2\ndone', 't1\nt2\ndone', 't1\ndone\nt2', 't1\nt2']
+  ]) t('121', { data: { ...data, items: { ...data.items, s2: { ...data.items.s2, note: from } } } }, async p => {
+    // the same line in two places: each person changed another one
+    await p.until(cards); await failing(p, true); await change(p, 'e-note-s2', mine); await sleep(500); await other(p, 's2', { note: theirs }); await sleep(500); await failing(p, false);
+    const both = await saved(p, 's2', 'note', want, 40000); ok(both, '121 each of two people ' + what + ' an equal line in another place: both changes stay ' + JSON.stringify(await val(p, 'items', 's2', 'note')));
+  });
+  t('126', {}, async p => {
+    // a teammate writes to the second row while the first one is being restored
+    await compare(p); await hook(p, 'items', async (real, op, d, id, s2) => { const r = await real(); if (!window.__first) { window.__first = id; const m = window.__m; if (id === 's1') m.store.items.s2 = { v: 9, d: { ...s2, title: 'theirs' } }; else m.store.items.s1.d = { ...m.store.items.s1.d, title: 'theirs' }; } return r; }, data.items.s2);
+    await restore(p); await sleep(1500); const r = await p.run(() => { const s = window.__m.store.items, f = window.__first, o = f === 's1' ? 's2' : 's1'; return { f, first: s[f].d.title, other: s[o].d.title, said: document.getElementById('bk2-msg').textContent }; });
+    ok(r.f && r.first === data.items[r.f].title && r.other === 'theirs' && r.said === T['restore.stopped'].replace('{name}', 'PRJ-' + data.items[r.f === 's1' ? 's2' : 's1'].num + ' ' + (r.f === 's1' ? data.items.s2.title : data.items.s1.title)).replace('{n}', '1'), '126 a teammate changes a task while the restore is running: it stops there, and says how many were restored ' + JSON.stringify(r));
+  });
+  t('126', {}, async p => {
+    // the second row is refused, and the button is pressed again
+    await compare(p); await hook(p, 'items', (real, op, d, id) => { window.__first = window.__first || id; return id !== window.__first && !window.__good ? Promise.reject({ code: 'invalid_argument' }) : real(); });
+    await restore(p); await p.until(() => { const b = document.querySelector('#bk2-diff .danger.solid'); return b && !b.disabled && document.getElementById('bk2-msg').textContent; }, [], 30000); const half = (await state(p)).said; await p.run(() => { window.__good = true; }); await restore(p); await p.until(() => window.__m.store.items.s2, [], 6000); await sleep(1000);
+    const r = await p.run(a => ({ s1: window.__m.store.items.s1.d.title, s2: !!window.__m.store.items.s2, logs: Object.values(window.__m.store.log).filter(x => JSON.stringify(x.d).includes(a)).length, said: document.getElementById('bk2-msg').textContent }), T['action.from_backup']);
+    ok(half && r.s1 === data.items.s1.title && r.s2 && r.logs === 2, '126 a restore that stopped half way goes on when the button is pressed again, and tells each task once ' + JSON.stringify({ half, r }));
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

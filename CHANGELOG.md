@@ -16,7 +16,7 @@ Fixes only. A board that was already built has them after it is built and publis
 - A file that is refused keeps the form of a new task open and says why, instead of making the task without it.
 - `board_write.py` no longer offers a question for a person (`request`) as free work, and does not claim it.
 - `verify_live.py` says MISMATCH when anything that claude.ai's own wrapper is not made of was added around the build.
-- Restoring from a backup writes nothing when a chosen item changed after the comparison was shown.
+- Restoring from a backup writes nothing when a chosen item changed after the comparison was shown, and stops at an item that somebody changes while it runs. After a failure the same button goes on with the rest.
 - What to try when Safari shows "This browser isn't supported" is in `references/pitfalls.md`.
 
 ## 0.1.1 - 2026-12-27

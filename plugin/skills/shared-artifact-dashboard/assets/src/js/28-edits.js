@@ -15,8 +15,10 @@
   function mergeable(k,v){return !!LTEXT[k]||Array.isArray(v)}
   function mergeList(base,mine,theirs){function has(l,x){return l.some(function(y){return same(y,x)})}if(!Array.isArray(base))base=[];if(!Array.isArray(theirs))theirs=[];return theirs.filter(function(x){return !has(base,x)||has(mine,x)}).concat(mine.filter(function(x){return !has(base,x)&&!has(theirs,x)}))}
   /* theirs already holds what this person changed (every line or entry added is there, every one taken out is not): it was written on top of it, and nothing is to be combined */
-  function builtOn(base,mine,theirs){function parts(v){return Array.isArray(v)?v.map(canon):String(v||'').split('\n')}function n(l,x){return l.filter(function(y){return y===x}).length}
-    var B=parts(base),M=parts(mine),H=parts(theirs),moved=true,at=0;
+  function builtOn(base,mine,theirs){function parts(v){return Array.isArray(v)?v.map(canon):lines(v||'')}function n(l,x){return l.filter(function(y){return y===x}).length}
+    var B=parts(base),M=parts(mine),H=parts(theirs),moved=true,at=0,x=hunk(B,M),y=hunk(B,H);
+    /* the text differs from the common start in another place only, and the line that was added or taken out is there more than once: theirs is another one of them */
+    if(!Array.isArray(mine)&&(x.to<y.from||y.to<x.from)&&B.some(function(l){return n(M,l)&&n(M,l)!==n(B,l)}))return false;
     if(!B.concat(M).every(function(x){var m=n(M,x),d=m-n(B,x);if(d)moved=false;return !d||(d>0?n(H,x)>=m:n(H,x)<=m)}))return false;
     /* only the order was changed: theirs has to follow it */
     if(moved)H.forEach(function(x){if(x===M[at])at++});return !moved||at===M.length}

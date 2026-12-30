@@ -56,7 +56,7 @@ The look "fields" asks Google Fonts for Assistant and Secular One; "editor" uses
 
 ## Backups
 
-Once a day, by whichever page is open first, only if something changed. 14 daily and 8 weekly copies, plus manual ones, compressed next to the data. The parts are saved first and the entry that names them last; when that fails, the parts are removed. Restore shows what would change first, and reads the chosen documents again before it writes: if one is no longer what was shown, nothing is written. They live in the same artifact, so deleting the artifact deletes them: export a file now and then.
+Once a day, by whichever page is open first, only if something changed. 14 daily and 8 weekly copies, plus manual ones, compressed next to the data. The parts are saved first and the entry that names them last; when that fails, the parts are removed. Restore shows what would change first, and reads the chosen documents again before it writes: if one is no longer what was shown, nothing is written. Each is read once more right before its own turn: a change made while the restore runs stops it there, and the page says how many were restored. After a failure the same button goes on with the rest. They live in the same artifact, so deleting the artifact deletes them: export a file now and then.
 
 ## Tour
 

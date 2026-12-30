@@ -1,14 +1,21 @@
 """Check a whole board's data against the board's own rules.
 
-    py validate_data.py <board.config.json> <items.jsonl> <log.jsonl> <releases.jsonl> [projects.jsonl] [--src <your copy of assets/src>]
+    py validate_data.py <board.config.json> <items.jsonl> <log.jsonl> <releases.jsonl> [projects.jsonl] [--src <your
+    copy of assets/src>]
 
-Errors (exit 1): a value the board does not know, a missing release, a number used twice, a time in the future or of a wrong form.
+Errors (exit 1): a value the board does not know, a missing release, a number used twice, a time in the future or of a
+wrong form.
 A "blockedBy" that is not a list of ids, names a task of another project, or makes a task wait for itself.
-Warnings: a "blockedBy" that names a task that is not there (it was deleted, or a key was written instead of an id); past log entries stamped later than the server received them (the count only; history is not rewritten).
+Warnings: a "blockedBy" that names a task that is not there (it was deleted, or a key was written instead of an id);
+past log entries stamped later than the server received them (the count only; history is not rewritten).
 Tasks of other projects on the same board are checked for values but not for owner names of this config.
 """
 
-import argparse, datetime as dt, re, sys
+import argparse
+import datetime as dt
+import re
+import sys
+
 from board_config import enums, load_config, load_docs, use_source
 from board_write import parse, waits_for
 

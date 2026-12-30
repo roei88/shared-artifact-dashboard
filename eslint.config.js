@@ -5,7 +5,7 @@ const rules = {
   curly: ['error', 'all'],
   'one-var': ['error', 'never'],
   'no-undef': 'error',
-  'no-unused-vars': ['error', { caughtErrors: 'none' }],
+  'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
   'no-redeclare': 'error',
   'no-shadow': 'error',
   'no-nested-ternary': 'error',
@@ -15,11 +15,18 @@ const rules = {
 // Node, and the browser for what the tests run inside the page
 const names = `require module exports __dirname process console Buffer setTimeout clearTimeout setInterval clearInterval
   URL WebSocket fetch window document localStorage sessionStorage history location navigator innerWidth innerHeight
-  matchMedia getComputedStyle Event KeyboardEvent MouseEvent FocusEvent InputEvent File Blob DataTransfer`;
+  matchMedia getComputedStyle Event KeyboardEvent MouseEvent FocusEvent InputEvent File Blob DataTransfer crypto`;
 const globals = Object.fromEntries(names.split(/\s+/).map((name) => [name, 'readonly']));
 
 module.exports = [
-  { ignores: ['node_modules/', 'plugin/skills/shared-artifact-dashboard/assets/src/'] },
+  {
+    ignores: [
+      'node_modules/',
+      'plugin/skills/shared-artifact-dashboard/assets/src/',
+      // until its tests are files by subject
+      'plugin/skills/shared-artifact-dashboard/scripts/test_board.js',
+    ],
+  },
   { files: ['**/*.js'], languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals }, rules },
 ];
 module.exports.rules = rules;

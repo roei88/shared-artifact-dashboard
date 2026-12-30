@@ -5,13 +5,18 @@
 .github/workflows/pages.yml runs this and puts the result online. Nothing that is built is kept in the repository.
 """
 
-import base64, hashlib, json, sys
+import base64
+import hashlib
+import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "plugin" / "skills" / "shared-artifact-dashboard"
 sys.path.insert(0, str(SKILL / "scripts"))
-import board_config, build_board, make_demo  # noqa: E402
+import board_config  # noqa: E402
+import build_board  # noqa: E402
+import make_demo  # noqa: E402
 
 HEAD = (
     '<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'

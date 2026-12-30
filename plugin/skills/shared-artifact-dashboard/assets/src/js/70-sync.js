@@ -23,8 +23,8 @@ async function sendDiag() {
   }
 }
 function copyDiag() {
-  var t = JSON.stringify(diagData(), null, 1),
-    m = $('diag-msg');
+  var t = JSON.stringify(diagData(), null, 1);
+  var m = $('diag-msg');
   try {
     navigator.clipboard.writeText(t).then(
       function () {
@@ -40,10 +40,10 @@ function copyDiag() {
 }
 /* sync alert: a persistent, non-blocking banner (role=alert) when no confirmed data has arrived for a full minute of visible time.
      Quiet time is not an error: once confirmed, the board stays "fresh" until a subscription actually fails. */
-var SYNC_ALERT_MS = 60000,
-  syncBad = 0,
-  syncAlertOff = false,
-  syncTimer = null;
+var SYNC_ALERT_MS = 60000;
+var syncBad = 0;
+var syncAlertOff = false;
+var syncTimer = null;
 function syncOk() {
   return !!(liveFresh.items && liveFresh.releases);
 }
@@ -53,32 +53,44 @@ function cacheAtText() {
 function syncTick() {
   if (++flushTicks >= 15) {
     flushTicks = 0;
-    if (syncOk()) flushLocal('periodic');
+    if (syncOk()) {
+      flushLocal('periodic');
+    }
   }
   if (syncOk()) {
-    if (syncBad >= SYNC_ALERT_MS) step('live data confirmed after ' + Math.round(syncBad / 1000) + 's');
+    if (syncBad >= SYNC_ALERT_MS) {
+      step('live data confirmed after ' + Math.round(syncBad / 1000) + 's');
+    }
     syncBad = 0;
     syncAlertOff = false;
     hideSyncAlert(true);
     return;
   }
-  if (document.visibilityState === 'hidden') return;
+  if (document.visibilityState === 'hidden') {
+    return;
+  }
   syncBad += 2000;
-  if (syncBad >= 10000) showStale('no confirmed data for ' + Math.round(syncBad / 1000) + 's');
-  if (syncBad >= SYNC_ALERT_MS && !syncAlertOff) showSyncAlert();
+  if (syncBad >= 10000) {
+    showStale('no confirmed data for ' + Math.round(syncBad / 1000) + 's');
+  }
+  if (syncBad >= SYNC_ALERT_MS && !syncAlertOff) {
+    showSyncAlert();
+  }
 }
 function showSyncAlert() {
   var a = $('sync-alert');
-  if (!a || !a.hidden) return;
+  if (!a || !a.hidden) {
+    return;
+  }
   a.textContent = '';
   var off = navigator.onLine === false;
   a.appendChild(el('b', null, off ? T('alert.offline') : T('alert.stale')));
   a.appendChild(
     el('span', null, T('alert.text', { copy: cacheAtText() ? T('alert.copy', { at: cacheAtText() }) + ' ' : '' })),
   );
-  var row = el('div', 'sa-act'),
-    d = el('button', null, T('tab.diag')),
-    c = el('button', null, T('alert.ok'));
+  var row = el('div', 'sa-act');
+  var d = el('button', null, T('tab.diag'));
+  var c = el('button', null, T('alert.ok'));
   tap(d, function () {
     var t = $('tt-diag');
     if (t) {
@@ -102,7 +114,9 @@ function showSyncAlert() {
 }
 function hideSyncAlert(recovered) {
   var a = $('sync-alert');
-  if (!a || a.hidden) return;
+  if (!a || a.hidden) {
+    return;
+  }
   a.hidden = true;
   a.textContent = '';
   if (recovered) {
@@ -113,31 +127,38 @@ function hideSyncAlert(recovered) {
 /* outbox: edits that never reached the database (a failed or lost write) stay in this browser's local copy.
      Resend them once live data is confirmed: item/version updates only if the database still holds the version they were
      based on (never overwrite someone else's newer change), log entries by id (idempotent). Fresh edits get 20s to land first. */
-var flushBusy = false,
-  flushDue = null,
-  flushTicks = 0;
+var flushBusy = false;
+var flushDue = null;
+var flushTicks = 0;
 function pendingWrites() {
-  var l = lsGet(),
-    out = [],
-    t = Date.now();
+  var l = lsGet();
+  var out = [];
+  var t = Date.now();
   ['projects', 'releases', 'items', 'log'].forEach(function (col) {
-    if (!liveFresh[col]) return;
+    if (!liveFresh[col]) {
+      return;
+    }
     var base = {};
     (live[col] || []).forEach(function (d) {
       base[d.id] = d;
     });
     var m = l[col] || {};
     Object.keys(m).forEach(function (id) {
-      var e = m[id],
-        cur = base[id];
-      if (t - (e.t || 0) < 20000 || stuck[col + '/' + id] || deleting(col, id)) return;
+      var e = m[id];
+      var cur = base[id];
+      if (t - (e.t || 0) < 20000 || stuck[col + '/' + id] || deleting(col, id)) {
+        return;
+      }
       if (!cur) {
-        if (e.n && !e.in && !e.s['*'])
+        if (e.n && !e.in && !e.s['*']) {
           out.push({ col: col, id: id, data: Object.assign({}, e.d), set: true, upto: lastHeld(e) });
+        }
         return;
       }
       var d = unsaved(e, cur);
-      if (Object.keys(d).length) out.push({ col: col, id: id, data: d, upto: lastHeld(e) });
+      if (Object.keys(d).length) {
+        out.push({ col: col, id: id, data: d, upto: lastHeld(e) });
+      }
     });
   });
   return out;
@@ -146,9 +167,14 @@ function pendingWrites() {
 function unsaved(e, cur) {
   var d = {};
   Object.keys(e.d).forEach(function (k) {
-    if (k === 'updatedAt' || e.s[k] || same(cur[k], e.d[k])) return;
-    if (known(e, k, cur[k])) d[k] = e.d[k];
-    else if (mergeable(k, e.d[k])) d[k] = mergeField(e, k, cur[k]);
+    if (k === 'updatedAt' || e.s[k] || same(cur[k], e.d[k])) {
+      return;
+    }
+    if (known(e, k, cur[k])) {
+      d[k] = e.d[k];
+    } else if (mergeable(k, e.d[k])) {
+      d[k] = mergeField(e, k, cur[k]);
+    }
   });
   return d;
 }
@@ -162,11 +188,15 @@ function scheduleFlush(why, ms) {
   );
 }
 async function resend(w) {
-  var ref = db.collection(w.col).doc(w.id),
-    e = (lsGet()[w.col] || {})[w.id];
-  if (!e) return false;
+  var ref = db.collection(w.col).doc(w.id);
+  var e = (lsGet()[w.col] || {})[w.id];
+  if (!e) {
+    return false;
+  }
   if (w.set) {
-    if (e.s['*']) return false;
+    if (e.s['*']) {
+      return false;
+    }
     w.data = Object.assign({}, e.d);
     delete w.data.id;
     w.upto = lastHeld(e);
@@ -174,24 +204,34 @@ async function resend(w) {
   } else {
     var sn = await withTimeout(ref.get(), 15000);
     e = (lsGet()[w.col] || {})[w.id];
-    if (!e || !sn.exists || deleting(w.col, w.id)) return false;
-    var cur = sn.data(),
-      d = unsaved(e, cur);
-    if (!Object.keys(d).length) return false;
+    if (!e || !sn.exists || deleting(w.col, w.id)) {
+      return false;
+    }
+    var cur = sn.data();
+    var d = unsaved(e, cur);
+    if (!Object.keys(d).length) {
+      return false;
+    }
     w.upto = lastHeld(e);
     w.data = d;
     remember(w.col, w.id, d, cur);
     readNow(w.col, w.id, cur, Object.keys(d));
-    if (!(Object.keys(d).length === 1 && 'rank' in d)) d.updatedAt = stampAfter(cur);
+    if (!(Object.keys(d).length === 1 && 'rank' in d)) {
+      d.updatedAt = stampAfter(cur);
+    }
     await withTimeout(ref.update(d), 15000);
   }
   acked(w.col, w.id, w.data, w.upto);
   return true;
 }
 async function flushLocal(why) {
-  if (flushBusy || !db || !canWrite) return;
+  if (flushBusy || !db || !canWrite) {
+    return;
+  }
   var p = pendingWrites();
-  if (!p.length) return;
+  if (!p.length) {
+    return;
+  }
   flushBusy = true;
   step('resending ' + p.length + ' unsaved change(s) (' + why + ')');
   var done = 0;
@@ -199,7 +239,9 @@ async function flushLocal(why) {
   for (var i = 0; i < p.length; i++) {
     var w = p[i];
     try {
-      if (await inOrder(w.col + '/' + w.id, resend.bind(null, w))) done++;
+      if (await inOrder(w.col + '/' + w.id, resend.bind(null, w))) {
+        done++;
+      }
     } catch (er) {
       step('resend ' + w.col + ' ' + w.id + ' failed: ' + saveFailed(w.col, w.id, er));
       refused(w.col, w.id, w.data, w.upto);
@@ -207,22 +249,28 @@ async function flushLocal(why) {
   }
   flushBusy = false;
   step('resent ' + done + '/' + p.length);
-  if (done) toast(T('alert.resent', { n: done }), 4000);
+  if (done) {
+    toast(T('alert.resent', { n: done }), 4000);
+  }
 }
 var bkDue = null;
 function applySnap(col, s) {
   var fc = !!(s.metadata && s.metadata.fromCache);
   var sn = (snapN[col] = snapN[col] || { saved: 0, confirmed: 0, last: '' });
-  if (fc) sn.saved++;
-  else if (liveFresh[col] || !s.metadata || !s.metadata.hasPendingWrites) {
+  if (fc) {
+    sn.saved++;
+  } else if (liveFresh[col] || !s.metadata || !s.metadata.hasPendingWrites) {
     sn.confirmed++;
     sn.last = new Date().toISOString().slice(11, 19);
   }
-  if (fc && !s.docs.length) return; /* an unconfirmed empty answer says nothing */
-  if (fc && (liveFresh[col] || sn.confirmed))
-    return; /* confirmed data is newer than any saved copy, also after the connection dropped */
-  var first = !live[col],
-    docs;
+  if (fc && !s.docs.length) {
+    return;
+  } /* an unconfirmed empty answer says nothing */
+  if (fc && (liveFresh[col] || sn.confirmed)) {
+    return;
+  } /* confirmed data is newer than any saved copy, also after the connection dropped */
+  var first = !live[col];
+  var docs;
   try {
     docs = s.docs.map(function (d) {
       var o = Object.assign({}, d.data() || {});
@@ -237,18 +285,29 @@ function applySnap(col, s) {
   livePending[col] = !!(s.metadata && s.metadata.hasPendingWrites);
   /* confirmed: not by this page's own change that is still on its way, not by a reading while nobody's changes arrive, and not by an answer that was on its way when the network went */
   liveFresh[col] = !fc && !(Date.now() - netGone < 3000) && !subDead[col] && (!livePending[col] || !!liveFresh[col]);
-  if (first || !fc) step('live ' + col + ': ' + live[col].length + (fc ? ' (saved copy)' : ''));
+  if (first || !fc) {
+    step('live ' + col + ': ' + live[col].length + (fc ? ' (saved copy)' : ''));
+  }
   if (col === 'items' && loadNote) {
     loadNote = false;
     setStatus(null);
   }
-  if (!fc) migrateLocal();
-  if (first) refresh();
-  else scheduleRefresh();
-  if (first) afterFirst();
+  if (!fc) {
+    migrateLocal();
+  }
+  if (first) {
+    refresh();
+  } else {
+    scheduleRefresh();
+  }
+  if (first) {
+    afterFirst();
+  }
   updateSyncState();
   if (!fc) {
-    if (col === 'items') settleTwins();
+    if (col === 'items') {
+      settleTwins();
+    }
     scheduleFlush('confirmed data');
     saveCache();
     clearTimeout(bkDue);
@@ -291,10 +350,10 @@ async function load() {
   clearInterval(syncTimer);
   syncTimer = setInterval(syncTick, 2000);
 }
-var subN = {},
-  subTimer = {},
-  subDead = {},
-  FINAL = /^(invalid_argument|revoked|not_granted|capability_|transform_error)/;
+var subN = {};
+var subTimer = {};
+var subDead = {};
+var FINAL = /^(invalid_argument|revoked|not_granted|capability_|transform_error)/;
 function sub(col, n) {
   subN[col] = n;
   subDead[col] = 0;
@@ -302,13 +361,17 @@ function sub(col, n) {
   subTimer[col] = null;
   try {
     db.collection(col).onSnapshot(function (s) {
-      if (!(s.metadata && s.metadata.fromCache)) subN[col] = 0;
+      if (!(s.metadata && s.metadata.fromCache)) {
+        subN[col] = 0;
+      }
       applySnap(col, s);
       /* it began with this page's own change, and perhaps nothing follows: ask */
       if (!(s.metadata && s.metadata.fromCache) && !liveFresh[col]) {
         clearTimeout(reTimer[col]);
         reTimer[col] = setTimeout(function () {
-          if (!liveFresh[col]) reread(col, 0);
+          if (!liveFresh[col]) {
+            reread(col, 0);
+          }
         }, 2000);
       }
     }, ended);
@@ -318,12 +381,14 @@ function sub(col, n) {
   function ended(e) {
     var c = (e && e.code) || 'error';
     step('live ' + col + ' error: ' + c);
-    if (c === 'revoked') dropCache();
+    if (c === 'revoked') {
+      dropCache();
+    }
     liveFresh[col] = false;
     subDead[col] = 1;
     if (!FINAL.test(c)) {
-      var k = subN[col] || 0,
-        d = Math.min(30000, 2000 * Math.pow(2, k)) + Math.floor(Math.random() * 1000);
+      var k = subN[col] || 0;
+      var d = Math.min(30000, 2000 * Math.pow(2, k)) + Math.floor(Math.random() * 1000);
       clearTimeout(subTimer[col]);
       subTimer[col] = setTimeout(function () {
         subTimer[col] = null;
@@ -345,16 +410,20 @@ function resubNow(why) {
   });
 }
 document.addEventListener('visibilitychange', function () {
-  if (document.visibilityState === 'visible') resubNow('tab visible');
+  if (document.visibilityState === 'visible') {
+    resubNow('tab visible');
+  }
 });
 /* claude.ai may say nothing while the network is gone (its contract), so the device is asked: offline, what is shown is a saved copy; back online, each collection is read until the answer is confirmed. For one that was never confirmed, perhaps too large to read whole, ten saved copies are enough */
 /* netGone: when the event said the network is gone. For 3 seconds an answer can still be one that was on its way; what the subscription brings later is real, also on a device that says "offline" although it is connected.
      drops: an answer to a reading that was asked before the last drop is shown at most as a saved copy */
-var reTimer = {},
-  netGone = 0,
-  drops = 0;
+var reTimer = {};
+var netGone = 0;
+var drops = 0;
 function answered(col, s, d) {
-  if (!liveFresh[col]) applySnap(col, d === drops ? s : { docs: s.docs, metadata: { fromCache: true } });
+  if (!liveFresh[col]) {
+    applySnap(col, d === drops ? s : { docs: s.docs, metadata: { fromCache: true } });
+  }
 }
 function reread(col, n, cached) {
   clearTimeout(reTimer[col]);
@@ -367,7 +436,9 @@ function reread(col, n, cached) {
       clearTimeout(reTimer[col]);
       reTimer[col] = setTimeout(
         function () {
-          if (!liveFresh[col]) reread(col, n + 1, cached);
+          if (!liveFresh[col]) {
+            reread(col, n + 1, cached);
+          }
         },
         navigator.onLine === false ? 30000 : Math.min(30000, 2000 * (n + 1)),
       );
@@ -377,26 +448,36 @@ function reread(col, n, cached) {
   withTimeout(db.collection(col).get(), 15000).then(
     function (s) {
       answered(col, s, asked);
-      if (asked !== drops) return;
-      if ((cached = (cached || 0) + 1) < 10 || (snapN[col] || {}).confirmed) again();
+      if (asked !== drops) {
+        return;
+      }
+      if ((cached = (cached || 0) + 1) < 10 || (snapN[col] || {}).confirmed) {
+        again();
+      }
     },
     function (e) {
       var c = (e && e.code) || 'error';
       step('get ' + col + ': ' + c);
-      if (asked === drops && !FINAL.test(c)) again();
+      if (asked === drops && !FINAL.test(c)) {
+        again();
+      }
     },
   );
 }
 window.addEventListener('offline', function () {
   netGone = Date.now();
   drops++;
-  if (!syncTimer) return; /* never loaded: the page already says why */
+  if (!syncTimer) {
+    return;
+  } /* never loaded: the page already says why */
   ['items', 'releases', 'log', 'projects'].forEach(function (col) {
     liveFresh[col] = false;
     /* some devices say so although they are connected: a confirmed answer tells. Without a network there is none */
     clearTimeout(reTimer[col]);
     reTimer[col] = setTimeout(function () {
-      if (!liveFresh[col]) reread(col, 0);
+      if (!liveFresh[col]) {
+        reread(col, 0);
+      }
     }, 10000);
   });
   showStale('the device is offline');
@@ -404,10 +485,11 @@ window.addEventListener('offline', function () {
 window.addEventListener('online', function () {
   netGone = 0;
   resubNow('back online');
-  if (syncTimer)
+  if (syncTimer) {
     ['items', 'releases', 'log', 'projects'].forEach(function (col) {
       reread(col, 0);
     });
+  }
 });
 (function () {
   var a = el('div', 'sync-alert');
@@ -420,28 +502,30 @@ window.addEventListener('online', function () {
 tap($('diag-send'), sendDiag);
 tap($('diag-copy'), copyDiag);
 /* a new version of the page reloads it for everyone who has it open: what this person was looking at and typing comes back */
-var pendUi = null,
-  started = false,
-  FORM = [
-    'f-type',
-    'f-sev',
-    'f-owner',
-    'f-title',
-    'f-desc',
-    'f-pkg',
-    'f-screen',
-    'f-device',
-    'f-source',
-    'f-rep',
-    'f-due',
-    'f-labels',
-  ];
+var pendUi = null;
+var started = false;
+var FORM = [
+  'f-type',
+  'f-sev',
+  'f-owner',
+  'f-title',
+  'f-desc',
+  'f-pkg',
+  'f-screen',
+  'f-device',
+  'f-source',
+  'f-rep',
+  'f-due',
+  'f-labels',
+];
 function uiState() {
-  var sc = {},
-    cb = $('createbox'),
-    f = null;
+  var sc = {};
+  var cb = $('createbox');
+  var f = null;
   Array.prototype.forEach.call(document.querySelectorAll('#items .col-b'), function (b) {
-    if (b.scrollTop) sc[b.dataset.col] = b.scrollTop;
+    if (b.scrollTop) {
+      sc[b.dataset.col] = b.scrollTop;
+    }
   });
   if (cb && !cb.hidden) {
     f = { rel: $('f-rel').value, v: {} };
@@ -469,15 +553,22 @@ function uiState() {
   };
 }
 function restoreUi(d) {
-  if (!d || d.v !== 1) return;
-  if (d.selRel) selRel = d.selRel;
-  if (/^(open|review|done|all|archive)$/.test(d.filter || '')) filter = d.filter;
+  if (!d || d.v !== 1) {
+    return;
+  }
+  if (d.selRel) {
+    selRel = d.selRel;
+  }
+  if (/^(open|review|done|all|archive)$/.test(d.filter || '')) {
+    filter = d.filter;
+  }
   special = d.special || '';
   typeFilter = TYPE[d.type] ? d.type : '';
-  if (d.xf)
+  if (d.xf) {
     ['own', 'sev', 'pkg', 'src'].forEach(function (k) {
       xf[k] = String(d.xf[k] || '');
     });
+  }
   if (d.query) {
     query = String(d.query);
     $('q').value = query;
@@ -486,19 +577,25 @@ function restoreUi(d) {
     openDetails[k] = true;
   });
   window.__ciUnf = Object.assign({}, d.unf);
-  if (/^(items|inbox|log|tools|diag|set)$/.test(d.tt || '')) setTasksTab(d.tt);
+  if (/^(items|inbox|log|tools|diag|set)$/.test(d.tt || '')) {
+    setTasksTab(d.tt);
+  }
   pendUi = d;
   step('view restored after a page update');
 }
 function afterFirst() {
-  if (!pendUi || !live.items || !live.releases) return;
+  if (!pendUi || !live.items || !live.releases) {
+    return;
+  }
   var d = pendUi;
   pendUi = null;
   if (d.form) {
     $('createbox').hidden = false;
     fillSelect($('f-rel'), relMap(), d.form.rel || newTaskRel());
     FORM.forEach(function (k) {
-      if (d.form.v && d.form.v[k] != null) $(k).value = d.form.v[k];
+      if (d.form.v && d.form.v[k] != null) {
+        $(k).value = d.form.v[k];
+      }
     });
   }
   if (
@@ -513,12 +610,16 @@ function afterFirst() {
   /* last: the open form makes the columns shorter, and an earlier scroll is cut to the old height */
   Object.keys(d.cols || {}).forEach(function (k) {
     var b = document.querySelector('#items .col-b[data-col="' + k + '"]');
-    if (b) b.scrollTop = d.cols[k];
+    if (b) {
+      b.scrollTop = d.cols[k];
+    }
   });
 }
 /* what came along with a change of language goes before what claude.ai hands over, which can be empty or older */
 async function start(d) {
-  if (started) return;
+  if (started) {
+    return;
+  }
   started = true;
   restoreUi(CAME ? CAME.ui : d);
   if (CACHE.items.length) {
@@ -529,7 +630,9 @@ async function start(d) {
   step('device copy: ' + CACHE.items.length + ' items' + (CACHE.at ? ', at ' + CACHE.at : ''));
   if (!window.claude || !window.claude.use) {
     step('no window.claude');
-    if (!cacheShown) setStatus(T('load.no_database'), T('load.no_database_hint'));
+    if (!cacheShown) {
+      setStatus(T('load.no_database'), T('load.no_database_hint'));
+    }
     return;
   }
   canWrite = true;
@@ -538,8 +641,11 @@ async function start(d) {
   if (!db) {
     noDb = true;
     canWrite = false;
-    if (!cacheShown) setStatus(T('load.no_access'), T('load.no_access_hint'));
-    else setSync(T('load.view_copy', { at: cacheAtText() }));
+    if (!cacheShown) {
+      setStatus(T('load.no_access'), T('load.no_access_hint'));
+    } else {
+      setSync(T('load.view_copy', { at: cacheAtText() }));
+    }
     return;
   }
   try {
@@ -548,16 +654,18 @@ async function start(d) {
     perms = null;
   }
   load();
-  window.claude.use('downloads').then(function (d) {
-    downloadsApi = d;
-    step('use downloads: ' + (d ? 'ok' : 'null'));
+  window.claude.use('downloads').then(function (api) {
+    downloadsApi = api;
+    step('use downloads: ' + (api ? 'ok' : 'null'));
   });
   window.claude.use('assets').then(function (a) {
     assets = a;
     step('use assets: ' + (a ? 'ok' : 'null'));
-    if (!a || !a.list) return;
+    if (!a || !a.list) {
+      return;
+    }
     try {
-      if (document.hasStorageAccess)
+      if (document.hasStorageAccess) {
         document.hasStorageAccess().then(
           function (v) {
             step('storage access at load: ' + v);
@@ -566,19 +674,25 @@ async function start(d) {
             step('storage access at load: error');
           },
         );
-      else step('storage access at load: n/a');
+      } else {
+        step('storage access at load: n/a');
+      }
     } catch (e) {}
     a.list().then(
       function (r) {
-        var n = 0,
-          diff = 0,
-          form = '';
+        var n = 0;
+        var diff = 0;
+        var form = '';
         ((r && r.assets) || []).forEach(function (x) {
           if (x && x.id && x.url) {
             assetUrl[x.id] = x.url;
             n++;
-            if (x.url !== '/_blob/' + x.id) diff++;
-            if (!form) form = String(x.url).split(x.id).join('<id>').slice(0, 120);
+            if (x.url !== '/_blob/' + x.id) {
+              diff++;
+            }
+            if (!form) {
+              form = String(x.url).split(x.id).join('<id>').slice(0, 120);
+            }
           }
         });
         step('assets list: ' + n + ' urls (' + diff + ' differ from /_blob/<id>), form ' + form);
@@ -595,15 +709,20 @@ async function start(d) {
   });
   startMirror();
   window.claude.use('user').then(async function (u) {
-    if (!u) return;
+    if (!u) {
+      return;
+    }
     try {
       myId = await u.id();
     } catch (e) {}
     if (!meKey()) {
       var k = '';
       try {
-        if (await u.isOwner()) k = CONFIG.ownerKey;
-        else k = USER_IDS[myId] || '';
+        if (await u.isOwner()) {
+          k = CONFIG.ownerKey;
+        } else {
+          k = USER_IDS[myId] || '';
+        }
       } catch (e) {}
       if (k) {
         saveSetting('me', k);
@@ -641,5 +760,7 @@ async function start(d) {
     setTimeout(function () {
       start();
     }, 4000);
-  } else start(h && h.data);
+  } else {
+    start(h && h.data);
+  }
 })();

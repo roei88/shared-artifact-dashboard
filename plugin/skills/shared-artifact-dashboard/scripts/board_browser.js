@@ -1,9 +1,9 @@
 // Opens a built board in Chrome with a pretend database, for test_board.js and measure_layout.js. No packages to install:
 // Node 22+ and an installed Chrome, Edge or Chromium (set CHROME=<path> if it is not found). Nothing leaves this computer.
 const { spawn } = require('child_process');
-const fs = require('fs'),
-  os = require('os'),
-  path = require('path');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { pathToFileURL } = require('url');
 
 // A missing tool is one line that says what to do, not a stack trace.
@@ -11,8 +11,9 @@ const need = (msg) => {
   console.error(msg);
   process.exit(1);
 };
-if (typeof WebSocket !== 'function')
+if (typeof WebSocket !== 'function') {
   need('Node 22 or newer is needed, this is ' + process.version + ': install a newer Node and run again');
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wrap = (h) =>
@@ -25,9 +26,13 @@ function loadData(dir) {
   for (const col of ['items', 'releases', 'log', 'projects']) {
     out[col] = {};
     const d = path.join(dir, col);
-    if (fs.existsSync(d))
-      for (const f of fs.readdirSync(d))
-        if (f.endsWith('.json')) out[col][f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'));
+    if (fs.existsSync(d)) {
+      for (const f of fs.readdirSync(d)) {
+        if (f.endsWith('.json')) {
+          out[col][f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'));
+        }
+      }
+    }
   }
   return out;
 }
@@ -35,13 +40,18 @@ function loadData(dir) {
 // Runs in the page before its own code. window.__m is the test's handle on the pretend platform.
 function mock(data, opt) {
   // the tour opens by itself on a first visit and would lie over what a test clicks; open({ tour: true }) lets it
-  if (!opt.tour && opt.tourKey)
+  if (!opt.tour && opt.tourKey) {
     try {
       localStorage.setItem(opt.tourKey, 'test');
     } catch (e) {}
+  }
   const m = (window.__m = { store: {}, writes: [], subs: {}, subCount: 0, failWrites: false, mute: !!opt.mute });
   const col = (c) => m.store[c] || (m.store[c] = {});
-  for (const c in data) for (const id in data[c]) col(c)[id] = { v: 1, d: data[c][id] };
+  for (const c in data) {
+    for (const id in data[c]) {
+      col(c)[id] = { v: 1, d: data[c][id] };
+    }
+  }
   const freeze = (o) => {
     if (o && typeof o === 'object') {
       Object.values(o).forEach(freeze);
@@ -58,7 +68,9 @@ function mock(data, opt) {
     return { docs, size: docs.length, metadata: { fromCache: !!fromCache, hasPendingWrites: false } };
   };
   m.emit = (c, fromCache, s) => {
-    if (m.mute) return;
+    if (m.mute) {
+      return;
+    }
     (m.subs[c] || []).slice().forEach((x) => x.fn(s || snap(c, fromCache)));
   };
   m.snapOf = (docs, fromCache) => ({
@@ -76,13 +88,15 @@ function mock(data, opt) {
   };
   m.apply = (ops) => {
     ops.forEach((o) => {
-      const [c, id] = o.path.split('/'),
-        cur = col(c)[id]; // the rules of db_write
-      if (cur ? o.ifVersion !== cur.v : o.op === 'update' || o.ifVersion) throw new Error('conflict ' + o.path);
+      const [c, id] = o.path.split('/');
+      const cur = col(c)[id]; // the rules of db_write
+      if (cur ? o.ifVersion !== cur.v : o.op === 'update' || o.ifVersion) {
+        throw new Error('conflict ' + o.path);
+      }
     });
     ops.forEach((o) => {
-      const [c, id] = o.path.split('/'),
-        cur = col(c)[id];
+      const [c, id] = o.path.split('/');
+      const cur = col(c)[id];
       col(c)[id] = { v: (cur ? cur.v : 0) + 1, d: o.op === 'set' ? o.data : Object.assign({}, cur.d, o.data) };
     });
     new Set(ops.map((o) => o.path.split('/')[0])).forEach((c) => m.emit(c));
@@ -94,7 +108,9 @@ function mock(data, opt) {
           m.writes.push(['failed', c, id]);
           return no(Object.assign(new Error('mock failure'), { code: 'unavailable' }));
         }
-        if (op === 'update' && !col(c)[id]) return no(Object.assign(new Error('missing'), { code: 'not-found' }));
+        if (op === 'update' && !col(c)[id]) {
+          return no(Object.assign(new Error('missing'), { code: 'not-found' }));
+        }
         m.writes.push([op, c, id, d ? JSON.parse(JSON.stringify(d)) : null]);
         fn();
         ok();
@@ -104,8 +120,8 @@ function mock(data, opt) {
   const ref = (c, id) => ({
     id,
     get: async () => {
-      const x = col(c)[id],
-        d = x && copy(x.d);
+      const x = col(c)[id];
+      const d = x && copy(x.d);
       return { id, exists: !!x, data: () => d };
     },
     set: (d) =>
@@ -138,7 +154,9 @@ function mock(data, opt) {
         m.subCount++;
         (m.subs[c] = m.subs[c] || []).push(x);
         setTimeout(() => {
-          if (!m.mute) fn(snap(c));
+          if (!m.mute) {
+            fn(snap(c));
+          }
         }, 5);
         return () => {
           m.subs[c] = m.subs[c].filter((y) => y !== x);
@@ -147,32 +165,36 @@ function mock(data, opt) {
     }),
   };
   window.claude = {
-    use: async (k) =>
-      k === 'db'
-        ? opt.noDb
-          ? null
-          : db
-        : k === 'permissions'
-          ? { state: async () => 'granted' }
-          : k === 'user'
-            ? {
-                id: async () => 'u_test',
-                isOwner: async () => opt.owner !== false,
-                can: async () => opt.canWrite !== false,
-              }
-            : null,
+    use: async (k) => {
+      if (k === 'db') {
+        return opt.noDb ? null : db;
+      }
+      if (k === 'permissions') {
+        return { state: async () => 'granted' };
+      }
+      if (k !== 'user') {
+        return null;
+      }
+      return {
+        id: async () => 'u_test',
+        isOwner: async () => opt.owner !== false,
+        can: async () => opt.canWrite !== false,
+      };
+    },
   };
 }
 
 function findChrome() {
   // only the variables that say where a browser is
   const c = [process.env.CHROME];
-  for (const r of [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA])
-    if (r)
+  for (const r of [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA]) {
+    if (r) {
       c.push(
         path.join(r, 'Google/Chrome/Application/chrome.exe'),
         path.join(r, 'Microsoft/Edge/Application/msedge.exe'),
       );
+    }
+  }
   c.push(
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/usr/bin/google-chrome',
@@ -180,14 +202,16 @@ function findChrome() {
     '/usr/bin/chromium-browser',
   );
   const hit = c.find((p) => p && fs.existsSync(p));
-  if (!hit) need('Chrome, Edge or Chromium was not found: install one, or set CHROME=<path to it>');
+  if (!hit) {
+    need('Chrome, Edge or Chromium was not found: install one, or set CHROME=<path to it>');
+  }
   return hit;
 }
 
 async function launch(builtFile, data) {
   const chrome = findChrome();
-  const prefix = (/"storagePrefix":"(\w+)"/.exec(fs.readFileSync(builtFile, 'utf8')) || [])[1],
-    tourKey = prefix && prefix + '_tour';
+  const prefix = (/"storagePrefix":"(\w+)"/.exec(fs.readFileSync(builtFile, 'utf8')) || [])[1];
+  const tourKey = prefix && prefix + '_tour';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
   const file = path.join(dir, 'page.html');
   fs.writeFileSync(file, wrap(fs.readFileSync(builtFile, 'utf8')));
@@ -227,17 +251,21 @@ async function launch(builtFile, data) {
     ws.onerror = no;
   });
   let n = 0;
-  const wait = new Map(),
-    on = new Map();
+  const wait = new Map();
+  const on = new Map();
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.id) {
       const w = wait.get(m.id);
       wait.delete(m.id);
-      if (typeof w === 'function') w(m);
+      if (typeof w === 'function') {
+        w(m);
+      }
     } else {
       const f = on.get(m.sessionId);
-      if (typeof f === 'function') f(m);
+      if (typeof f === 'function') {
+        f(m);
+      }
     }
   };
   const send = (method, params = {}, sessionId) =>
@@ -248,14 +276,17 @@ async function launch(builtFile, data) {
 
   async function open({ width = 1440, height = 900, dark = false, ctx, ...opt } = {}) {
     const own = !ctx;
-    if (own) ctx = (await send('Target.createBrowserContext')).browserContextId;
+    if (own) {
+      ctx = (await send('Target.createBrowserContext')).browserContextId;
+    }
     const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId: ctx });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-    const S = (m, p) => send(m, p, sessionId),
-      errors = [];
+    const S = (m, p) => send(m, p, sessionId);
+    const errors = [];
     on.set(sessionId, (m) => {
-      if (m.method === 'Runtime.exceptionThrown')
+      if (m.method === 'Runtime.exceptionThrown') {
         errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text);
+      }
     });
     await S('Page.enable');
     await S('Runtime.enable');
@@ -278,41 +309,51 @@ async function launch(builtFile, data) {
         awaitPromise: true,
         returnByValue: true,
       });
-      if (r.exceptionDetails)
+      if (r.exceptionDetails) {
         throw new Error((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text);
+      }
       return r.result.value;
     };
     p.until = async (fn, a = [], ms = 5000) => {
       const end = Date.now() + ms;
       for (;;) {
         const v = await p.run(fn, ...a).catch(() => null);
-        if (v) return v;
-        if (Date.now() > end) return v;
+        if (v) {
+          return v;
+        }
+        if (Date.now() > end) {
+          return v;
+        }
         await sleep(40);
       }
     };
     // a real mouse click: fails when the element is hidden or covered, as it would for a person
-    p.click = async (sel, i = 0) => {
+    p.click = async (sel, at = 0) => {
       const r = await p.run(
         (s, i) => {
           const e = document.querySelectorAll(s)[i];
-          if (!e) return { why: 'missing' };
+          if (!e) {
+            return { why: 'missing' };
+          }
           e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-          const b = e.getBoundingClientRect(),
-            x = b.x + b.width / 2,
-            y = b.y + b.height / 2,
-            t = document.elementFromPoint(x, y);
+          const b = e.getBoundingClientRect();
+          const x = b.x + b.width / 2;
+          const y = b.y + b.height / 2;
+          const t = document.elementFromPoint(x, y);
           return b.width && t && (e.contains(t) || t.contains(e))
             ? { x, y }
             : { why: 'hidden or covered by ' + (t ? t.tagName + '.' + t.className : 'nothing') };
         },
         sel,
-        i,
+        at,
       );
-      if (r.why) throw new Error('click ' + sel + ': ' + r.why);
+      if (r.why) {
+        throw new Error('click ' + sel + ': ' + r.why);
+      }
       await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x, y: r.y });
-      for (const type of ['mousePressed', 'mouseReleased'])
+      for (const type of ['mousePressed', 'mouseReleased']) {
         await S('Input.dispatchMouseEvent', { type, x: r.x, y: r.y, button: 'left', clickCount: 1 });
+      }
       await sleep(80);
     };
     p.move = (x, y) => S('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
@@ -321,11 +362,12 @@ async function launch(builtFile, data) {
       await S('Input.insertText', { text });
     };
     p.key = async (key, code) => {
-      for (const type of ['keyDown', 'keyUp'])
+      for (const type of ['keyDown', 'keyUp']) {
         await S('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code });
+      }
       await sleep(80);
     };
-    p.select = async (sel, v) => {
+    p.select = async (sel, value) => {
       await p.run(
         (s, v) => {
           const e = document.querySelector(s);
@@ -333,7 +375,7 @@ async function launch(builtFile, data) {
           e.dispatchEvent(new Event('change', { bubbles: true }));
         },
         sel,
-        v,
+        value,
       );
       await sleep(120);
     };
@@ -343,7 +385,9 @@ async function launch(builtFile, data) {
     };
     p.close = async () => {
       await send('Target.closeTarget', { targetId });
-      if (own) await send('Target.disposeBrowserContext', { browserContextId: ctx });
+      if (own) {
+        await send('Target.disposeBrowserContext', { browserContextId: ctx });
+      }
     };
     await p.until(() => document.readyState === 'complete' && !!document.querySelector('#items'), [], 10000);
     await sleep(400);
@@ -353,7 +397,9 @@ async function launch(builtFile, data) {
     const ended = new Promise((r) => (proc.exitCode === null ? proc.on('exit', r) : r()));
     send('Browser.close').catch(() => {});
     await Promise.race([ended, sleep(5000)]); // its answer can get lost when it closes: wait for the end, not for the answer
-    if (proc.exitCode === null) proc.kill();
+    if (proc.exitCode === null) {
+      proc.kill();
+    }
     for (let k = 0; k < 10; k++) {
       try {
         fs.rmSync(dir, { recursive: true, force: true });

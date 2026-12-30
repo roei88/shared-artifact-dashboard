@@ -1,6 +1,11 @@
-"""The documents match the repository: what the page loads is disclosed, and every file, script and option they name exists."""
+"""The documents match the repository: what the page loads is disclosed, and every file, script and option they name
+exists."""
 
-import json, re, subprocess, sys, unittest
+import json
+import re
+import subprocess
+import sys
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,7 +123,8 @@ class Docs(unittest.TestCase):
             self.assertIn(f"/plugin install {name}@{market}", (ROOT / readme).read_text("utf-8"))
 
     def test_the_skill_can_be_listed(self):
-        """what catalogs of skills check: the description says when to use it, and the Hebrew text follows the English one part by part"""
+        """what catalogs of skills check: the description says when to use it, and the Hebrew text follows the English
+        one part by part"""
         en, he = ((SKILL / n).read_text("utf-8") for n in ("SKILL.md", "SKILL_HE.md"))
         description = re.search(r"(?m)^description: (.*)$", en).group(1)
         self.assertIn("Use when", description)
@@ -151,7 +157,8 @@ class Docs(unittest.TestCase):
 
     def test_the_built_page_carries_the_notice(self):
         sys.path.insert(0, str(SKILL / "scripts"))
-        import board_config, build_board
+        import board_config
+        import build_board
 
         cfg = board_config.load_config(SKILL / "assets" / "board.config.example.json")
         page = build_board.build(cfg, board_config.read_source(cfg))

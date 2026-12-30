@@ -3,17 +3,23 @@
 // demo/build.py puts the made-up documents in DATA and their files in FILES.
 (function () {
   'use strict';
-  const DATA = /*DATA*/ {},
-    FILES = /*FILES*/ {},
-    KEY = 'board_live_demo';
+  const DATA = /*DATA*/ {};
+  const FILES = /*FILES*/ {};
+  const KEY = 'board_live_demo';
   // "@-3" is the date three days ago, "@-3!" that moment, so the demo never looks old
   const dated = (v) => {
-    if (Array.isArray(v)) return v.map(dated);
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dated(x)]));
+    if (Array.isArray(v)) {
+      return v.map(dated);
+    }
+    if (v && typeof v === 'object') {
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dated(x)]));
+    }
     const m = typeof v === 'string' && /^@(-?\d+)(!?)$/.exec(v);
-    if (!m) return v;
-    const t = new Date(Date.now() - 600000 + m[1] * 86400000),
-      two = (n) => String(n).padStart(2, '0');
+    if (!m) {
+      return v;
+    }
+    const t = new Date(Date.now() - 600000 + m[1] * 86400000);
+    const two = (n) => String(n).padStart(2, '0');
     return m[2]
       ? t.toISOString().slice(0, 19) + 'Z'
       : t.getFullYear() + '-' + two(t.getMonth() + 1) + '-' + two(t.getDate());
@@ -34,9 +40,9 @@
       sessionStorage.setItem(KEY, JSON.stringify(store));
     } catch (e) {}
   };
-  const col = (c) => store[c] || (store[c] = {}),
-    copy = (o) => JSON.parse(JSON.stringify(o)),
-    subs = {};
+  const col = (c) => store[c] || (store[c] = {});
+  const copy = (o) => JSON.parse(JSON.stringify(o));
+  const subs = {};
   const freeze = (o) => {
     if (o && typeof o === 'object') {
       Object.values(o).forEach(freeze);
@@ -45,8 +51,8 @@
     return o;
   };
   const doc = (c, id) => {
-    const x = col(c)[id],
-      d = x && freeze(copy(x));
+    const x = col(c)[id];
+    const d = x && freeze(copy(x));
     return { id, exists: !!x, data: () => d };
   };
   const snap = (c) => {
@@ -80,7 +86,9 @@
       }),
     update: (d) =>
       write(c, () => {
-        if (!col(c)[id]) throw Object.assign(new Error('missing'), { code: 'not-found' });
+        if (!col(c)[id]) {
+          throw Object.assign(new Error('missing'), { code: 'not-found' });
+        }
         Object.assign(col(c)[id], copy(d));
       }),
     delete: () =>

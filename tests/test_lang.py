@@ -13,7 +13,8 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[1] / "plugin" / "skills" / "shared-artifact-dashboard"
 sys.path.insert(0, str(SKILL / "scripts"))
-import board_config, build_board  # noqa: E402
+import board_config  # noqa: E402
+import build_board  # noqa: E402
 
 CONFIG = SKILL / "assets" / "board.config.example.json"
 CONFIG_HE = SKILL / "assets" / "board.config.example.he.json"

@@ -3,8 +3,8 @@
 //        [--row "filters=#fbar>.glbl|#fbar .fdd"] [--clip "#relpanel .verbar"] [--data <folder>]
 const path = require('path');
 const { launch, loadData, sleep } = require('./board_browser.js');
-const args = process.argv.slice(2),
-  built = args[0];
+const args = process.argv.slice(2);
+const built = args[0];
 const opt = (k, d) => {
   const out = args.flatMap((a, i) => (a === k ? [args[i + 1]] : []));
   return out.length ? out : d;
@@ -16,26 +16,26 @@ const rows = opt('--row', [
   const i = r.indexOf('=');
   return { n: r.slice(0, i), sels: r.slice(i + 1).split('|') };
 });
-const clip = opt('--clip', ['#relpanel .verbar']),
-  widths = opt('--widths', ['1280,1440,1600,1920,390'])[0].split(',').map(Number),
-  shots = opt('--shots', [''])[0];
+const clip = opt('--clip', ['#relpanel .verbar']);
+const widths = opt('--widths', ['1280,1440,1600,1920,390'])[0].split(',').map(Number);
+const shots = opt('--shots', [''])[0];
 
 (async () => {
   const b = await launch(built, loadData(opt('--data', [path.join(__dirname, '../assets/sample-data')])[0]));
-  for (const width of widths)
+  for (const width of widths) {
     for (const dark of args.includes('--dark') ? [false, true] : [false]) {
       const p = await b.open({ width, dark });
       await sleep(500);
       const r = await p.run(
-        (rows, clip) => {
-          const out = {},
-            cy = (x) => Math.round((x.top + x.bottom) / 2);
-          rows.forEach(({ n, sels }) => {
+        (wanted, area) => {
+          const out = {};
+          const cy = (x) => Math.round((x.top + x.bottom) / 2);
+          wanted.forEach(({ n, sels }) => {
             const rs = sels
               .flatMap((s) => [...document.querySelectorAll(s)])
               .filter((e) => e.offsetWidth)
               .map((e) => e.getBoundingClientRect())
-              .sort((a, b) => b.right - a.right); // visual order, right to left
+              .sort((first, second) => second.right - first.right); // visual order, right to left
             const lines = [...new Set(rs.map(cy))];
             out[n] = {
               lines: lines.length,
@@ -45,7 +45,7 @@ const clip = opt('--clip', ['#relpanel .verbar']),
             };
           });
           out.overflow = document.documentElement.scrollWidth > innerWidth;
-          out.clipped = clip.filter((s) => {
+          out.clipped = area.filter((s) => {
             const e = document.querySelector(s);
             return e && e.scrollWidth > e.clientWidth + 1;
           });
@@ -59,9 +59,12 @@ const clip = opt('--clip', ['#relpanel .verbar']),
       );
       const mode = dark ? 'dark' : 'light';
       console.log(width, mode, JSON.stringify(r));
-      if (shots) await p.shot(`${shots}-${width}-${mode}.png`);
+      if (shots) {
+        await p.shot(`${shots}-${width}-${mode}.png`);
+      }
       await p.close();
     }
+  }
   await b.close();
 })().catch((e) => {
   console.error(e);

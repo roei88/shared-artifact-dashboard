@@ -4,17 +4,19 @@ const path = require('path');
 const { makeQueue, defaults } = require(
   path.join(__dirname, '../plugin/skills/shared-artifact-dashboard/scripts/test_queue.js'),
 );
-const nap = (ms) => new Promise((r) => setTimeout(r, ms)),
-  same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let fails = 0;
 const ok = (c, m) => {
   console.log((c ? 'PASS ' : 'FAIL ') + m);
-  if (!c) fails++;
+  if (!c) {
+    fails++;
+  }
 };
 // work that says how many worked at the same time
 const meter = () => {
-  let n = 0,
-    most = 0;
+  let n = 0;
+  let most = 0;
   return {
     most: () => most,
     work: async (ms) => {
@@ -28,8 +30,8 @@ const times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 
 (async () => {
   {
-    const q = makeQueue({ busy: 3, pages: 40 }),
-      m = meter();
+    const q = makeQueue({ busy: 3, pages: 40 });
+    const m = meter();
     let n = 0;
     await q.run(
       times(10, () => ({
@@ -42,8 +44,8 @@ const times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
     ok(m.most() === 3 && n === 10, `never more busy jobs than allowed: ${m.most()} of 3, ${n} ran`);
   }
   {
-    const q = makeQueue({ busy: 1, pages: 40 }),
-      t = Date.now();
+    const q = makeQueue({ busy: 1, pages: 40 });
+    const t = Date.now();
     await q.run(times(5, () => ({ go: () => q.idle(() => nap(300)) })));
     const ms = Date.now() - t;
     ok(ms < 900 && q.peak() === 5, `a job that waits lets another one start: 5 waits of 300 ms took ${ms} ms`);
@@ -62,8 +64,8 @@ const times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
     ok(q.peak() === 4 && n === 10, `never more pages than allowed: ${q.peak()} of 4, ${n} ran`);
   }
   {
-    const q = makeQueue({ busy: 1, pages: 40 }),
-      m = meter();
+    const q = makeQueue({ busy: 1, pages: 40 });
+    const m = meter();
     await q.run([
       { go: () => Promise.all([q.idle(() => nap(30)), q.idle(() => nap(60))]) },
       ...times(5, () => ({ go: () => m.work(30) })),
@@ -72,8 +74,8 @@ const times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
   }
   {
     const q = makeQueue({ busy: 1, pages: 1 });
-    let n = 0,
-      said = '';
+    let n = 0;
+    let said = '';
     await q
       .run([
         {
@@ -95,8 +97,8 @@ const times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
     ok(n === 3 && said === 'broken', `a job that fails gives its place back: ${n} others ran, then "${said}"`);
   }
   {
-    const q = makeQueue({ busy: 1, pages: 40 }),
-      m = meter(); // a job given up by a time limit, while it still waits
+    const q = makeQueue({ busy: 1, pages: 40 });
+    const m = meter(); // a job given up by a time limit, while it still waits
     await q.run([
       { go: () => Promise.race([q.idle(() => nap(80)), nap(20)]) },
       ...times(5, () => ({ go: () => m.work(30) })),
@@ -104,10 +106,10 @@ const times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
     ok(m.most() === 1, `a job given up while it waits is not counted twice: ${m.most()} worked at the same time`);
   }
   {
-    const q = makeQueue({ busy: 3, pages: 40 }),
-      log = [];
-    let inside = false,
-      beside = 0;
+    const q = makeQueue({ busy: 3, pages: 40 });
+    const log = [];
+    let inside = false;
+    let beside = 0;
     await q.run([
       {
         alone: true,
@@ -120,9 +122,13 @@ const times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
       },
       ...times(6, (i) => ({
         go: async () => {
-          if (inside) beside++;
+          if (inside) {
+            beside++;
+          }
           await nap(20);
-          if (inside) beside++;
+          if (inside) {
+            beside++;
+          }
           log.push(i);
         },
       })),
@@ -133,8 +139,8 @@ const times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
     );
   }
   {
-    const q = makeQueue({ busy: 1, pages: 40 }),
-      log = [];
+    const q = makeQueue({ busy: 1, pages: 40 });
+    const log = [];
     await q.run([
       {
         go: async () => {

@@ -15,16 +15,18 @@ function defaults(cores = os.availableParallelism(), freeGiB = os.freemem() / 2 
 // when every other job has started and none is working, and nothing starts beside it.
 function makeQueue({ busy: limit, pages }) {
   const current = new AsyncLocalStorage();
-  let left = [],
-    busy = 0,
-    open = 0,
-    peak = 0,
-    lone = false,
-    done = () => {},
-    errors = [];
+  let left = [];
+  let busy = 0;
+  let open = 0;
+  let peak = 0;
+  let lone = false;
+  let done = () => {};
+  let errors = [];
 
   function next() {
-    while (left.length && !lone && open < pages && (left[0].alone ? busy === 0 : busy < limit)) start(left.shift());
+    while (left.length && !lone && open < pages && (left[0].alone ? busy === 0 : busy < limit)) {
+      start(left.shift());
+    }
   }
 
   function start(job) {
@@ -39,12 +41,18 @@ function makeQueue({ busy: limit, pages }) {
         errors.push(e);
       })
       .then(() => {
-        if (!me.waits) busy--; // given up while it waited: it was not counted any more
+        if (!me.waits) {
+          busy--;
+        } // given up while it waited: it was not counted any more
         me.over = true;
         open--;
-        if (job.alone) lone = false;
+        if (job.alone) {
+          lone = false;
+        }
         next();
-        if (!open && !left.length) done();
+        if (!open && !left.length) {
+          done();
+        }
       });
   }
 
@@ -52,7 +60,9 @@ function makeQueue({ busy: limit, pages }) {
   // a delay here would change what the test measures.
   async function idle(fn) {
     const me = current.getStore();
-    if (!me || me.over) return fn();
+    if (!me || me.over) {
+      return fn();
+    }
     if (me.waits++ === 0) {
       busy--;
       next();
@@ -60,7 +70,9 @@ function makeQueue({ busy: limit, pages }) {
     try {
       return await fn();
     } finally {
-      if (--me.waits === 0 && !me.over) busy++;
+      if (--me.waits === 0 && !me.over) {
+        busy++;
+      }
     }
   }
 
@@ -68,16 +80,24 @@ function makeQueue({ busy: limit, pages }) {
 
   // resolves when all have ended; an error of a job is thrown after the others have ended too
   async function run(jobs) {
-    const rank = (j) => (j.alone ? 2 : j.first ? 0 : 1);
+    const rank = (j) => {
+      if (j.alone) {
+        return 2;
+      }
+      return j.first ? 0 : 1;
+    };
     left = [...jobs].sort((a, b) => rank(a) - rank(b));
     errors = [];
     peak = 0;
-    if (left.length)
+    if (left.length) {
       await new Promise((ok) => {
         done = ok;
         next();
       });
-    if (errors.length) throw errors[0];
+    }
+    if (errors.length) {
+      throw errors[0];
+    }
   }
 
   return { run, sleep, idle, peak: () => peak };

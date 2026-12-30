@@ -1,17 +1,19 @@
 // The page that goes to GitHub Pages works on its own: made-up tasks, changes that stay in the tab, and nothing asked of any server.
 //   node tests/test_live_demo.js            (PYTHON=<command> if python is not "py" on Windows / "python3" elsewhere)
-const fs = require('fs'),
-  os = require('os'),
-  path = require('path'),
-  { spawnSync } = require('child_process');
-const root = path.join(__dirname, '..'),
-  { launch, sleep } = require(path.join(root, 'plugin/skills/shared-artifact-dashboard/scripts/board_browser.js'));
-const py = process.env.PYTHON || (process.platform === 'win32' ? 'py' : 'python3'),
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-live-'));
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const root = path.join(__dirname, '..');
+const { launch, sleep } = require(path.join(root, 'plugin/skills/shared-artifact-dashboard/scripts/board_browser.js'));
+const py = process.env.PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-live-'));
 let fails = 0;
 const ok = (c, m) => {
   console.log((c ? 'PASS ' : 'FAIL ') + m);
-  if (!c) fails++;
+  if (!c) {
+    fails++;
+  }
 };
 const cards = () => document.querySelectorAll('#items .card.item').length;
 
@@ -25,17 +27,17 @@ const cards = () => document.querySelectorAll('#items .card.item').length;
   }
   const b = await launch(path.join(dir, 'index.html'), {}); // the tests' own pretend database is empty, and must stay so
   try {
-    const p = await b.open({}),
-      titles = () =>
-        p.run(() => [...document.querySelectorAll('#items .card.item h3')].map((e) => e.textContent).join('|'));
-    const n = await p.until(cards),
-      late = await p.run(() => {
-        const d = new Date();
-        d.setDate(d.getDate() - 3);
-        return document.body.innerText.includes(
-          [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-'),
-        );
-      });
+    const p = await b.open({});
+    const titles = () =>
+      p.run(() => [...document.querySelectorAll('#items .card.item h3')].map((e) => e.textContent).join('|'));
+    const n = await p.until(cards);
+    const late = await p.run(() => {
+      const d = new Date();
+      d.setDate(d.getDate() - 3);
+      return document.body.innerText.includes(
+        [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-'),
+      );
+    });
     ok(n > 8 && late, 'the demo opens with ' + n + ' cards, and its dates count from today');
     await p.click('#btn-create');
     await p.type('#f-title', 'my own task');

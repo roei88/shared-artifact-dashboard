@@ -7,7 +7,12 @@
 --assets: {"<id of a file in the old board>": "<its id in the new one>"}, because a copied file gets a new id. The order of work: references/moving.md.
 """
 
-import argparse, json, os, re, sys
+import argparse
+import json
+import os
+import re
+import sys
+
 import board_config  # noqa: F401 - checks the version of Python and turns a missing file into one line
 
 COLS = ("projects", "releases", "items", "log")  # what a task points at comes before it

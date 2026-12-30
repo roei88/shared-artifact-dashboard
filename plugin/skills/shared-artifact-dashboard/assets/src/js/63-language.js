@@ -1,12 +1,16 @@
 /* ---------- the language of this viewer ----------
      The texts are chosen while the page loads, so another language loads it again, at the same place */
 function setLang(v) {
-  if (v === LANGUAGES[LG][0]) return;
+  if (v === LANGUAGES[LG][0]) {
+    return;
+  }
   saveSetting('lang', v);
   var mine = {};
   try {
     Object.keys(localStorage).forEach(function (k) {
-      if (k.indexOf(CONFIG.storagePrefix + '_') === 0 && k !== CACHE_KEY) mine[k] = localStorage.getItem(k);
+      if (k.indexOf(CONFIG.storagePrefix + '_') === 0 && k !== CACHE_KEY) {
+        mine[k] = localStorage.getItem(k);
+      }
     });
   } catch (e) {}
   try {
@@ -25,10 +29,12 @@ function langList() {
 }
 /* a button that is always in sight: beside the settings, or at the end of the two tabs where the page is narrow. Each language is written as its own speakers write it */
 (function () {
-  if (LANGUAGES.length < 2) return;
-  var b = el('button', 'set-btn lang-btn'),
-    tabs = document.querySelector('.tabs'),
-    wide = matchMedia('(min-width:1180px)');
+  if (LANGUAGES.length < 2) {
+    return;
+  }
+  var b = el('button', 'set-btn lang-btn');
+  var tabs = document.querySelector('.tabs');
+  var wide = matchMedia('(min-width:1180px)');
   b.id = 'lang-btn';
   b.append(el('span', 'set-ico lang-ico'));
   b.title = T('settings.lang') + ': ' + LANGUAGES[LG][1];
@@ -36,13 +42,18 @@ function langList() {
   b.setAttribute('aria-haspopup', 'menu');
   b.setAttribute('aria-expanded', 'false');
   function place() {
-    if (wide.matches) $('tt-set').before(b);
-    else tabs.append(b);
+    if (wide.matches) {
+      $('tt-set').before(b);
+    } else {
+      tabs.append(b);
+    }
     put();
   }
   function put() {
     var m = $('lang-menu');
-    if (!m) return;
+    if (!m) {
+      return;
+    }
     var rc = b.getBoundingClientRect();
     drop(m, rc);
     m.style.insetInlineEnd = Math.max(8, Math.min(Math.round(sideOf(rc, 1)), innerWidth - m.offsetWidth - 8)) + 'px';
@@ -62,8 +73,8 @@ function langList() {
     m.setAttribute('role', 'menu');
     m.setAttribute('aria-label', T('settings.lang'));
     langList().forEach(function (l) {
-      var me = l === LANGUAGES[LG],
-        o = el('button', 'rel' + (me ? ' on' : ''), l[1]);
+      var me = l === LANGUAGES[LG];
+      var o = el('button', 'rel' + (me ? ' on' : ''), l[1]);
       o.lang = l[0];
       o.dir = l[2];
       o.dataset.v = l[0];
@@ -82,22 +93,32 @@ function langList() {
     m.querySelector('.on').focus();
   }
   tap(b, function () {
-    if ($('lang-menu')) close();
-    else open();
+    if ($('lang-menu')) {
+      close();
+    } else {
+      open();
+    }
   });
   document.addEventListener('click', function (e) {
     var m = $('lang-menu');
-    if (m && !m.contains(e.target) && !b.contains(e.target)) close();
+    if (m && !m.contains(e.target) && !b.contains(e.target)) {
+      close();
+    }
   });
   document.addEventListener('keydown', function (e) {
     var m = $('lang-menu');
-    if (!m) return;
+    if (!m) {
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
       b.focus();
-    } else if (e.key === 'Tab') close();
-    else arrows(m, e);
+    } else if (e.key === 'Tab') {
+      close();
+    } else {
+      arrows(m, e);
+    }
   });
   window.addEventListener('resize', put);
   wide.addEventListener('change', place);

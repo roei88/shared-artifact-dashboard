@@ -9,7 +9,16 @@ The link in board.json is a placeholder: put the link of the published demo ther
 After the documents are in the database, open the board and create one manual backup, so that the demo shows one.
 """
 
-import argparse, datetime as dt, json, os, re, shutil, struct, subprocess, sys, zlib
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEMO = os.path.join(HERE, "project")

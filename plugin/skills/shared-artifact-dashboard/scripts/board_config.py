@@ -1,11 +1,15 @@
-"""Shared by build_board.py, board_write.py and validate_data.py: load a board config and the value lists the page knows."""
+"""Shared by build_board.py, board_write.py and validate_data.py: load a board config and the value lists the page
+knows."""
 
-import json, os, re, sys
+import json
+import os
+import re
+import sys
 from urllib.parse import quote
 
-if sys.version_info < (3, 9):
+if sys.version_info < (3, 9):  # noqa: UP036
     sys.exit(
-        "Python 3.9 or newer is needed, this is %d.%d: install a newer Python and run again"
+        "Python 3.9 or newer is needed, this is %d.%d: install a newer Python and run again"  # noqa: UP031
         % tuple(sys.version_info[:2])
     )
 
@@ -64,7 +68,8 @@ def fail(msg):
 
 
 def read_json(path):
-    """one object from a file that a person or Claude wrote: a mark at its start (Windows PowerShell 5 adds one) is fine, a mistake is one line"""
+    """one object from a file that a person or Claude wrote: a mark at its start (Windows PowerShell 5 adds one) is
+    fine, a mistake is one line"""
     try:
         with open(path, encoding="utf-8-sig") as f:
             v = json.load(f)
@@ -88,7 +93,8 @@ def use_source(path):
 
 
 def languages():
-    """code -> {"name": as its own speakers write it, "dir": "ltr" or "rtl"}. Only scripts written in horizontal lines: the board has no layout for vertical ones."""
+    """code -> {"name": as its own speakers write it, "dir": "ltr" or "rtl"}. Only scripts written in horizontal
+    lines: the board has no layout for vertical ones."""
     return read_json(LANGUAGES)
 
 
@@ -141,7 +147,8 @@ def load_config(path):
         fail(f"unknown fields {sorted(unknown)}")
     if "lang" not in raw:
         print(
-            'NOTE: no "lang" in the config, using English. For a board in another language add it, for example "lang": "he"',
+            'NOTE: no "lang" in the config, using English. For a board in another language add it, for example '
+            '"lang": "he"',
             file=sys.stderr,
         )
     c = {**json.loads(json.dumps(DEFAULTS)), **raw}
@@ -208,7 +215,8 @@ def find_board():
     if not path:
         fail(
             f"no board is set for {here}. Give --config, or create {os.path.join(dirs[root], BOARD_FILE)} with "
-            '{"url": "<link of the board>", "config": "<path of its board.config.json, relative to the folder that holds .claude>"}'
+            '{"url": "<link of the board>", "config": "<path of its board.config.json, relative to the folder '
+            'that holds .claude>"}'
         )
     try:
         with open(path, encoding="utf-8-sig") as f:
@@ -242,7 +250,8 @@ CALL = re.compile(r"\bT\((?:\s*'([^'\\]+)')?")
 
 
 def check_calls(src, t):
-    """every T('key') of the page has a text. T() itself is in 10-state.js and reads the texts of the viewer's language."""
+    """every T('key') of the page has a text. T() itself is in 10-state.js and reads the texts of the viewer's
+    language."""
     for m in CALL.finditer(src):
         if not m.group(1):
             fail(f"T() needs a fixed key: {src[m.start() : m.start() + 60]!r}")
@@ -297,7 +306,8 @@ OPTIONAL = {
 
 
 def compact(src):
-    """Drop comments that take whole lines, empty lines and the spaces before each line. The code itself stays as written."""
+    """Drop comments that take whole lines, empty lines and the spaces before each line. The code itself stays as
+    written."""
     out, inside = [], False
     for line in src.split("\n"):
         line = line.lstrip()
@@ -314,7 +324,8 @@ def compact(src):
 
 
 def read_source(cfg=None):
-    """The page before the config is filled in: src/page.html with css/*.css and js/*.js put in, in the order of their names.
+    """The page before the config is filled in: src/page.html with css/*.css and js/*.js put in, in the order of their
+    names.
     With a config, the optional parts it does not use stay out."""
 
     def text(*parts):
@@ -334,7 +345,8 @@ def read_source(cfg=None):
 
 
 def enums(cfg):
-    """field -> {allowed value: label}. Statuses, types and severities are wired into the page code, so they come from the source."""
+    """field -> {allowed value: label}. Statuses, types and severities are wired into the page code, so they come from
+    the source."""
     t = load_lang(cfg["lang"])
     src = re.sub(r"\bT\(\s*'([\w.]+)'\s*\)", lambda m: "'" + js_text(t.get(m.group(1), "")) + "'", read_source())
     e = {k: js_map(src, v) for k, v in {"type": "TYPE", "sev": "SEV", "status": "ST", "release_status": "RST"}.items()}
@@ -346,8 +358,10 @@ def enums(cfg):
 
 def symbol_icon(symbol):
     svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#1c37b0"/>'
-        f'<text x="32" y="41" font-family="Arial" font-size="{22 if len(symbol) < 4 else 17}" font-weight="700" fill="#fff" text-anchor="middle">{symbol}</text></svg>'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" '
+        'fill="#1c37b0"/>'
+        f'<text x="32" y="41" font-family="Arial" font-size="{22 if len(symbol) < 4 else 17}" font-weight="700" '
+        f'fill="#fff" text-anchor="middle">{symbol}</text></svg>'
     )
     return "data:image/svg+xml," + quote(svg)
 
@@ -356,9 +370,12 @@ EMPTY = '{"docs":[],"nextCursor":""}'
 
 
 def load_docs(path):
-    """id -> {'data', 'version', 'updatedAt'}. Reads the file db_list / db_query save with as_file:true (one JSON object per line, pages joined),
-    or a folder of <id>.json files (then there is no version). For an empty collection the tools make no file and answer EMPTY: a file that
-    holds this answer is an empty collection. Anything else without documents is refused, so that a failed read never looks like an empty board."""
+    """id -> {'data', 'version', 'updatedAt'}. Reads the file db_list / db_query save with as_file:true (one JSON
+    object per line, pages joined),
+    or a folder of <id>.json files (then there is no version). For an empty collection the tools make no file and
+    answer EMPTY: a file that
+    holds this answer is an empty collection. Anything else without documents is refused, so that a failed read never
+    looks like an empty board."""
     out = {}
     if os.path.isdir(path):
         for n in sorted(os.listdir(path)):
@@ -383,7 +400,8 @@ def load_docs(path):
                 o = json.loads(line)
             except ValueError:
                 sys.exit(
-                    f"{path}: line {n} is not whole JSON; the file was cut or changed. Read the collection again with as_file:true"
+                    f"{path}: line {n} is not whole JSON; the file was cut or changed. Read the collection again "
+                    f"with as_file:true"
                 )
             if "id" not in o and o.get("docs") == []:
                 if o.get("nextCursor"):
@@ -397,7 +415,8 @@ def load_docs(path):
                 continue
             if not isinstance(o.get("id"), str) or not o["id"]:
                 sys.exit(
-                    f'{path}: line {n} is not a document with an "id". Give the file that db_list saves with as_file:true, unchanged'
+                    f'{path}: line {n} is not a document with an "id". Give the file that db_list saves with '
+                    f"as_file:true, unchanged"
                 )
             if not isinstance(o.get("data"), dict):
                 sys.exit(f"{path}: document {o['id']} came without its data (too large?): read it with db_get")
@@ -405,11 +424,13 @@ def load_docs(path):
             out[o["id"]] = {"data": o["data"], "version": o.get("version"), "updatedAt": o.get("updatedAt", "")}
     if said > found and found:
         sys.exit(
-            f"{path}: {said} documents were read and only {found} are in the file. Read the collection again with as_file:true"
+            f"{path}: {said} documents were read and only {found} are in the file. Read the collection again with "
+            f"as_file:true"
         )
     if not out and not empty:
         sys.exit(
-            f"{path}: no documents found. Save the collection with as_file:true. If the tool made no file and answered {EMPTY}, "
+            f"{path}: no documents found. Save the collection with as_file:true. If the tool made no file and "
+            f"answered {EMPTY}, "
             "the collection is empty: save that answer as the file"
         )
     return out

@@ -56,11 +56,15 @@ jobs:
         if: steps.files.outputs.full == 'true'
         with:
           node-version: '22'
+      # for developers only: the board, its scripts and its tests need no packages
+      - name: Lint
+        if: steps.files.outputs.full == 'true' && runner.os == 'Linux'
+        run: npm ci --ignore-scripts && pip install ruff==0.17.8 && npm run lint
       - name: Browser version
         if: steps.files.outputs.full == 'true'
         run: |
           if [ "$RUNNER_OS" = Windows ]; then powershell -NoProfile -Command "(Get-Item 'C:/Program Files/Google/Chrome/Application/chrome.exe').VersionInfo.ProductVersion"; else google-chrome --version; fi
-      # no packages to install; the browser is the runner's own Chrome. File sizes are part of the Python tests.
+      # the tests need no packages; the browser is the runner's own Chrome. File sizes are part of the Python tests.
       - name: Python tests
         if: steps.files.outputs.full == 'true'
         run: python -m unittest discover -s tests -v

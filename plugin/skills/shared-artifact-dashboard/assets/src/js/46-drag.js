@@ -3,38 +3,56 @@ function dropCard(id, from, to, ids) {
   var cur = items.filter(function (x) {
     return x.id === id;
   })[0];
-  if (!cur) return;
-  var data = {},
-    by = {};
+  if (!cur) {
+    return;
+  }
+  var data = {};
+  var by = {};
   items.forEach(function (x) {
     by[x.id] = x;
   });
-  if (from !== to) data.status = ST_OF[to];
+  if (from !== to) {
+    data.status = ST_OF[to];
+  }
   if (sortBy === 'manual') {
-    var k = ids.indexOf(id),
-      p = by[ids[k - 1]],
-      n = by[ids[k + 1]],
-      a = p ? rankOf(p) : null,
-      b = n ? rankOf(n) : null,
-      r = rankOf(cur);
+    var k = ids.indexOf(id);
+    var p = by[ids[k - 1]];
+    var n = by[ids[k + 1]];
+    var a = p ? rankOf(p) : null;
+    var b = n ? rankOf(n) : null;
+    var r = rankOf(cur);
     if (p && n && b - a < 1e-6) {
       var base = rankOf(by[ids[0]]);
       ids.forEach(function (x, j) {
-        if (x !== id && by[x] && rankOf(by[x]) !== base + j) patch('items', x, { rank: base + j }, '', { quiet: true });
+        if (x !== id && by[x] && rankOf(by[x]) !== base + j) {
+          patch('items', x, { rank: base + j }, '', { quiet: true });
+        }
       });
       r = base + k;
     } else if (p && n) {
-      if (!(r > a && r < b)) r = (a + b) / 2;
+      if (!(r > a && r < b)) {
+        r = (a + b) / 2;
+      }
     } else if (p) {
-      if (!(r > a)) r = a + 1;
+      if (!(r > a)) {
+        r = a + 1;
+      }
     } else if (n) {
-      if (!(r < b)) r = b - 1;
+      if (!(r < b)) {
+        r = b - 1;
+      }
     }
-    if (r !== rankOf(cur)) data.rank = r;
+    if (r !== rankOf(cur)) {
+      data.rank = r;
+    }
   }
-  if (data.status) patch('items', id, data, T('action.moved'));
-  else if ('rank' in data) patch('items', id, data, '', { quiet: true });
-  else renderItems();
+  if (data.status) {
+    patch('items', id, data, T('action.moved'));
+  } else if ('rank' in data) {
+    patch('items', id, data, '', { quiet: true });
+  } else {
+    renderItems();
+  }
 }
 function attachSorts(board) {
   var man = sortBy === 'manual';
@@ -53,20 +71,25 @@ function attachSorts(board) {
           dragging = true;
         },
         onEnd: function (ev) {
-          var id = ev.item.dataset.id,
-            from = ev.from.dataset.col,
-            to = ev.to.dataset.col,
-            ids = Array.prototype.map.call(ev.to.querySelectorAll('.item'), function (n) {
-              return n.dataset.id;
-            }),
-            moved = from !== to || ev.oldDraggableIndex !== ev.newDraggableIndex;
+          var id = ev.item.dataset.id;
+          var from = ev.from.dataset.col;
+          var to = ev.to.dataset.col;
+          var ids = Array.prototype.map.call(ev.to.querySelectorAll('.item'), function (n) {
+            return n.dataset.id;
+          });
+          var moved = from !== to || ev.oldDraggableIndex !== ev.newDraggableIndex;
           /* let the library finish with the old cards before they are replaced */
           setTimeout(function () {
             dragging = false;
-            if (moved && canWrite && db) dropCard(id, from, to, ids);
-            else {
-              if (moved) toast(T('msg.no_connection'));
-              if (moved || pendingRender) renderItems();
+            if (moved && canWrite && db) {
+              dropCard(id, from, to, ids);
+            } else {
+              if (moved) {
+                toast(T('msg.no_connection'));
+              }
+              if (moved || pendingRender) {
+                renderItems();
+              }
             }
           }, 0);
         },
@@ -80,8 +103,8 @@ function renderItems() {
     return;
   }
   pendingRender = false;
-  var box = $('items'),
-    place = keepPlace(box);
+  var box = $('items');
+  var place = keepPlace(box);
   dropSorts();
   box.textContent = '';
   box.classList.toggle('is-board', view === 'board'); /* search keeps the chosen view (columns stay columns) */
@@ -104,15 +127,18 @@ function renderItems() {
         cd.classList.add('mini');
         body.appendChild(cd);
       });
-      if (!its.length) body.appendChild(el('p', 'muted small empty-col', T('empty.column')));
+      if (!its.length) {
+        body.appendChild(el('p', 'muted small empty-col', T('empty.column')));
+      }
       c.appendChild(body);
       board.appendChild(c);
     });
     box.appendChild(board);
     backToPlace(box, place);
     renderCounts();
-    if (window.Sortable) attachSorts(board);
-    else if (!sortableLoaded) {
+    if (window.Sortable) {
+      attachSorts(board);
+    } else if (!sortableLoaded) {
       sortableLoaded = true;
       loadScript(
         'https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js',
@@ -125,18 +151,23 @@ function renderItems() {
           sortableLoaded = false;
           step('sortable load failed');
           box.onpointermove = function (e) {
-            if (!window.Sortable && e.buttons && e.pointerType === 'mouse' && e.target.closest('.mini .title-row'))
+            if (!window.Sortable && e.buttons && e.pointerType === 'mouse' && e.target.closest('.mini .title-row')) {
               toast(T('msg.no_drag'));
+            }
           };
         });
     }
     return;
   }
-  if (!list.length)
-    box.appendChild(
-      el('div', 'empty', query ? T('empty.filter') : filter === 'archive' ? T('empty.archive') : T('empty.tasks')),
-    );
-  else {
+  if (!list.length) {
+    var nothing = T('empty.tasks');
+    if (query) {
+      nothing = T('empty.filter');
+    } else if (filter === 'archive') {
+      nothing = T('empty.archive');
+    }
+    box.appendChild(el('div', 'empty', nothing));
+  } else {
     var l = el('div', 'list');
     list.forEach(function (i) {
       l.appendChild(itemCard(i));
@@ -198,9 +229,12 @@ function renderLog() {
     row.appendChild(el('span', 'log-at', fmt(e.at)));
     var txt = el('span', 'log-txt');
     txt.appendChild(el('b', null, whoOf(e) + ' · ' + e.action + ' '));
-    if (e.key || e.title)
+    if (e.key || e.title) {
       txt.appendChild(document.createTextNode((e.key ? e.key + ' ' : '') + (e.title ? '"' + e.title + '"' : '')));
-    if (e.details) txt.appendChild(el('span', 'muted small', ' · ' + e.details));
+    }
+    if (e.details) {
+      txt.appendChild(el('span', 'muted small', ' · ' + e.details));
+    }
     row.appendChild(txt);
     box.appendChild(row);
   });

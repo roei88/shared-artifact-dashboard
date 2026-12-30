@@ -1,14 +1,14 @@
 /* what a restore would change: only documents that are missing now or differ in a real field */
 function diffBackup(d) {
-  var out = [],
-    newer = 0;
+  var out = [];
+  var newer = 0;
   [
     ['projects', merged('projects')],
     ['releases', merged('releases')],
     ['items', merged('items')],
   ].forEach(function (p) {
-    var cur = {},
-      old = {};
+    var cur = {};
+    var old = {};
     p[1].forEach(function (x) {
       cur[x.id] = x;
     });
@@ -20,10 +20,14 @@ function diffBackup(d) {
         return;
       }
       var ch = fieldsBack(x, c);
-      if (Object.keys(ch).length) out.push({ col: p[0], doc: x, now: c, ch: ch });
+      if (Object.keys(ch).length) {
+        out.push({ col: p[0], doc: x, now: c, ch: ch });
+      }
     });
     p[1].forEach(function (x) {
-      if (!old[x.id]) newer++;
+      if (!old[x.id]) {
+        newer++;
+      }
     });
   });
   return { rows: out, newer: newer };
@@ -31,8 +35,12 @@ function diffBackup(d) {
 function fieldsBack(x, c) {
   var ch = {};
   Object.keys(Object.assign({}, x, c)).forEach(function (k) {
-    if (k === 'id' || k === 'updatedAt' || k === 'rank' || k.charAt(0) === '_') return;
-    if (!alike(x[k], c[k])) ch[k] = x[k] === undefined ? '' : x[k];
+    if (k === 'id' || k === 'updatedAt' || k === 'rank' || k.charAt(0) === '_') {
+      return;
+    }
+    if (!alike(x[k], c[k])) {
+      ch[k] = x[k] === undefined ? '' : x[k];
+    }
   });
   return ch;
 }
@@ -45,12 +53,16 @@ function emptyV(v) {
 /* the person chose from what the comparison showed. A chosen row that is no longer that (somebody changed one of its fields, deleted the document, or brought a missing one back) stops the restore: before anything is written, or right before its own turn.
      Not a change by somebody: this person's own that still waits to be saved, for it was in what they saw, and what an earlier try of this restore wrote */
 function rowMoved(r, c) {
-  if (r.gone) return !!c && !(r.tried && !Object.keys(fieldsBack(r.doc, c)).length);
-  if (!c) return true;
+  if (r.gone) {
+    return !!c && !(r.tried && !Object.keys(fieldsBack(r.doc, c)).length);
+  }
+  if (!c) {
+    return true;
+  }
   var e = (lsGet()[r.col] || {})[r.doc.id];
   return Object.keys(r.ch).some(function (f) {
-    var a = c[f],
-      b = r.now[f];
+    var a = c[f];
+    var b = r.now[f];
     return !(
       alike(a, b) ||
       (r.tried && (alike(a, r.ch[f]) || same(a, r.tried[f]))) ||
@@ -63,10 +75,10 @@ async function rowNow(r) {
   return sn.exists ? sn.data() : null;
 }
 async function restoreRows(rows, at) {
-  var n = 0,
-    k,
-    r,
-    c;
+  var n = 0;
+  var k;
+  var r;
+  var c;
   function moved() {
     return {
       code: 'changed',
@@ -75,29 +87,37 @@ async function restoreRows(rows, at) {
   }
   for (k = 0; k < rows.length; k++) {
     r = rows[k];
-    if (r.done) n++;
+    if (r.done) {
+      n++;
+    }
   }
   for (k = 0; k < rows.length; k++) {
     r = rows[k];
-    if (!r.done && rowMoved(r, await rowNow(r))) throw moved();
+    if (!r.done && rowMoved(r, await rowNow(r))) {
+      throw moved();
+    }
   }
   await makeBackup('before');
   for (k = 0; k < rows.length; k++) {
     r = rows[k];
-    if (r.done) continue;
+    if (r.done) {
+      continue;
+    }
     c = await rowNow(r);
-    if (rowMoved(r, c)) throw moved();
-    var ref = db.collection(r.col).doc(r.doc.id),
-      o = r.gone ? strip(r.doc) : Object.assign({}, r.ch);
+    if (rowMoved(r, c)) {
+      throw moved();
+    }
+    var ref = db.collection(r.col).doc(r.doc.id);
+    var o = r.gone ? strip(r.doc) : Object.assign({}, r.ch);
     delete o.id;
     o.updatedAt = stampAfter(c);
     r.tried = c || {};
     forget(r.col, r.doc.id);
     /* a document that is still there gets only the fields that were shown */
     await retry(
-      (function (ref, part, o) {
+      (function (target, part, values) {
         return function () {
-          return part ? ref.update(o) : ref.set(o);
+          return part ? target.update(values) : target.set(values);
         };
       })(ref, !r.gone, o),
     );
@@ -116,25 +136,32 @@ async function restoreRows(rows, at) {
 }
 function bkMsg(t) {
   var m = $('bk2-msg');
-  if (m) m.textContent = t || '';
+  if (m) {
+    m.textContent = t || '';
+  }
 }
 function nItems(n, one) {
   return n === 1 ? one || T('count.items.one') : T('count.items.other', { n: n });
 }
 function kindName(k) {
-  return k === 'auto' ? T('backup.kind.auto') : k === 'before' ? T('backup.kind.before') : T('backup.kind.manual');
+  if (k === 'auto') {
+    return T('backup.kind.auto');
+  }
+  return k === 'before' ? T('backup.kind.before') : T('backup.kind.manual');
 }
 function renderBackups() {
   var box = $('bk2-list');
-  if (!box) return;
+  if (!box) {
+    return;
+  }
   box.textContent = '';
   var L = bkList || [];
   $('bk2-sum').textContent = L.length
     ? T('backup.last', { at: fmt(L[0].at), copies: T('backup.copies', { n: L.length }) })
     : T('backup.none');
   L.forEach(function (m) {
-    var on = bkOpen === m.id,
-      r = el('div', 'bk-row' + (on ? ' on' : ''));
+    var on = bkOpen === m.id;
+    var r = el('div', 'bk-row' + (on ? ' on' : ''));
     r.appendChild(el('b', null, fmt(m.at)));
     r.appendChild(el('span', 'pill', kindName(m.kind)));
     r.appendChild(
@@ -174,11 +201,12 @@ function renderBackups() {
   });
 }
 function rowName(r) {
-  return r.col === 'items'
-    ? keyOf(r.doc) + ' ' + (r.doc.title || '')
-    : r.col === 'releases'
-      ? T('rel.name', { name: r.doc.name || r.doc.id })
-      : T('project.name', { name: r.doc.name || r.doc.id });
+  if (r.col === 'items') {
+    return keyOf(r.doc) + ' ' + (r.doc.title || '');
+  }
+  return r.col === 'releases'
+    ? T('rel.name', { name: r.doc.name || r.doc.id })
+    : T('project.name', { name: r.doc.name || r.doc.id });
 }
 function renderDiff(d, at) {
   var box = $('bk2-diff');
@@ -207,8 +235,8 @@ function renderDiff(d, at) {
       }),
     ),
   );
-  var boxes = [],
-    go = el('button', 'danger solid', T('restore.selected'));
+  var boxes = [];
+  var go = el('button', 'danger solid', T('restore.selected'));
   go.disabled = true;
   function upd() {
     var n = boxes.filter(function (c) {
@@ -217,8 +245,8 @@ function renderDiff(d, at) {
     go.disabled = !n;
     go.textContent = n ? T('restore.do', { what: nItems(n) }) : T('restore.selected');
   }
-  var allL = el('label', 'inline'),
-    ac = document.createElement('input');
+  var allL = el('label', 'inline');
+  var ac = document.createElement('input');
   ac.type = 'checkbox';
   ac.id = 'bk2-all';
   allL.appendChild(ac);
@@ -232,8 +260,8 @@ function renderDiff(d, at) {
   box.appendChild(allL);
   var ul = el('div', 'bk-diff');
   f.rows.forEach(function (r, n) {
-    var l = el('label', 'bk-d'),
-      c = document.createElement('input');
+    var l = el('label', 'bk-d');
+    var c = document.createElement('input');
     c.type = 'checkbox';
     c.id = 'bk2-' + n;
     c.addEventListener('change', upd);
@@ -264,8 +292,9 @@ function renderDiff(d, at) {
         ok: T('restore.yes'),
         danger: true,
       }))
-    )
+    ) {
       return;
+    }
     go.disabled = true;
     go.textContent = T('restore.working');
     try {
@@ -297,7 +326,9 @@ function renderDiff(d, at) {
   box.appendChild(go);
 }
 async function openBackups() {
-  if (!db) return;
+  if (!db) {
+    return;
+  }
   try {
     await listBackups();
     renderBackups();

@@ -46,14 +46,16 @@ function exportMd() {
       (BOARD_URL ? ' · ' + BOARD_URL : '') +
       (live.items ? '' : ' · ' + T('export.copy', { at: cacheAtText() })),
   ];
-  var a = activeRel(),
-    l = liveRel();
+  var a = activeRel();
+  var l = liveRel();
   L.push('', T('export.versions', { dev: a ? a.name : '-', live: l ? l.name : '-' }));
   exportSections().forEach(function (s) {
     var its = itemsOf(s[0]).filter(function (i) {
       return !i.archived;
     });
-    if (!its.length) return;
+    if (!its.length) {
+      return;
+    }
     var p = progressOf(s[0]);
     L.push('', '## ' + T('export.progress', { name: s[1], done: p.done, total: p.total }));
     COLS.forEach(function (g) {
@@ -62,7 +64,9 @@ function exportMd() {
           return g[2].indexOf(i.status) >= 0 && !isWaiting(i);
         })
         .sort(SORTS.sev);
-      if (!gi.length) return;
+      if (!gi.length) {
+        return;
+      }
       L.push('', '### ' + g[1] + ' (' + gi.length + ')');
       gi.forEach(function (i) {
         L.push(
@@ -75,9 +79,15 @@ function exportMd() {
               })
               .join(' | '),
         );
-        if (i.desc) L.push('  - ' + T('export.desc', { text: String(i.desc).replace(/\n+/g, ' ') }));
-        if (i.answer) L.push('  - ' + T('export.answer', { text: String(i.answer).replace(/\n+/g, ' / ') }));
-        if (i.note) L.push('  - ' + T('export.note', { text: String(i.note).replace(/\n+/g, ' ') }));
+        if (i.desc) {
+          L.push('  - ' + T('export.desc', { text: String(i.desc).replace(/\n+/g, ' ') }));
+        }
+        if (i.answer) {
+          L.push('  - ' + T('export.answer', { text: String(i.answer).replace(/\n+/g, ' / ') }));
+        }
+        if (i.note) {
+          L.push('  - ' + T('export.note', { text: String(i.note).replace(/\n+/g, ' ') }));
+        }
       });
     });
     var w = its.filter(isWaiting);
@@ -103,8 +113,8 @@ function exportMd() {
       L.push('- ' + keyOf(i) + ' ' + i.title);
     });
   }
-  var lg = logs.slice().sort(function (a, b) {
-    return String(b.at).localeCompare(String(a.at));
+  var lg = logs.slice().sort(function (first, second) {
+    return String(second.at).localeCompare(String(first.at));
   });
   if (lg.length) {
     L.push('', '## ' + T('export.log'), '');
@@ -149,7 +159,9 @@ function exportHtml() {
     var its = itemsOf(s[0]).filter(function (i) {
       return !i.archived;
     });
-    if (!its.length) return;
+    if (!its.length) {
+      return;
+    }
     var p = progressOf(s[0]);
     h.push('<h2>' + esc(s[1]) + ' · ' + p.done + '/' + p.total + '</h2>');
     COLS.forEach(function (g) {
@@ -158,7 +170,9 @@ function exportHtml() {
           return g[2].indexOf(i.status) >= 0;
         })
         .sort(SORTS.sev);
-      if (!gi.length) return;
+      if (!gi.length) {
+        return;
+      }
       h.push('<h3>' + esc(g[1]) + ' (' + gi.length + ')</h3>');
       gi.forEach(function (i) {
         h.push(
@@ -202,21 +216,25 @@ async function exportPdf() {
   var msg = $('xp-msg');
   msg.textContent = T('export.making_pdf');
   try {
-    if (!window.html2canvas)
+    if (!window.html2canvas) {
       await loadScript(
         'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
         'BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==',
       );
-    if (!(window.jspdf && window.jspdf.jsPDF))
+    }
+    if (!(window.jspdf && window.jspdf.jsPDF)) {
       await loadScript(
         'https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js',
         'plOdviVmws4Y3JAvbnpfKb2hVxKM1lCwsi3vmElYRj+tiDLffZ4FVUj5a8vyKJ9pIgl8JCAHEJ4D1iUKBecswg==',
       );
+    }
     var host = document.createElement('div');
     host.className = 'xp-host';
     host.innerHTML = exportHtml();
     document.body.appendChild(host);
-    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
     /* a browser draws at most 65,535 pixels in one direction, and gives an empty picture without an error above that */
     var canvas = await window.html2canvas(host, {
       scale: Math.min(2, 65e3 / host.offsetHeight),
@@ -224,21 +242,23 @@ async function exportPdf() {
     });
     host.remove();
     var pdf = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
-    var pw = pdf.internal.pageSize.getWidth(),
-      ph = pdf.internal.pageSize.getHeight(),
-      m = 24;
-    var imgW = pw - 2 * m,
-      scale = imgW / canvas.width,
-      sliceH = Math.floor((ph - 2 * m) / scale),
-      y = 0,
-      first = true;
+    var pw = pdf.internal.pageSize.getWidth();
+    var ph = pdf.internal.pageSize.getHeight();
+    var m = 24;
+    var imgW = pw - 2 * m;
+    var scale = imgW / canvas.width;
+    var sliceH = Math.floor((ph - 2 * m) / scale);
+    var y = 0;
+    var first = true;
     while (y < canvas.height) {
       var hh = Math.min(sliceH, canvas.height - y);
       var c = document.createElement('canvas');
       c.width = canvas.width;
       c.height = hh;
       c.getContext('2d').drawImage(canvas, 0, y, canvas.width, hh, 0, 0, canvas.width, hh);
-      if (!first) pdf.addPage();
+      if (!first) {
+        pdf.addPage();
+      }
       pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', m, m, imgW, hh * scale);
       first = false;
       y += hh;
@@ -258,7 +278,9 @@ async function exportPdf() {
         ? T('export.cancelled')
         : T('export.pdf_failed', { why: (e && (e.code || e.message)) || T('common.error') });
     var x = document.querySelector('.xp-host');
-    if (x) x.remove();
+    if (x) {
+      x.remove();
+    }
   }
 }
 async function saveFile(name, data, msgId) {
@@ -278,9 +300,9 @@ async function saveFile(name, data, msgId) {
   }
 }
 function copyAll() {
-  var text = exportMd(),
-    msg = $('xp-msg'),
-    box = $('xp-box');
+  var text = exportMd();
+  var msg = $('xp-msg');
+  var box = $('xp-box');
   function fb() {
     box.hidden = false;
     box.value = text;
@@ -299,7 +321,9 @@ function copyAll() {
 /* a spreadsheet runs a text that starts like a formula */
 function csvCell(v) {
   v = v == null ? '' : String(v);
-  if (/^[=+@\t\r-]/.test(v)) v = "'" + v;
+  if (/^[=+@\t\r-]/.test(v)) {
+    v = "'" + v;
+  }
   return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
 }
 function backupCsv() {

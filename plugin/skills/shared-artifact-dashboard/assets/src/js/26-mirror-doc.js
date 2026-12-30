@@ -2,7 +2,9 @@
 function signature() {
   var m = '';
   items.concat(releases).forEach(function (x) {
-    if (String(x.updatedAt || '') > m) m = String(x.updatedAt || '');
+    if (String(x.updatedAt || '') > m) {
+      m = String(x.updatedAt || '');
+    }
   });
   return m + '|' + items.length + '|' + logs.length;
 }
@@ -21,27 +23,35 @@ function docEnd(p) {
   return arr && arr.length ? arr[arr.length - 1].endIndex : 0;
 }
 function scheduleMirror() {
-  if (!mcpApi || !MIRROR_DOC || curProj !== PROJ0.id) return;
+  if (!mcpApi || !MIRROR_DOC || curProj !== PROJ0.id) {
+    return;
+  }
   clearTimeout(mirrorTimer);
   mirrorTimer = setTimeout(mirrorNow, 6000);
 }
 async function mirrorNow() {
   /* only the main project, and only from confirmed data: otherwise look again later */
-  if (!mcpApi) return;
+  if (!mcpApi) {
+    return;
+  }
   if (mirrorBusy || curProj !== PROJ0.id || !allFresh()) {
     clearTimeout(mirrorTimer);
     mirrorTimer = setTimeout(mirrorNow, 6000);
     return;
   }
   var sig = signature();
-  if (readSetting('mirror_sig') === sig) return;
+  if (readSetting('mirror_sig') === sig) {
+    return;
+  }
   mirrorBusy = true;
   try {
     var text = exportMd();
     var r = await mcpApi.callTool('Google Docs', 'read_doc', { documentId: MIRROR_DOC });
     var end = docEnd(r && 'payload' in r ? r.payload : r);
     var reqs = [];
-    if (end > 2) reqs.push({ deleteContentRange: { range: { startIndex: 1, endIndex: end - 1 } } });
+    if (end > 2) {
+      reqs.push({ deleteContentRange: { range: { startIndex: 1, endIndex: end - 1 } } });
+    }
     reqs.push({ insertText: { location: { index: 1 }, text: text } });
     reqs.push({
       updateParagraphStyle: {

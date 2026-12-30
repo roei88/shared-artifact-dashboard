@@ -5,3 +5,9 @@ target-version = "py39"
 
 [lint]
 select = ["E", "F", "W", "I", "B", "UP", "N"]
+
+[lint.per-file-ignores]
+# long lines of HTML and JavaScript that these files hold as text
+"demo/build.py" = ["E501"]
+"plugin/skills/shared-artifact-dashboard/scripts/import_board.py" = ["E501"]
+"tests/test_demo.py" = ["E501"]

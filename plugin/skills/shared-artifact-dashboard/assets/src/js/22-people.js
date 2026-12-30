@@ -1,7 +1,9 @@
 function step(s) {
   diagState.steps.push(new Date().toISOString().slice(11, 19) + ' ' + s);
   var d = $('diag');
-  if (d) d.textContent = JSON.stringify(diagData(), null, 1);
+  if (d) {
+    d.textContent = JSON.stringify(diagData(), null, 1);
+  }
 }
 function withTimeout(p, ms) {
   return Promise.race([
@@ -22,13 +24,17 @@ function idName(id) {
 var REPO_URL = CONFIG.repoUrl;
 function branchOf(i) {
   var s = String(i.branch || '').trim();
-  if (!s) return null;
+  if (!s) {
+    return null;
+  }
   var m = s.match(/^(\S+)(?:\s+#(\d+))?$/);
   return m ? { name: m[1], pr: m[2] || '', text: s } : { name: s, pr: '', text: s };
 }
 function branchChip(i) {
   var b = branchOf(i);
-  if (!b) return null;
+  if (!b) {
+    return null;
+  }
   var t = '⎇ ' + b.name + (b.pr ? ' · PR ' + b.pr : '');
   var tip = T('branch.tip', { name: b.name, pr: b.pr ? ' (PR ' + b.pr + ')' : '' });
   if (REPO_URL && !/\.\./.test(b.name)) {
@@ -65,9 +71,13 @@ function whoOf(e) {
 }
 function setSync(t) {
   var e = $('sync');
-  if (e) e.textContent = t;
+  if (e) {
+    e.textContent = t;
+  }
   var lg = document.querySelector('.ovr-top .logo');
-  if (lg) lg.title = T('sync.title', { state: t });
+  if (lg) {
+    lg.title = T('sync.title', { state: t });
+  }
 }
 function strip(o) {
   var c = Object.assign({}, o);

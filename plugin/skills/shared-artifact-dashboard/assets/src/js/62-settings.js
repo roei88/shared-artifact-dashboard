@@ -11,7 +11,9 @@
     setTasksTab('items');
   }
   tap(g, function () {
-    if ($('pane-tasks').dataset.tt === 'set') return leave();
+    if ($('pane-tasks').dataset.tt === 'set') {
+      return leave();
+    }
     setTab('tasks');
     $('createbox').hidden = true;
     setTasksTab('set');
@@ -21,15 +23,17 @@
     g.focus();
   });
   /* a row of choices: [value, words]; the chosen one is pressed */
-  function choice(id, now, opts, set) {
+  function choice(id, current, opts, set) {
     var box = $(id);
     opts.forEach(function (o) {
       var b = el('button', 'opt', o[1]);
       b.type = 'button';
       b.dataset.v = o[0];
       b.lang = o[2] || '';
-      if (!o[2]) b.removeAttribute('lang');
-      b.setAttribute('aria-pressed', o[0] === now);
+      if (!o[2]) {
+        b.removeAttribute('lang');
+      }
+      b.setAttribute('aria-pressed', o[0] === current);
       tap(b, function () {
         [].forEach.call(box.children, function (x) {
           x.setAttribute('aria-pressed', x === b);
@@ -87,8 +91,8 @@
   tap($('set-newproj'), function () {
     projForm(null);
   });
-  var t = document.querySelector('.tour'),
-    b = $('set-tour');
+  var t = document.querySelector('.tour');
+  var b = $('set-tour');
   b.hidden = !t;
   tap(b, function () {
     leave();

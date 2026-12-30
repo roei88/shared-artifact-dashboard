@@ -1,6 +1,17 @@
 """Tests of the Python scripts.   py -m unittest discover -s tests"""
 
-import contextlib, copy, datetime as dt, io, json, os, shutil, subprocess, sys, tempfile, time, unittest
+import contextlib
+import copy
+import datetime as dt
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -9,7 +20,11 @@ SCRIPTS = os.path.join(SKILL, "scripts")
 CONFIG = os.path.join(SKILL, "assets", "board.config.example.json")
 CONFIG_HE = os.path.join(SKILL, "assets", "board.config.example.he.json")
 sys.path.insert(0, SCRIPTS)
-import board_config, board_write, build_board, patch_util, validate_data  # noqa: E402
+import board_config  # noqa: E402
+import board_write  # noqa: E402
+import build_board  # noqa: E402
+import patch_util  # noqa: E402
+import validate_data  # noqa: E402
 
 NOW = dt.datetime(2026, 3, 1, 10, 20, 30, 123000, dt.timezone.utc)
 
@@ -34,7 +49,7 @@ class Write(unittest.TestCase):
         return self.p.plan({"changes": list(changes)})
 
     def refused(self, text, *changes, **kw):
-        with self.assertRaises(board_write.Bad) as e:
+        with self.assertRaises(board_write.RequestError) as e:
             self.plan(*changes, **kw)
         self.assertIn(text, str(e.exception))
 
@@ -656,7 +671,8 @@ class FolderNames(unittest.TestCase):
                 [os.path.join(ROOT, "demo", "make_demo.py"), "--out", os.path.join(out, "demo")],
                 [
                     "-c",
-                    'import sys; sys.path.insert(0, sys.argv[1]); import patch_util; patch_util.Patch(sys.argv[2]).add_css("t", ".b{top:0}").save()',
+                    "import sys; sys.path.insert(0, sys.argv[1]); import patch_util; "
+                    'patch_util.Patch(sys.argv[2]).add_css("t", ".b{top:0}").save()',
                     SCRIPTS,
                     css,
                 ],
@@ -954,9 +970,11 @@ class Live(unittest.TestCase):
 
     # what claude.ai puts around a page, as read back from a published board
     HEAD = (
-        '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">'
+        "<!doctype html><html><head><meta charset=utf8><meta name=viewport "
+        'content="width=device-width,initial-scale=1,viewport-fit=cover">'
         "<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}"
-        "html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}"
+        "html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px "
+        "-apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}"
         "img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>\n"
     )
     PAGE, TAIL = "<title>Board</title>\n<p>one</p>\n", "\n\n</body></html>"

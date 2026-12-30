@@ -29,12 +29,12 @@ def scene_names():
 
 class DemoConfig(unittest.TestCase):
     def test_every_trigger_and_scene_has_a_rule_in_both_languages(self):
-        triggers = set(re.findall(r"kind\s*===\s*['\"](\w+)['\"]\)\s*return", ENGINE)) | set(
+        triggers = set(re.findall(r"kind\s*===\s*['\"](\w+)['\"]\)\s*\{?\s*return", ENGINE)) | set(
             re.findall(r"!o\.(\w+)", ENGINE)
         )
         self.assertEqual(len(triggers), 5, triggers)
         for lang in ("en", "he"):
-            rules = load_config(str(DEMO / ("board.config.%s.json" % lang)))["eggs"]["rules"]
+            rules = load_config(str(DEMO / (f"board.config.{lang}.json")))["eggs"]["rules"]
             used = {k for r in rules for k in r["on"]}
             self.assertEqual(triggers - used, set(), lang)
             self.assertEqual(set(scene_names()) - {r["scene"] for r in rules}, set(), lang)
@@ -45,7 +45,7 @@ class DemoData(unittest.TestCase):
         now = dt.datetime.now().astimezone()
         today = now.strftime("%Y-%m-%d")
         for lang in ("en", "he"):
-            cfg = load_config(str(DEMO / ("board.config.%s.json" % lang)))
+            cfg = load_config(str(DEMO / (f"board.config.{lang}.json")))
             with tempfile.TemporaryDirectory() as out:
                 make(lang, out, now)
                 items, log, releases, projects = (
@@ -150,7 +150,7 @@ class EasterEggsDoc(unittest.TestCase):
 
     def assert_named(self, names):
         self.assertTrue(names)
-        self.assertEqual([n for n in names if "`%s`" % n not in self.doc], [])
+        self.assertEqual([n for n in names if f"`{n}`" not in self.doc], [])
 
     def test_every_rule_key_is_documented(self):
         base = re.search(r"var BASE = \{(.*?)\};", ENGINE, re.S).group(1)

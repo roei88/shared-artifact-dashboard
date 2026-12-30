@@ -2,9 +2,9 @@
      A field remembers the text the person started from. If someone else (a person or an automation) changed it meanwhile:
      different lines are combined, the same lines open a choice, and nothing typed is thrown away. */
 function saveText(i, k, mine, base, action, extra) {
-  var cur = freshOf(i),
-    theirs = String(cur[k] || ''),
-    dk = 'c:' + i.id + ':' + k;
+  var cur = freshOf(i);
+  var theirs = String(cur[k] || '');
+  var dk = 'c:' + i.id + ':' + k;
   mine = String(mine);
   base = String(base || '');
   function put(v) {
@@ -14,7 +14,9 @@ function saveText(i, k, mine, base, action, extra) {
     return patch('items', i.id, data, action);
   }
   /* deleted meanwhile: the draft stays, and is there again if the task is restored */
-  if (cur === i && allItems.indexOf(i) < 0) return patch('items', i.id, {});
+  if (cur === i && allItems.indexOf(i) < 0) {
+    return patch('items', i.id, {});
+  }
   if (mine === theirs || mine === base) {
     saveDraft(dk, '');
     return Promise.resolve(true);
@@ -25,9 +27,11 @@ function saveText(i, k, mine, base, action, extra) {
     renderItems();
     return Promise.resolve(false);
   }
-  if (theirs === base) return put(mine);
-  var multi = !!LTEXT[k],
-    m = multi ? merge3(base, mine, theirs) : { conflict: true };
+  if (theirs === base) {
+    return put(mine);
+  }
+  var multi = !!LTEXT[k];
+  var m = multi ? merge3(base, mine, theirs) : { conflict: true };
   if (!m.conflict) {
     toast(T('merge.done', { field: FIELD[k][0], key: keyOf(i) }), 6000);
     step('merged ' + keyOf(i) + '.' + k);
@@ -35,8 +39,12 @@ function saveText(i, k, mine, base, action, extra) {
   }
   step('conflict ' + keyOf(i) + '.' + k);
   return conflictBox(FIELD[k][0], keyOf(i), mine, theirs, multi).then(function (c) {
-    if (c === 'mine') return put(mine);
-    if (c === 'both') return put(m.text);
+    if (c === 'mine') {
+      return put(mine);
+    }
+    if (c === 'both') {
+      return put(m.text);
+    }
     if (c === 'theirs') {
       saveDraft(dk, '');
       renderItems();
@@ -49,9 +57,9 @@ function saveText(i, k, mine, base, action, extra) {
 }
 function conflictBox(name, key, mine, theirs, both) {
   return new Promise(function (res) {
-    var prev = document.activeElement,
-      back = el('div', 'cf-back'),
-      dlg = el('div', 'cf-dlg cf-wide');
+    var prev = document.activeElement;
+    var back = el('div', 'cf-back');
+    var dlg = el('div', 'cf-dlg cf-wide');
     back.id = 'cf-conflict';
     dlg.setAttribute('role', 'alertdialog');
     dlg.setAttribute('aria-modal', 'true');
@@ -73,8 +81,8 @@ function conflictBox(name, key, mine, theirs, both) {
       two.appendChild(s);
     });
     dlg.appendChild(two);
-    var row = el('div', 'cf-row'),
-      bs = [];
+    var row = el('div', 'cf-row');
+    var bs = [];
     (both ? [['both', T('merge.keep_both'), 'primary']] : [])
       .concat([
         ['mine', T('merge.keep_mine'), both ? null : 'primary'],
@@ -96,7 +104,9 @@ function conflictBox(name, key, mine, theirs, both) {
       document.removeEventListener('keydown', key2, true);
       back.remove();
       try {
-        if (prev && prev.focus && document.contains(prev)) prev.focus({ preventScroll: true });
+        if (prev && prev.focus && document.contains(prev)) {
+          prev.focus({ preventScroll: true });
+        }
       } catch (e) {}
       res(v);
     }
@@ -117,16 +127,18 @@ function conflictBox(name, key, mine, theirs, both) {
   });
 }
 function textField(i, k, id, label, action, extra) {
-  var multi = !!LTEXT[k],
-    dk = 'c:' + i.id + ':' + k,
-    dr = drafts[dk],
-    cur = String(i[k] || ''),
-    base = cur,
-    l = document.createElement('label');
+  var multi = !!LTEXT[k];
+  var dk = 'c:' + i.id + ':' + k;
+  var dr = drafts[dk];
+  var cur = String(i[k] || '');
+  var base = cur;
+  var l = document.createElement('label');
   l.htmlFor = id;
   l.textContent = label;
   var t = document.createElement(multi ? 'textarea' : 'input');
-  if (!multi) t.type = 'text';
+  if (!multi) {
+    t.type = 'text';
+  }
   t.id = id;
   t.dir = 'auto';
   t.value = cur;
@@ -150,8 +162,8 @@ function textField(i, k, id, label, action, extra) {
     t.value = dr.v;
     base = dr.b;
     var n = el('span', 'draft-note', T('draft.unsaved'));
-    var s = el('button', 'link', T('common.save')),
-      x = el('button', 'link', T('common.delete'));
+    var s = el('button', 'link', T('common.save'));
+    var x = el('button', 'link', T('common.delete'));
     tap(s, function (e) {
       e.preventDefault();
       commit();
@@ -180,8 +192,8 @@ function addFiles(i, up) {
   return patch('items', i.id, { files: (freshOf(i).files || []).concat(up) }, T('action.files_added'));
 }
 function saveLabels(i, mine) {
-  var was = labelsOf(i),
-    cur = labelsOf(freshOf(i));
+  var was = labelsOf(i);
+  var cur = labelsOf(freshOf(i));
   return patch('items', i.id, { labels: mergeList(was, mine, cur) });
 }
 /* each line of free text follows its own language: a line with Hebrew or Arabic letters runs right to left, one with any other letters left to right, one without letters like the page */
@@ -191,7 +203,13 @@ function bidiP(cls, text) {
     .split('\n')
     .forEach(function (t) {
       var s = el('span', 'bidi-line', t);
-      s.dir = /[\u0590-\u08ff]/.test(t) ? 'rtl' : /\p{L}/u.test(t) ? 'ltr' : RTL ? 'rtl' : 'ltr';
+      if (/[\u0590-\u08ff]/.test(t)) {
+        s.dir = 'rtl';
+      } else if (/\p{L}/u.test(t)) {
+        s.dir = 'ltr';
+      } else {
+        s.dir = RTL ? 'rtl' : 'ltr';
+      }
       p.appendChild(s);
     });
   return p;

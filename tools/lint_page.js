@@ -10,7 +10,7 @@ const folder = path.join(__dirname, '../plugin/skills/shared-artifact-dashboard/
 const names = `window document localStorage history location navigator console setTimeout clearTimeout setInterval
   clearInterval requestAnimationFrame matchMedia getComputedStyle Intl URL Blob File FileReader Image DOMParser Event
   KeyboardEvent innerWidth innerHeight scrollX scrollY scrollTo scrollBy addEventListener removeEventListener crypto
-  performance CSS ResizeObserver MutationObserver IntersectionObserver AbortController TextEncoder TextDecoder fetch`;
+  performance CSS ResizeObserver MutationObserver IntersectionObserver AbortController TextEncoder TextDecoder fetch createImageBitmap Response CompressionStream DecompressionStream btoa atob`;
 const globals = Object.fromEntries(names.split(/\s+/).map((name) => [name, 'readonly']));
 
 /** the names of the files of one build: the optional parts, or what stands in their place */
@@ -45,6 +45,8 @@ function join(files) {
 }
 
 const found = new Map();
+// a variable that only an optional part uses is unused in the other build: it counts when both builds say it
+const unused = new Map();
 for (const withOptional of [true, false]) {
   const { code, places } = join(filesOf(withOptional));
   const config = { languageOptions: { ecmaVersion: 'latest', sourceType: 'script', globals }, rules };
@@ -55,7 +57,14 @@ for (const withOptional of [true, false]) {
       continue;
     }
     const where = place ? `${place.name}:${place.line}:${message.column}` : `joined:${message.line}`;
-    found.set(`${where} ${message.ruleId} ${message.message}`, message.severity);
+    const line = `${where} ${message.ruleId} ${message.message.replace(/ on line \d+ column \d+/, '')}`;
+    if (message.ruleId === 'no-unused-vars') {
+      unused.set(line, (unused.get(line) || 0) + 1);
+      if (unused.get(line) < 2) {
+        continue;
+      }
+    }
+    found.set(line, message.severity);
   }
 }
 for (const [line, severity] of found) {

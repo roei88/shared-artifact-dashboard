@@ -17,7 +17,9 @@ function liveRel() {
   return a[a.length - 1] || null;
 }
 function relName(id) {
-  if (!id || id === NOREL) return T('rel.none');
+  if (!id || id === NOREL) {
+    return T('rel.none');
+  }
   var r = releases.filter(function (x) {
     return x.id === id;
   })[0];
@@ -62,15 +64,19 @@ function nextName(n) {
   var p = String(n || '1.0')
     .split('.')
     .map(Number);
-  if (p.length < 2) p.push(0);
+  if (p.length < 2) {
+    p.push(0);
+  }
   p[1] = (p[1] || 0) + 1;
   return p[0] + '.' + p[1];
 }
 
 /* ---------- comparing values ---------- */
 function canon(v) {
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
-  if (v && typeof v === 'object')
+  if (Array.isArray(v)) {
+    return '[' + v.map(canon).join(',') + ']';
+  }
+  if (v && typeof v === 'object') {
     return (
       '{' +
       Object.keys(v)
@@ -84,6 +90,7 @@ function canon(v) {
         .join(',') +
       '}'
     );
+  }
   return JSON.stringify(v === undefined ? null : v);
 }
 function byId(a, b) {

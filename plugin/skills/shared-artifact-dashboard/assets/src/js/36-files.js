@@ -1,21 +1,39 @@
 /* ---------- files ---------- */
 function fileType(f) {
-  if (f.type && !/;/.test(f.type) && f.type !== 'application/octet-stream') return f.type;
+  if (f.type && !/;/.test(f.type) && f.type !== 'application/octet-stream') {
+    return f.type;
+  }
   var n = (f.name || '').toLowerCase();
-  if (/\.txt$/.test(n)) return 'text/plain';
-  if (/\.pdf$/.test(n)) return 'application/pdf';
-  if (/\.(jpe?g)$/.test(n)) return 'image/jpeg';
-  if (/\.png$/.test(n)) return 'image/png';
-  if (/\.heic$/.test(n)) return 'image/heic';
-  if (/\.mp4$/.test(n)) return 'video/mp4';
-  if (/\.mov$/.test(n)) return 'video/quicktime';
+  if (/\.txt$/.test(n)) {
+    return 'text/plain';
+  }
+  if (/\.pdf$/.test(n)) {
+    return 'application/pdf';
+  }
+  if (/\.(jpe?g)$/.test(n)) {
+    return 'image/jpeg';
+  }
+  if (/\.png$/.test(n)) {
+    return 'image/png';
+  }
+  if (/\.heic$/.test(n)) {
+    return 'image/heic';
+  }
+  if (/\.mp4$/.test(n)) {
+    return 'video/mp4';
+  }
+  if (/\.mov$/.test(n)) {
+    return 'video/quicktime';
+  }
   return f.type || 'application/octet-stream';
 }
 /* a photo from a phone can hold the place and the device: drawing it again leaves only the picture, the right way up */
 async function clean(f) {
-  if (fileType(f) !== 'image/jpeg') return f;
-  var b = await createImageBitmap(f),
-    c = document.createElement('canvas');
+  if (fileType(f) !== 'image/jpeg') {
+    return f;
+  }
+  var b = await createImageBitmap(f);
+  var c = document.createElement('canvas');
   c.width = b.width;
   c.height = b.height;
   c.getContext('2d').drawImage(b, 0, 0);
@@ -33,8 +51,11 @@ async function clean(f) {
 async function uploadAll(fileList, failed) {
   var out = [];
   function no(f, why, said) {
-    if (failed) failed.push({ f: f, why: why });
-    else toast(said || why);
+    if (failed) {
+      failed.push({ f: f, why: why });
+    } else {
+      toast(said || why);
+    }
   }
   for (var i = 0; i < fileList.length; i++) {
     var f = fileList[i];
@@ -54,15 +75,13 @@ async function uploadAll(fileList, failed) {
       var r = await assets.upload(await clean(f), { type: fileType(f) });
       out.push((f.up = { id: r.id, name: f.name, type: r.contentType }));
     } catch (e) {
-      no(
-        f,
-        (e && e.code) === 'unsupported_type'
-          ? /^video\//.test(fileType(f))
-            ? T('files.not_accepted_video')
-            : T('files.not_accepted')
-          : T('files.why_code', { why: (e && e.code) || (e && e.message) || T('common.error') }),
-        T('files.upload_failed', { name: f.name }),
-      );
+      var why;
+      if ((e && e.code) === 'unsupported_type') {
+        why = /^video\//.test(fileType(f)) ? T('files.not_accepted_video') : T('files.not_accepted');
+      } else {
+        why = T('files.why_code', { why: (e && e.code) || (e && e.message) || T('common.error') });
+      }
+      no(f, why, T('files.upload_failed', { name: f.name }));
     }
   }
   return out;
@@ -75,9 +94,9 @@ function isImg(f) {
 function isVid(f) {
   return /^video\//.test(f.type || '');
 }
-var blobProbed = {},
-  blobProbeN = 0,
-  assetUrl = {};
+var blobProbed = {};
+var blobProbeN = 0;
+var assetUrl = {};
 function blobUrl(id) {
   return assetUrl[id] || '/_blob/' + encodeURIComponent(id).replace(/\./g, '');
 }
@@ -113,13 +132,21 @@ function mediaFailed(node, f, kind) {
     ph.tabIndex = 0;
     tap(ph, askStorage);
     ph.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') askStorage(e);
+      if (e.key === 'Enter' || e.key === ' ') {
+        askStorage(e);
+      }
     });
   }
-  if (node.parentNode) node.parentNode.replaceChild(ph, node);
-  if (blobProbed[f.id]) return;
+  if (node.parentNode) {
+    node.parentNode.replaceChild(ph, node);
+  }
+  if (blobProbed[f.id]) {
+    return;
+  }
   blobProbed[f.id] = 1;
-  if (++blobProbeN > 3) return;
+  if (++blobProbeN > 3) {
+    return;
+  }
   step('media failed ' + kind + ' ' + f.id.slice(0, 8) + ' (' + (f.type || '?') + ')');
   try {
     fetch(blobUrl(f.id), { method: 'GET', cache: 'no-store' }).then(
@@ -144,7 +171,9 @@ async function downloadFile(f) {
   }
   try {
     var r = await fetch(blobUrl(f.id));
-    if (!r.ok) throw { code: 'http ' + r.status };
+    if (!r.ok) {
+      throw { code: 'http ' + r.status };
+    }
     var bl = await r.blob();
     await downloadsApi.save({ filename: f.name || 'file-' + f.id, data: bl });
     toast(T('files.saved'));
@@ -157,9 +186,9 @@ async function downloadFile(f) {
   }
 }
 function renderFiles(files) {
-  var box = el('div', 'files'),
-    list = files || [],
-    imgs = list.filter(isImg);
+  var box = el('div', 'files');
+  var list = files || [];
+  var imgs = list.filter(isImg);
   list.forEach(function (f) {
     var b = el('button', isImg(f) ? 'fimg' : 'ffile');
     if (isImg(f)) {
@@ -172,7 +201,9 @@ function renderFiles(files) {
       im.loading = 'lazy';
       b.appendChild(im);
       var t = fileTitle(f);
-      if (t) b.appendChild(el('span', 'fname', t));
+      if (t) {
+        b.appendChild(el('span', 'fname', t));
+      }
       b.dataset.fid = f.id;
       b.setAttribute('aria-label', T('files.zoom', { title: t ? ': ' + t : '' }));
       b.title = T('files.zoom_tip');

@@ -1,16 +1,26 @@
-"""Check that the published page is exactly your build (the platform only wraps it, and writes the artifact's name into <title>).
+"""Check that the published page is exactly your build (the platform only wraps it, and writes the artifact's name
+into <title>).
 
 py verify_live.py <build.html> <live index.html saved by read_file>
 """
 
-import re, sys
+import re
+import sys
 
-b, l = (open(p, encoding="utf-8", newline="").read() for p in sys.argv[1:3])
-plain = lambda s: re.sub(r"<title>[^<]*</title>", "<title></title>", s, count=1)
-found = plain(b).strip() in plain(l)
-# Around the build only what a wrapper is made of may stand, read from the left to the right with nothing left over. Anything
-# else, whatever it looks like to a browser, is not the wrapper's. Of styles only the wrapper's own rules may stand, word for word:
-# any other rule could hide the board or write over it. When claude.ai changes them, this says MISMATCH and shows them: read them, and add them here.
+built, live = (open(p, encoding="utf-8", newline="").read() for p in sys.argv[1:3])
+
+
+def plain(s):
+    return re.sub(r"<title>[^<]*</title>", "<title></title>", s, count=1)
+
+
+found = plain(built).strip() in plain(live)
+# Around the build only what a wrapper is made of may stand, read from the left to the right with nothing left over.
+# Anything
+# else, whatever it looks like to a browser, is not the wrapper's. Of styles only the wrapper's own rules may stand,
+# word for word:
+# any other rule could hide the board or write over it. When claude.ai changes them, this says MISMATCH and shows
+# them: read them, and add them here.
 ATTR = r"""(?:\s+(?:%s)(?:=(?:"[^"<>]*"|'[^'<>]*'|[\w.,;:=/+-]+))?)*\s*"""
 RULES = (
     ":root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}",
@@ -32,15 +42,15 @@ PART = "|".join(
 )
 added = []
 if found:
-    for around in plain(l).split(plain(b).strip(), 1):
+    for around in plain(live).split(plain(built).strip(), 1):
         rest = around[re.match(f"(?:{PART})*", around, re.I).end() :]
         if rest:
             added.append(rest[:80])
-ok = found and not added and len(l) - len(b) < 5000
+ok = found and not added and len(live) - len(built) < 5000
 print(
     "OK: the live page is this build"
     if ok
-    else f"MISMATCH: build {len(b)} chars, live {len(l)} chars"
+    else f"MISMATCH: build {len(built)} chars, live {len(live)} chars"
     + (f"; added around the build: {ascii(added)}" if added else "")
 )
 sys.exit(0 if ok else 1)

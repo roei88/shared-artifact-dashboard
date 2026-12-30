@@ -1,23 +1,29 @@
 /* This file is code only. The data lives in the shared database and reaches every open page live; the page never republishes itself. */
 /* LG is the number of the language this viewer reads, in LANGUAGES. CAME: what a change of language brought along */
-var LG = 0,
-  CAME = null;
+var LG = 0;
+var CAME = null;
 /* a change of language loads the page again. A busy browser can load it before it has stored the last changes, so the choice, drafts and unsent edits come along in history.state: only this page can write it, the name of the window could be set by any site before it opened the board */
 try {
   var hs = history.state;
   if (hs && hs.board) {
     CAME = hs.board;
     history.replaceState(CAME.was === undefined ? null : CAME.was, '');
-    for (var k0 in CAME.keep) if (k0.indexOf(CONFIG.storagePrefix + '_') === 0) localStorage.setItem(k0, CAME.keep[k0]);
+    for (var k0 in CAME.keep) {
+      if (k0.indexOf(CONFIG.storagePrefix + '_') === 0) {
+        localStorage.setItem(k0, CAME.keep[k0]);
+      }
+    }
   }
 } catch (e) {}
 var lang0 = CAME ? CAME.lang : readSetting('lang');
 LANGUAGES.forEach(function (l, i) {
-  if (l[0] === lang0) LG = i;
+  if (l[0] === lang0) {
+    LG = i;
+  }
 });
-var RTL = LANGUAGES[LG][2] === 'rtl',
-  TX = Object.assign({}, TEXTS[BASE_LANGUAGE], TEXTS[LG]),
-  PLURAL = new Intl.PluralRules([LANGUAGES[LG][0], 'en']);
+var RTL = LANGUAGES[LG][2] === 'rtl';
+var TX = Object.assign({}, TEXTS[BASE_LANGUAGE], TEXTS[LG]);
+var PLURAL = new Intl.PluralRules([LANGUAGES[LG][0], 'en']);
 /* T gives the text of a key, and puts the values in place of its {names}. With a count {n} the text has a form for each kind of number that the language tells apart (one, two, few...), and "other" for the rest */
 var T = function (key, values) {
   var s = key in TX ? TX[key] : TX[key + '.' + PLURAL.select(values.n)] || TX[key + '.other'];
@@ -63,15 +69,20 @@ var ST = {
 };
 /* classes on the root: dk = dark (what the viewer chose here, else in claude.ai, else what the computer says), ed = the look of a code editor, gr = the green look.
      The config names the look of the board, and each viewer may choose another one in this browser */
-var LOOK = readSetting('look', CONFIG.theme),
-  MODE = readSetting('mode', CONFIG.mode);
+var LOOK = readSetting('look', CONFIG.theme);
+var MODE = readSetting('mode', CONFIG.mode);
 var lookNow;
 (function () {
-  var r = document.documentElement,
-    q = matchMedia('(prefers-color-scheme:dark)');
+  var r = document.documentElement;
+  var q = matchMedia('(prefers-color-scheme:dark)');
   function f() {
-    var t = MODE === 'auto' ? r.dataset.theme : MODE === 'device' ? '' : MODE,
-      d = t === 'dark' || (t !== 'light' && q.matches);
+    var t = MODE;
+    if (MODE === 'auto') {
+      t = r.dataset.theme;
+    } else if (MODE === 'device') {
+      t = '';
+    }
+    var d = t === 'dark' || (t !== 'light' && q.matches);
     r.classList.toggle('dk', d);
     r.classList.toggle('gr', LOOK === 'green');
     r.classList.toggle('ed', LOOK === 'editor' || (LOOK !== 'fields' && LOOK !== 'green' && d));
@@ -87,8 +98,8 @@ var COLS = [
   ['review', T('col.review'), ['fixed']],
   ['done', T('col.done'), ['closed', 'wont']],
 ];
-var MEMBERS = CONFIG.members,
-  OWN = Object.assign({ none: T('config.no_owner') }, MEMBERS);
+var MEMBERS = CONFIG.members;
+var OWN = Object.assign({ none: T('config.no_owner') }, MEMBERS);
 var RST = {
   planned: T('release_status.planned'),
   active: T('release_status.active'),

@@ -6,11 +6,11 @@
      and skipped (or shown as a still) for people who asked their system for less motion. */
 function makeEggs(rules, env) {
   env = env || {};
-  var busy = null,
-    layer = null,
-    lastRun = {},
-    clickN = {},
-    typed = '';
+  var busy = null;
+  var layer = null;
+  var lastRun = {};
+  var clickN = {};
+  var typed = '';
   var BASE = {
     scene: 'chase',
     seconds: 8,
@@ -38,7 +38,9 @@ function makeEggs(rules, env) {
     actors: [],
   };
   function log(s) {
-    if (env.log) env.log(s);
+    if (env.log) {
+      env.log(s);
+    }
   }
   function opt(r) {
     return Object.assign({}, BASE, r);
@@ -50,7 +52,10 @@ function makeEggs(rules, env) {
     return a[Math.floor(Math.random() * a.length)];
   }
   function list(v) {
-    return v == null ? [] : Array.isArray(v) ? v : [v];
+    if (v == null) {
+      return [];
+    }
+    return Array.isArray(v) ? v : [v];
   }
   function enabled() {
     return env.enabled ? env.enabled() !== false : true;
@@ -65,9 +70,11 @@ function makeEggs(rules, env) {
   /* where:{field:value|[values]|function(value,item)} - every field must match; an array field (labels) matches when it shares a value */
   function fits(where, item) {
     return Object.keys(where || {}).every(function (k) {
-      var w = where[k],
-        v = item ? item[k] : undefined;
-      if (typeof w === 'function') return !!w(v, item);
+      var w = where[k];
+      var v = item ? item[k] : undefined;
+      if (typeof w === 'function') {
+        return !!w(v, item);
+      }
       var vs = list(v).map(String);
       return list(w).some(function (x) {
         return vs.indexOf(String(x)) >= 0;
@@ -75,37 +82,60 @@ function makeEggs(rules, env) {
     });
   }
   function hit(on, kind, c) {
-    if (kind === 'change')
+    if (kind === 'change') {
       return (
         on.change === c.field &&
         (!on.to || list(on.to).map(String).indexOf(String(c.to)) >= 0) &&
         (!on.from || list(on.from).map(String).indexOf(String(c.from)) >= 0) &&
         (on.col || 'items') === (c.col || 'items')
       );
-    if (kind === 'complete') return on.complete === c.group;
-    if (kind === 'create') return on.create === (c.col || 'items');
+    }
+    if (kind === 'complete') {
+      return on.complete === c.group;
+    }
+    if (kind === 'create') {
+      return on.create === (c.col || 'items');
+    }
     return false;
   }
   function gate(r, manual) {
-    if (busy) return 'busy';
-    if (document.visibilityState === 'hidden') return 'hidden tab';
-    if (manual) return '';
-    if (!enabled()) return 'turned off on this device';
-    if (still() && r.reduced === 'skip') return 'reduced motion';
-    if (innerWidth < r.minWidth) return 'narrow screen';
+    if (busy) {
+      return 'busy';
+    }
+    if (document.visibilityState === 'hidden') {
+      return 'hidden tab';
+    }
+    if (manual) {
+      return '';
+    }
+    if (!enabled()) {
+      return 'turned off on this device';
+    }
+    if (still() && r.reduced === 'skip') {
+      return 'reduced motion';
+    }
+    if (innerWidth < r.minWidth) {
+      return 'narrow screen';
+    }
     if (r.once) {
       try {
-        if (localStorage.getItem('egg_once_' + r.id)) return 'already shown once';
+        if (localStorage.getItem('egg_once_' + r.id)) {
+          return 'already shown once';
+        }
       } catch (e) {}
     }
-    if (r.cooldown && lastRun[r.id] && Date.now() - lastRun[r.id] < r.cooldown * 1000) return 'cooldown';
-    if (r.chance < 1 && Math.random() > r.chance) return 'chance';
+    if (r.cooldown && lastRun[r.id] && Date.now() - lastRun[r.id] < r.cooldown * 1000) {
+      return 'cooldown';
+    }
+    if (r.chance < 1 && Math.random() > r.chance) {
+      return 'chance';
+    }
     return '';
   }
   /* every:10 = only each tenth matching event, counted on this device */
   function nth(r) {
-    var n = 0,
-      k = 'egg_n_' + r.id;
+    var n = 0;
+    var k = 'egg_n_' + r.id;
     try {
       n = (+localStorage.getItem(k) || 0) + 1;
       localStorage.setItem(k, n);
@@ -136,15 +166,19 @@ function makeEggs(rules, env) {
         );
       });
     for (var k = 0; k < m.length; k++) {
-      var r = opt(m[k].r),
-        no = gate(r, false);
+      var r = opt(m[k].r);
+      var no = gate(r, false);
       if (no) {
         log('egg ' + r.id + ' skipped: ' + no);
-        if (no === 'busy') return false;
+        if (no === 'busy') {
+          return false;
+        }
         continue;
       }
-      if (r.every > 1 && !nth(r)) continue;
-      return start(r, c, kind);
+      if (r.every > 1 && !nth(r)) {
+        continue;
+      }
+      return launch(r, c, kind);
     }
     return false;
   }
@@ -153,16 +187,18 @@ function makeEggs(rules, env) {
       rules.filter(function (x) {
         return x.id === id;
       })[0] || (id && typeof id === 'object' ? id : rules[0]);
-    if (!r) return false;
+    if (!r) {
+      return false;
+    }
     r = opt(r);
     var no = gate(r, true);
     if (no) {
       log('egg ' + r.id + ' skipped: ' + no);
       return false;
     }
-    return start(r, c || {}, 'manual');
+    return launch(r, c || {}, 'manual');
   }
-  function start(r, c, why) {
+  function launch(r, c, why) {
     lastRun[r.id] = Date.now();
     if (r.once) {
       try {
@@ -175,16 +211,18 @@ function makeEggs(rules, env) {
     layer.setAttribute('aria-hidden', 'true');
     layer.style.opacity = r.opacity;
     document.body.appendChild(layer);
-    var token = (busy = { id: r.id }),
-      done = function () {
-        if (busy !== token) return;
-        busy = null;
-        if (layer) {
-          layer.remove();
-          layer = null;
-        }
-        log('egg ' + r.id + ' done');
-      };
+    var token = (busy = { id: r.id });
+    var done = function () {
+      if (busy !== token) {
+        return;
+      }
+      busy = null;
+      if (layer) {
+        layer.remove();
+        layer = null;
+      }
+      log('egg ' + r.id + ' done');
+    };
     log('egg ' + r.id + ' run (' + why + ')');
     var life = 0;
     try {
@@ -211,10 +249,14 @@ function makeEggs(rules, env) {
   function play(s, done, token) {
     var t0 = performance.now();
     s.draw(0);
-    requestAnimationFrame(function f(now) {
-      if (busy !== token) return;
-      var t = Math.max(0, (now - t0) / 1000);
-      if (t >= s.seconds) return done();
+    requestAnimationFrame(function f(time) {
+      if (busy !== token) {
+        return;
+      }
+      var t = Math.max(0, (time - t0) / 1000);
+      if (t >= s.seconds) {
+        return done();
+      }
       s.draw(t);
       requestAnimationFrame(f);
     });
@@ -225,9 +267,11 @@ function makeEggs(rules, env) {
   }
   /* actor: {img:'<url or 32-hex asset id>'} | {emoji:'..'} | {text:'..'}; w = width in px; faces:'right' (default) or 'left' = the way the drawing looks */
   function actor(a, r) {
-    a = typeof a === 'string' ? (/^(\/|https:|data:|[0-9a-f]{32}$)/.test(a) ? { img: a } : { emoji: a }) : a;
-    var w = (a.w || 110) * scale(r),
-      d = document.createElement('div');
+    if (typeof a === 'string') {
+      a = /^(\/|https:|data:|[0-9a-f]{32}$)/.test(a) ? { img: a } : { emoji: a };
+    }
+    var w = (a.w || 110) * scale(r);
+    var d = document.createElement('div');
     d.className = 'egg-actor';
     if (a.img) {
       var im = document.createElement('img');
@@ -238,7 +282,9 @@ function makeEggs(rules, env) {
     } else {
       d.textContent = a.emoji || a.text || '';
       d.style.fontSize = (a.emoji ? w * 0.8 : w * 0.3) + 'px';
-      if (a.text) d.classList.add('egg-text');
+      if (a.text) {
+        d.classList.add('egg-text');
+      }
     }
     layer.appendChild(d);
     return { el: d, w: w, face: a.faces === 'left' ? -1 : 1 };
@@ -259,25 +305,30 @@ function makeEggs(rules, env) {
       (rot || 0).toFixed(1) +
       'deg)' +
       (sc != null ? ' scale(' + sc.toFixed(3) + ')' : '');
-    if (op != null) o.el.style.opacity = op;
+    if (op != null) {
+      o.el.style.opacity = op;
+    }
   }
   /* where it starts from: 'screen' centre, 'card' (the item that changed), 'target' (what was clicked) or a CSS selector */
   function origin(r, c) {
     var e = null;
-    if (r.at === 'card' && env.card) e = env.card(c);
-    else if (r.at === 'target') e = c.target;
-    else if (r.at !== 'screen' && r.at !== 'card') {
+    if (r.at === 'card' && env.card) {
+      e = env.card(c);
+    } else if (r.at === 'target') {
+      e = c.target;
+    } else if (r.at !== 'screen' && r.at !== 'card') {
       try {
         e = document.querySelector(r.at);
       } catch (x) {}
     }
     if (e && e.getBoundingClientRect) {
       var b = e.getBoundingClientRect();
-      if (b.width)
+      if (b.width) {
         return {
           x: Math.max(20, Math.min(innerWidth - 20, b.left + b.width / 2)),
           y: Math.max(20, Math.min(innerHeight - 20, b.top + b.height / 2)),
         };
+      }
     }
     return { x: innerWidth / 2, y: innerHeight / 2 };
   }
@@ -286,8 +337,8 @@ function makeEggs(rules, env) {
     if (list(r.actors).length) {
       o = actor(pick(r.actors), r);
     } else {
-      var d = document.createElement('div'),
-        s = rnd(7, 13) * scale(r);
+      var d = document.createElement('div');
+      var s = rnd(7, 13) * scale(r);
       d.className = 'egg-bit' + (pick(r.shapes) === 'circle' ? ' egg-round' : '');
       d.style.width = s + 'px';
       d.style.height = s * rnd(0.5, 1) + 'px';
@@ -300,24 +351,24 @@ function makeEggs(rules, env) {
   var SCENES = {
     /* the first actor leads, the others follow the same path a moment later; everybody leaves through the nearest side edge */
     chase: function (r, c) {
-      var W = innerWidth,
-        H = innerHeight,
-        T = r.seconds,
-        ENTER = 1.2,
-        ph = Math.random() * 6.28,
-        left = r.from === 'left' ? true : r.from === 'right' ? false : Math.random() < 0.5,
-        crew = cast(r).map(function (a) {
-          return actor(a, r);
-        }),
-        big = crew[0].w,
-        mx = Math.min(W / 2 - 20, big),
-        my = Math.min(H / 2 - 20, big);
+      var W = innerWidth;
+      var H = innerHeight;
+      var seconds = r.seconds;
+      var ENTER = 1.2;
+      var ph = Math.random() * 6.28;
+      var left = r.from === 'left' || (r.from !== 'right' && Math.random() < 0.5);
+      var crew = cast(r).map(function (a) {
+        return actor(a, r);
+      });
+      var big = crew[0].w;
+      var mx = Math.min(W / 2 - 20, big);
+      var my = Math.min(H / 2 - 20, big);
       function core(t) {
         t *= r.speed;
         if (r.path === 'zigzag') {
-          var u = (t / 3.2 + ph) % 2,
-            k = u < 1 ? u : 2 - u;
-          return { x: mx + (W - 2 * mx) * k, y: H * 0.2 + H * 0.6 * (((t / T) * r.speed) % 1) };
+          var u = (t / 3.2 + ph) % 2;
+          var k = u < 1 ? u : 2 - u;
+          return { x: mx + (W - 2 * mx) * k, y: H * 0.2 + H * 0.6 * (((t / seconds) * r.speed) % 1) };
         }
         if (r.path === 'lap') {
           var a = (6.2832 * t) / 6 + ph;
@@ -328,40 +379,42 @@ function makeEggs(rules, env) {
           y: H / 2 + (H / 2 - my) * Math.sin((6.2832 * t) / 4.3 + ph / 2),
         };
       }
-      var p0 = core(0),
-        pT = core(T),
-        pE = core(T - 0.01),
-        sx0 = left ? -big * 1.3 : W + big * 1.3,
-        vx = (pT.x - pE.x) / 0.01,
-        vy = (pT.y - pE.y) / 0.01,
-        s = vx < 0 ? -1 : 1,
-        V = Math.max(Math.abs(vx), W * 0.45),
-        TAU = 0.6;
+      var p0 = core(0);
+      var pT = core(seconds);
+      var pE = core(seconds - 0.01);
+      var sx0 = left ? -big * 1.3 : W + big * 1.3;
+      var vx = (pT.x - pE.x) / 0.01;
+      var vy = (pT.y - pE.y) / 0.01;
+      var s = vx < 0 ? -1 : 1;
+      var V = Math.max(Math.abs(vx), W * 0.45);
+      var TAU = 0.6;
       function out(q) {
-        var u = Math.min(q, TAU),
-          x = pT.x + vx * u + ((s * V - vx) * u * u) / (2 * TAU) + (q > TAU ? s * V * (q - TAU) : 0),
-          y = pT.y + vy * (u - (u * u) / (2 * TAU));
+        var u = Math.min(q, TAU);
+        var x = pT.x + vx * u + ((s * V - vx) * u * u) / (2 * TAU) + (q > TAU ? s * V * (q - TAU) : 0);
+        var y = pT.y + vy * (u - (u * u) / (2 * TAU));
         return { x: x, y: Math.max(70, Math.min(H - 70, y)) };
       }
-      var EXIT = TAU + ((s < 0 ? pT.x : W - pT.x) + big * 2) / V + 0.2,
-        last = crew.map(function () {
-          return { x: sx0, d: left ? 1 : -1 };
-        });
+      var EXIT = TAU + ((s < 0 ? pT.x : W - pT.x) + big * 2) / V + 0.2;
+      var last = crew.map(function () {
+        return { x: sx0, d: left ? 1 : -1 };
+      });
       function at(t) {
         if (t < 0) {
           var k = Math.max(0, Math.min(1, (t + ENTER) / ENTER));
           return { x: sx0 + (p0.x - sx0) * k, y: p0.y };
         }
-        return t <= T ? core(t) : out(t - T);
+        return t <= seconds ? core(t) : out(t - seconds);
       }
       return {
-        seconds: ENTER + T + EXIT + r.lag * (crew.length - 1),
+        seconds: ENTER + seconds + EXIT + r.lag * (crew.length - 1),
         draw: function (t) {
           crew.forEach(function (o, n) {
-            var q = t - ENTER - n * r.lag,
-              p = at(q),
-              l = last[n];
-            if (Math.abs(p.x - l.x) > 0.6) l.d = p.x < l.x ? -1 : 1;
+            var q = t - ENTER - n * r.lag;
+            var p = at(q);
+            var l = last[n];
+            if (Math.abs(p.x - l.x) > 0.6) {
+              l.d = p.x < l.x ? -1 : 1;
+            }
             l.x = p.x;
             put(o, p.x, p.y - Math.abs(Math.sin(q * 9)) * r.hop, l.d, Math.sin(q * 9) * r.tilt);
           });
@@ -370,22 +423,29 @@ function makeEggs(rules, env) {
     },
     /* everybody marches once across the screen, one after the other; at:'top' | 'bottom' | 'screen' (middle) */
     parade: function (r, c) {
-      var W = innerWidth,
-        H = innerHeight,
-        crew = cast(r).map(function (a) {
-          return actor(a, r);
-        }),
-        left = r.from !== 'right',
-        gap = crew[0].w * 1.25,
-        len = W + gap * (crew.length + 1),
-        y = r.at === 'top' ? crew[0].w * 0.8 : r.at === 'bottom' ? H - crew[0].w * 0.6 : H / 2;
+      var W = innerWidth;
+      var H = innerHeight;
+      var crew = cast(r).map(function (a) {
+        return actor(a, r);
+      });
+      var left = r.from !== 'right';
+      var gap = crew[0].w * 1.25;
+      var len = W + gap * (crew.length + 1);
+      var y = H / 2;
+      if (r.at === 'top') {
+        y = crew[0].w * 0.8;
+      } else if (r.at === 'bottom') {
+        y = H - crew[0].w * 0.6;
+      }
       return {
         seconds: r.seconds,
         draw: function (t) {
           var k = t / r.seconds;
           crew.forEach(function (o, n) {
             var x = -gap + len * k - n * gap;
-            if (!left) x = W - x;
+            if (!left) {
+              x = W - x;
+            }
             put(o, x, y - Math.abs(Math.sin(t * 8 + n)) * r.hop, left ? 1 : -1, Math.sin(t * 8 + n) * r.tilt);
           });
         },
@@ -393,40 +453,45 @@ function makeEggs(rules, env) {
     },
     /* one actor looks in from an edge, waits, goes back; from:'bottom' | 'top' | 'left' | 'right' */
     peek: function (r, c) {
-      var W = innerWidth,
-        H = innerHeight,
-        o = actor(pick(cast(r)), r),
-        e = r.from === 'any' ? pick(['bottom', 'left', 'right']) : r.from,
-        p = rnd(0.2, 0.8),
-        T = r.seconds;
+      var W = innerWidth;
+      var H = innerHeight;
+      var o = actor(pick(cast(r)), r);
+      var e = r.from === 'any' ? pick(['bottom', 'left', 'right']) : r.from;
+      var p = rnd(0.2, 0.8);
+      var seconds = r.seconds;
       return {
-        seconds: T,
+        seconds: seconds,
         draw: function (t) {
-          var k = Math.min(1, t / 0.6, Math.max(0, (T - t) / 0.6));
+          var k = Math.min(1, t / 0.6, Math.max(0, (seconds - t) / 0.6));
           k = k * k * (3 - 2 * k);
-          var h = o.w * 0.55 * (2 * k - 1),
-            w = Math.sin(t * 3) * r.tilt;
-          if (e === 'bottom') put(o, W * p, H - h, 1, w);
-          else if (e === 'top') put(o, W * p, h, 1, w);
-          else if (e === 'left') put(o, h, H * p, 1, w);
-          else put(o, W - h, H * p, -1, w);
+          var h = o.w * 0.55 * (2 * k - 1);
+          var w = Math.sin(t * 3) * r.tilt;
+          if (e === 'bottom') {
+            put(o, W * p, H - h, 1, w);
+          } else if (e === 'top') {
+            put(o, W * p, h, 1, w);
+          } else if (e === 'left') {
+            put(o, h, H * p, 1, w);
+          } else {
+            put(o, W - h, H * p, -1, w);
+          }
         },
       };
     },
     /* pieces fly out of one point and fall: coloured confetti, or the actors when given */
     burst: function (r, c) {
-      var g = 900,
-        p = origin(r, c),
-        b = [];
+      var g = 900;
+      var p = origin(r, c);
+      var b = [];
       for (var n = 0; n < Math.min(90, r.count); n++) {
-        var a = rnd(-Math.PI * 0.95, -Math.PI * 0.05),
-          v = rnd(320, 820) * r.speed;
+        var a = rnd(-Math.PI * 0.95, -Math.PI * 0.05);
+        var v = rnd(320, 820) * r.speed;
         b.push({ o: bit(r), vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: rnd(-400, 400) });
       }
       return {
         seconds: Math.min(r.seconds, 6),
         draw: function (t) {
-          var T = Math.min(r.seconds, 6);
+          var seconds = Math.min(r.seconds, 6);
           b.forEach(function (q) {
             put(
               q.o,
@@ -435,7 +500,7 @@ function makeEggs(rules, env) {
               1,
               q.r * t,
               null,
-              Math.max(0, Math.min(1, (T - t) / 0.8)),
+              Math.max(0, Math.min(1, (seconds - t) / 0.8)),
             );
           });
         },
@@ -449,37 +514,40 @@ function makeEggs(rules, env) {
     },
     /* a stamp (text, emoji or image) lands on the card, stays and fades */
     stamp: function (r, c) {
-      var p = origin(r, c),
-        a = r.text ? { text: r.text, w: 200 } : cast(r)[0],
-        o = actor(a, r),
-        T = Math.min(r.seconds, 4);
-      if (r.text) o.el.style.color = o.el.style.borderColor = r.colors[0];
+      var p = origin(r, c);
+      var a = r.text ? { text: r.text, w: 200 } : cast(r)[0];
+      var o = actor(a, r);
+      var seconds = Math.min(r.seconds, 4);
+      if (r.text) {
+        o.el.style.color = o.el.style.borderColor = r.colors[0];
+      }
       return {
-        seconds: T,
+        seconds: seconds,
         draw: function (t) {
           var k = still() ? 1 : Math.min(1, t / 0.22);
-          put(o, p.x, p.y, 1, -9, still() ? 1 : 2.4 - 1.4 * k, Math.min(k, Math.max(0, (T - t) / 0.5)));
+          put(o, p.x, p.y, 1, -9, still() ? 1 : 2.4 - 1.4 * k, Math.min(k, Math.max(0, (seconds - t) / 0.5)));
         },
       };
     },
   };
   function drift(r, dir) {
-    var W = innerWidth,
-      H = innerHeight,
-      b = [],
-      T = r.seconds;
-    for (var n = 0; n < Math.min(90, r.count); n++)
+    var W = innerWidth;
+    var H = innerHeight;
+    var b = [];
+    var seconds = r.seconds;
+    for (var n = 0; n < Math.min(90, r.count); n++) {
       b.push({
         o: bit(r),
         x: rnd(0, W),
-        d: rnd(0, T * 0.45),
-        v: (H + 160) / (T * rnd(0.42, 0.55)),
+        d: rnd(0, seconds * 0.45),
+        v: (H + 160) / (seconds * rnd(0.42, 0.55)),
         s: rnd(10, 40),
         w: rnd(1, 3),
         r: rnd(-60, 60),
       });
+    }
     return {
-      seconds: T,
+      seconds: seconds,
       draw: function (t) {
         b.forEach(function (q) {
           var u = Math.max(0, t - q.d) * q.v * r.speed - 80;
@@ -490,41 +558,59 @@ function makeEggs(rules, env) {
   }
   /* listeners: clicks on a target (times within a window) and a typed word outside fields */
   document.addEventListener('click', function (e) {
-    if (e.button !== 0 || !e.target.closest) return;
+    if (e.button !== 0 || !e.target.closest) {
+      return;
+    }
     rules.forEach(function (r) {
       list(r.on).forEach(function (o, n) {
-        if (!o.click) return;
+        if (!o.click) {
+          return;
+        }
         var t = e.target.closest(o.click);
-        if (!t) return;
-        var k = r.id + n,
-          x = clickN[k] || { n: 0, at: 0 },
-          now = Date.now();
-        x.n = now - x.at < (o.within || 600) ? x.n + 1 : 1;
-        x.at = now;
+        if (!t) {
+          return;
+        }
+        var k = r.id + n;
+        var x = clickN[k] || { n: 0, at: 0 };
+        var moment = Date.now();
+        x.n = moment - x.at < (o.within || 600) ? x.n + 1 : 1;
+        x.at = moment;
         clickN[k] = x;
         if (x.n >= (o.times || 1)) {
           x.n = 0;
-          var q = opt(r),
-            no = gate(q, false);
-          if (no) log('egg ' + r.id + ' skipped: ' + no);
-          else start(q, { target: t }, 'click');
+          var q = opt(r);
+          var no = gate(q, false);
+          if (no) {
+            log('egg ' + r.id + ' skipped: ' + no);
+          } else {
+            launch(q, { target: t }, 'click');
+          }
         }
       });
     });
   });
   document.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || !e.key || e.key.length !== 1) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || !e.key || e.key.length !== 1) {
+      return;
+    }
     var a = document.activeElement;
-    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) {
+      return;
+    }
     typed = (typed + e.key.toLowerCase()).slice(-24);
     rules.forEach(function (r) {
       list(r.on).forEach(function (o) {
-        if (!o.type || typed.slice(-o.type.length) !== String(o.type).toLowerCase()) return;
+        if (!o.type || typed.slice(-o.type.length) !== String(o.type).toLowerCase()) {
+          return;
+        }
         typed = '';
-        var q = opt(r),
-          no = gate(q, false);
-        if (no) log('egg ' + r.id + ' skipped: ' + no);
-        else start(q, {}, 'typed');
+        var q = opt(r);
+        var no = gate(q, false);
+        if (no) {
+          log('egg ' + r.id + ' skipped: ' + no);
+        } else {
+          launch(q, {}, 'typed');
+        }
       });
     });
   });

@@ -1,22 +1,28 @@
 /* two people (or a person and an automation) can create at the same moment and get the same number. The page of whoever created one of the
      two settles it: the earlier one keeps the number, the later one takes the next free one. Every page reaches the same answer. */
 function fixNumbers(id) {
-  if (!canWrite || !db || !liveFresh.items) return;
+  if (!canWrite || !db || !liveFresh.items) {
+    return;
+  }
   var me = allItems.filter(function (x) {
     return x.id === id;
   })[0];
-  if (!me || !me.num) return;
-  var same = allItems.filter(function (x) {
+  if (!me || !me.num) {
+    return;
+  }
+  var twins = allItems.filter(function (x) {
     return projOf(x) === projOf(me) && x.num === me.num;
   });
-  if (same.length < 2) return;
-  same.sort(function (a, b) {
+  if (twins.length < 2) {
+    return;
+  }
+  twins.sort(function (a, b) {
     return (
       String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a.id).localeCompare(String(b.id))
     );
   });
   var top = topNum(projOf(me));
-  same.slice(1).forEach(function (x) {
+  twins.slice(1).forEach(function (x) {
     var old = keyOf(x);
     top++;
     numFloors[projOf(me)] = top;
@@ -32,9 +38,9 @@ function fixNumbers(id) {
      know older tasks by their number. */
 var twinT = null;
 function twinIn(list) {
-  var by = {},
-    week = new Date(Date.now() - 6048e5).toISOString(),
-    id = '';
+  var by = {};
+  var weekAgo = new Date(Date.now() - 6048e5).toISOString();
+  var id = '';
   list.forEach(function (x) {
     if (x.num) {
       var k = projOf(x) + ' ' + x.num;
@@ -45,16 +51,19 @@ function twinIn(list) {
     if (
       by[k].length > 1 &&
       by[k].some(function (x) {
-        return String(x.createdAt || '') > week;
+        return String(x.createdAt || '') > weekAgo;
       })
-    )
+    ) {
       id = by[k][0].id;
+    }
     return id;
   });
   return id;
 }
 function settleTwins() {
-  if (twinT || !twinIn(live.items || [])) return;
+  if (twinT || !twinIn(live.items || [])) {
+    return;
+  }
   twinT = setTimeout(
     function () {
       twinT = null;
@@ -103,7 +112,9 @@ async function createRelease(name, withTemplate) {
   }
   var maxO = 0;
   releases.forEach(function (r) {
-    if ((r.order || 0) > maxO) maxO = r.order;
+    if ((r.order || 0) > maxO) {
+      maxO = r.order;
+    }
   });
   var r = {
     id: id,
@@ -185,7 +196,9 @@ async function releaseVersion(r, moveTo) {
     var nx = releases.filter(function (x) {
       return x.id === moveTo;
     })[0];
-    if (nx && nx.status === 'planned') await patch('releases', nx.id, { status: 'active' }, T('action.rel_active'));
+    if (nx && nx.status === 'planned') {
+      await patch('releases', nx.id, { status: 'active' }, T('action.rel_active'));
+    }
   }
 }
 var ICON_DEL =
@@ -194,9 +207,9 @@ var ICON_ARC =
   '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="3.5" rx="1"/><path d="M2.8 6v7.5h10.4V6M6.3 8.8h3.4"/></svg>';
 function confirmBox(o) {
   return new Promise(function (res) {
-    var prev = document.activeElement,
-      back = el('div', 'cf-back'),
-      dlg = el('div', 'cf-dlg');
+    var prev = document.activeElement;
+    var back = el('div', 'cf-back');
+    var dlg = el('div', 'cf-dlg');
     dlg.setAttribute('role', 'alertdialog');
     dlg.setAttribute('aria-modal', 'true');
     var h = el('h3', 'cf-title', o.title);
@@ -209,9 +222,9 @@ function confirmBox(o) {
       dlg.setAttribute('aria-describedby', 'cf-text');
       dlg.appendChild(t);
     }
-    var row = el('div', 'cf-row'),
-      yes = el('button', o.danger ? 'danger solid' : 'primary', o.ok || T('common.confirm')),
-      no = el('button', null, o.cancel || T('common.cancel'));
+    var row = el('div', 'cf-row');
+    var yes = el('button', o.danger ? 'danger solid' : 'primary', o.ok || T('common.confirm'));
+    var no = el('button', null, o.cancel || T('common.cancel'));
     row.appendChild(yes);
     row.appendChild(no);
     dlg.appendChild(row);
@@ -220,7 +233,9 @@ function confirmBox(o) {
       document.removeEventListener('keydown', key, true);
       back.remove();
       try {
-        if (prev && prev.focus) prev.focus({ preventScroll: true });
+        if (prev && prev.focus) {
+          prev.focus({ preventScroll: true });
+        }
       } catch (e) {}
       res(v);
     };
@@ -230,8 +245,8 @@ function confirmBox(o) {
         e.stopPropagation();
         done(false);
       } else if (e.key === 'Tab') {
-        var f = [yes, no],
-          i = f.indexOf(document.activeElement);
+        var f = [yes, no];
+        var i = f.indexOf(document.activeElement);
         e.preventDefault();
         f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
       }
@@ -243,7 +258,9 @@ function confirmBox(o) {
       done(false);
     });
     tap(back, function (e) {
-      if (e.target === back) done(false);
+      if (e.target === back) {
+        done(false);
+      }
     });
     document.addEventListener('keydown', key, true);
     document.body.appendChild(back);
@@ -266,23 +283,33 @@ async function archiveRelease(r, on) {
         ok: T('common.archive_yes'),
         danger: true,
       }))
-    )
+    ) {
       return;
+    }
   }
   if (on) {
     if (selRel === r.id) {
-      var a = activeRel(),
-        nx = relSorted().filter(function (x) {
-          return x.status !== 'archived' && x.id !== r.id;
-        });
-      selRel = a && a.id !== r.id ? a.id : nx.length ? nx[nx.length - 1].id : NOREL;
+      var a = activeRel();
+      var nx = relSorted().filter(function (x) {
+        return x.status !== 'archived' && x.id !== r.id;
+      });
+      selRel = NOREL;
+      if (a && a.id !== r.id) {
+        selRel = a.id;
+      } else if (nx.length) {
+        selRel = nx[nx.length - 1].id;
+      }
     }
     var ok1 = await patch('releases', r.id, { status: 'archived', prevStatus: r.status }, T('action.rel_archived'));
-    if (ok1 !== false) toast(T('rel.archived', { name: r.name }), 8000);
+    if (ok1 !== false) {
+      toast(T('rel.archived', { name: r.name }), 8000);
+    }
   } else {
     var back = r.prevStatus && r.prevStatus !== 'archived' ? r.prevStatus : 'released';
     var ok2 = await patch('releases', r.id, { status: back }, T('action.rel_restored'));
-    if (ok2 !== false) toast(T('rel.restored', { name: r.name, status: RST[back] }));
+    if (ok2 !== false) {
+      toast(T('rel.restored', { name: r.name, status: RST[back] }));
+    }
   }
 }
 async function deleteRelease(r, withItems) {
@@ -291,13 +318,14 @@ async function deleteRelease(r, withItems) {
     return;
   }
   var its = items.filter(function (i) {
-      return i.release === r.id;
-    }),
-    n = its.length;
-  if (withItems)
+    return i.release === r.id;
+  });
+  var n = its.length;
+  if (withItems) {
     its.forEach(function (i) {
       tombstone(i.id);
     });
+  }
   tombstoneRel(r.id);
   var a = activeRel();
   selRel = a && a.id !== r.id ? a.id : NOREL;
@@ -316,20 +344,20 @@ async function deleteRelease(r, withItems) {
       }
     }
     await db.collection('releases').doc(r.id).delete();
-    logEvent(
-      T('action.rel_deleted'),
-      'releases',
-      r,
-      n ? (withItems ? T('log.tasks_deleted', { n: n }) : T('log.tasks_moved', { n: n })) : '',
-    );
+    var outcome = '';
+    if (n) {
+      outcome = withItems ? T('log.tasks_deleted', { n: n }) : T('log.tasks_moved', { n: n });
+    }
+    logEvent(T('action.rel_deleted'), 'releases', r, outcome);
     refresh();
     scheduleMirror();
     toast(T('rel.deleted', { name: r.name }));
   } catch (e) {
-    if (withItems)
+    if (withItems) {
       its.slice(j || 0).forEach(function (i) {
         untomb('items', i.id);
       });
+    }
     untomb('releases', r.id);
     refresh();
     toast(T('rel.delete_failed', { why: (e && e.message) || T('common.error') }), 6000);

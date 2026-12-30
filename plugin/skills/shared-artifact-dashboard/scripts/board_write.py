@@ -1,14 +1,20 @@
 """The one way to write tickets from outside the page: turns a short request into checked operations for db_write.
 
-    py board_write.py plan   --request request.json --items items.jsonl --log log.jsonl --releases releases.jsonl --out plan.json
+    py board_write.py plan   --request request.json --items items.jsonl --log log.jsonl --releases releases.jsonl
+    --out plan.json
     py board_write.py verify --plan plan.json --items items2.jsonl --log log2.jsonl
 
-The board's config comes from .claude/board.json of the repository you run it in ({"url": "...", "config": "<relative path>"}), or from --config.
-A board that is built with --src needs the same --src here: the lists of statuses, types and severities are in the source.
+The board's config comes from .claude/board.json of the repository you run it in ({"url": "...", "config": "<relative
+path>"}), or from --config.
+A board that is built with --src needs the same --src here: the lists of statuses, types and severities are in the
+source.
 
-It never touches the network. The dumps are what db_list saves with as_file:true, limit:1000 (every page of it). `plan` takes the time from
-this computer's clock, so nobody types a timestamp; it checks every value, pins every existing document to the version that was read,
-writes the log entry for each change, and gives new tasks the next free number. Send plan.json's "ops" and "idempotencyKey" to db_write
+It never touches the network. The dumps are what db_list saves with as_file:true, limit:1000 (every page of it).
+`plan` takes the time from
+this computer's clock, so nobody types a timestamp; it checks every value, pins every existing document to the version
+that was read,
+writes the log entry for each change, and gives new tasks the next free number. Send plan.json's "ops" and
+"idempotencyKey" to db_write
 exactly as they are, right away. Then read again and run `verify`.
 An empty collection (a new board) gives no file: save the answer of db_list, {"docs":[],"nextCursor":""}, as the file.
 
@@ -21,7 +27,15 @@ Optional per change: "action" (the verb in the log). Moving to the archive needs
 "blockedBy" (in set, append or create) is a list of keys: ["PRJ-2"]. It is stored as document ids.
 """
 
-import argparse, datetime as dt, json, os, re, secrets, sys, time
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import secrets
+import sys
+import time
+
 from board_config import enums, fill, find_board, load_config, load_docs, load_lang, read_json, use_source
 
 LOGGED = (
@@ -48,7 +62,7 @@ SETTABLE = set(LOGGED) | {"pkg", "source", "screen", "device"}
 OPS_MAX = 50
 
 
-class Bad(Exception):
+class RequestError(Exception):
     pass
 
 
@@ -114,17 +128,18 @@ class Planner:
     def find(self, key):
         hit = [i for i, d in self.items.items() if self.mine(d["data"]) and self.key(d["data"]) == key]
         if len(hit) != 1:
-            raise Bad(f"{key}: {'no such task' if not hit else 'used by several tasks'}")
+            raise RequestError(f"{key}: {'no such task' if not hit else 'used by several tasks'}")
         return hit[0]
 
     def block_ids(self, keys, where, item_id=None):
-        """keys -> document ids; refuses a loop. An entry that is already there is not checked again, so a loop two people made can be opened"""
+        """keys -> document ids; refuses a loop. An entry that is already there is not checked again, so a loop two
+        people made can be opened"""
         if not (isinstance(keys, list) and all(isinstance(k, str) for k in keys)):
-            raise Bad(f'{where}: blockedBy must be a list of keys, such as ["{self.p["symbol"]}-2"]')
+            raise RequestError(f'{where}: blockedBy must be a list of keys, such as ["{self.p["symbol"]}-2"]')
         ids = list(dict.fromkeys(self.find(k) for k in keys))
         for i in ids:
             if item_id and i not in blocked_ids(self.items[item_id]["data"]) and waits_for(i, item_id, self.waits):
-                raise Bad(f"{where}: it waits for itself through {self.key(self.items[i]['data'])}")
+                raise RequestError(f"{where}: it waits for itself through {self.key(self.items[i]['data'])}")
         return ids
 
     def next_num(self):
@@ -135,36 +150,36 @@ class Planner:
 
     def check(self, k, v, where):
         if k == "archived" and not self.allow_archive:
-            raise Bad(f"{where}: moving to the archive needs --allow-archive")
+            raise RequestError(f"{where}: moving to the archive needs --allow-archive")
         if k not in SETTABLE:
-            raise Bad(f"{where}: field {k!r} cannot be written (allowed: {', '.join(sorted(SETTABLE))})")
+            raise RequestError(f"{where}: field {k!r} cannot be written (allowed: {', '.join(sorted(SETTABLE))})")
         if k in ENUM and v not in self.e[k]:
-            raise Bad(f"{where}: {k}={v!r} is not one of {', '.join(self.e[k])}")
+            raise RequestError(f"{where}: {k}={v!r} is not one of {', '.join(self.e[k])}")
         if k == "sev" and (type(v) is not int or str(v) not in self.e["sev"]):
-            raise Bad(f"{where}: sev must be a number, one of {', '.join(self.e['sev'])}")
+            raise RequestError(f"{where}: sev must be a number, one of {', '.join(self.e['sev'])}")
         if k == "release" and v and (v not in self.rel or not self.mine(self.rel[v]["data"])):
-            raise Bad(f"{where}: release {v!r} does not exist")
+            raise RequestError(f"{where}: release {v!r} does not exist")
         if k == "due" and v:
             try:
                 if dt.date.fromisoformat(v).isoformat() != v:
                     raise ValueError
             except (ValueError, TypeError):
-                raise Bad(f"{where}: due must be YYYY-MM-DD")
+                raise RequestError(f"{where}: due must be YYYY-MM-DD") from None
         if k == "title" and not str(v).strip():
-            raise Bad(f"{where}: empty title")
+            raise RequestError(f"{where}: empty title")
         if k == "reporters" and (type(v) is not int or v < 1):
-            raise Bad(f"{where}: reporters must be a positive number")
+            raise RequestError(f"{where}: reporters must be a positive number")
         if k == "archived" and type(v) is not bool:
-            raise Bad(f"{where}: archived must be true or false")
+            raise RequestError(f"{where}: archived must be true or false")
         if k == "labels" and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
-            raise Bad(f"{where}: labels must be a list of texts")
+            raise RequestError(f"{where}: labels must be a list of texts")
         if k == "files" and not (
             isinstance(v, list)
             and all(isinstance(x, dict) and re.match(r"^[0-9a-f]{32}$", str(x.get("id"))) for x in v)
         ):
-            raise Bad(f"{where}: files must be a list of {{id, name, type}} with the 32-character asset id")
+            raise RequestError(f"{where}: files must be a list of {{id, name, type}} with the 32-character asset id")
         if k in TEXT + ("title", "branch", "screen", "device") and not isinstance(v, str):
-            raise Bad(f"{where}: {k} must be text")
+            raise RequestError(f"{where}: {k} must be text")
 
     def show(self, k, v):
         """the same wording the page writes in its own log entries"""
@@ -216,18 +231,18 @@ class Planner:
             new["blockedBy"] = self.block_ids(new["blockedBy"], key, i)
         for k in TEXT:
             if k in new and str(cur.get(k) or "").strip():
-                raise Bad(f'{key}: {k} already has text; people edit it too. Use "append"')
+                raise RequestError(f'{key}: {k} already has text; people edit it too. Use "append"')
         for k, v in (ch.get("append") or {}).items():
             if k not in TEXT + ("labels", "files", "blockedBy") or k in new:
-                raise Bad(f"{key}: cannot append to {k!r}")
+                raise RequestError(f"{key}: cannot append to {k!r}")
             if k in TEXT:
                 if not isinstance(v, str) or not v.strip():
-                    raise Bad(f"{key}: nothing to append to {k}")
+                    raise RequestError(f"{key}: nothing to append to {k}")
                 old = str(cur.get(k) or "")
                 new[k] = old.rstrip("\n") + "\n" + v.strip() if old.strip() else v.strip()
             else:
                 if not isinstance(v, list):
-                    raise Bad(f"{key}: append {k} needs a list{' of keys' if k == 'blockedBy' else ''}")
+                    raise RequestError(f"{key}: append {k} needs a list{' of keys' if k == 'blockedBy' else ''}")
                 if k == "blockedBy":
                     v = self.block_ids(v, key, i)
                 had = blocked_ids(cur) if k == "blockedBy" else list(cur.get(k) or [])
@@ -235,7 +250,7 @@ class Planner:
         for k, v in new.items():
             self.check(k, v, key)
         if all(cur.get(k) == v for k, v in new.items()):
-            raise Bad(f"{key}: nothing changes, it already has these values")
+            raise RequestError(f"{key}: nothing changes, it already has these values")
         self.waits[i] = new.get("blockedBy", self.waits[i])
         return self.write(key, i, new, ch.get("action") or self.t["action.updated"])
 
@@ -243,7 +258,7 @@ class Planner:
         """the operations for one existing task: the fields that change, and the log entry"""
         cur, ver = self.items[i]["data"], self.items[i]["version"]
         if not ver:
-            raise Bad(f"{key}: the dump has no version for this task; save it with db_list as_file:true")
+            raise RequestError(f"{key}: the dump has no version for this task; save it with db_list as_file:true")
         new = {k: v for k, v in new.items() if cur.get(k) != v}
         if new.get("status") == "fixed" and not (new.get("branch") or cur.get("branch")):
             self.warn.append(f"{key}: moved to review without a branch; the note should say what is waiting")
@@ -265,7 +280,7 @@ class Planner:
     def create(self, ch, num):
         f = dict(ch["create"])
         if not isinstance(f.get("title"), str):
-            raise Bad("create: a title is required")
+            raise RequestError("create: a title is required")
         where = f'create "{f["title"][:40]}"'
         if "release" not in f:
             act = sorted(
@@ -274,7 +289,7 @@ class Planner:
                 if self.mine(d["data"]) and d["data"].get("status") == "active"
             )
             if not act:
-                raise Bad(f'{where}: no version is in development; name a "release" ("" = none)')
+                raise RequestError(f'{where}: no version is in development; name a "release" ("" = none)')
             f["release"] = act[-1][1]
         if "blockedBy" in f:
             f["blockedBy"] = self.block_ids(f["blockedBy"], where)
@@ -319,24 +334,27 @@ class Planner:
     def plan(self, req):
         extra = set(req) - {"who", "changes"}
         if extra or not isinstance(req.get("changes"), list) or not req["changes"]:
-            raise Bad(f'request needs "changes" and optionally "who"; unknown: {sorted(extra)}')
+            raise RequestError(f'request needs "changes" and optionally "who"; unknown: {sorted(extra)}')
         self.who, ops, num, seen = req.get("who") or "Claude", [], self.next_num(), set()
         for ch in req["changes"]:
             extra = set(ch) - {"key", "set", "append", "create", "action"}
             if extra or ("key" in ch) == ("create" in ch) or ("create" in ch and ("set" in ch or "append" in ch)):
-                raise Bad(f'each change has either "key" (with set/append) or "create"; unknown: {sorted(extra)}')
+                raise RequestError(
+                    f'each change has either "key" (with set/append) or "create"; unknown: {sorted(extra)}'
+                )
             if "create" not in ch:
                 key = ch.get("key")
                 if key in seen:
-                    raise Bad(f"{key} appears twice; join the changes")
+                    raise RequestError(f"{key} appears twice; join the changes")
                 seen.add(key)
                 ops += self.update(ch)
             else:
                 ops += self.create(ch, num)
                 num += 1
         if len(ops) > OPS_MAX:
-            raise Bad(
-                f"{len(ops)} operations, db_write takes {OPS_MAX}: split into requests of up to {OPS_MAX // 2} changes, each with a fresh read"
+            raise RequestError(
+                f"{len(ops)} operations, db_write takes {OPS_MAX}: split into requests of up to {OPS_MAX // 2} "
+                f"changes, each with a fresh read"
             )
         return {"plannedAt": iso(self.now), "idempotencyKey": "bw-" + secrets.token_hex(12), "ops": ops}
 
@@ -385,7 +403,8 @@ def verify(plan, items, log, symbol):
             ]
             if twins:
                 bad.append(
-                    f"{op['path']}: number {d['data'].get('num')} is also used by {twins}. An open board moves the later one within half a minute: read and verify again"
+                    f"{op['path']}: number {d['data'].get('num')} is also used by {twins}. An open board moves "
+                    f"the later one within half a minute: read and verify again"
                 )
     return out, bad
 
@@ -429,7 +448,7 @@ def main():
     pl = Planner(cfg, load_docs(a.items), load_docs(a.log), load_docs(a.releases), now, a.allow_archive)
     try:
         plan = pl.plan(req)
-    except Bad as e:
+    except RequestError as e:
         sys.exit(f"REFUSED: {e}")
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(plan, f, ensure_ascii=False, indent=1)

@@ -5,12 +5,18 @@
 The page is code only: tasks live in the artifact's shared database and never enter the file.
 """
 
-import argparse, base64, html, json, os, re, sys
+import argparse
+import base64
+import html
+import json
+import os
+import re
+import sys
+
 from board_config import (
     EGGS,
     check_calls,
     is_count,
-    js_text as j,
     languages,
     load_config,
     load_lang,
@@ -31,7 +37,8 @@ def js(v):
 
 
 def egg_rules(rules):
-    """The rules as code. A picture of assets/eggs, named by its file, goes into the page once, however many rules use it."""
+    """The rules as code. A picture of assets/eggs, named by its file, goes into the page once, however many rules use
+    it."""
     names = [n for n in sorted(os.listdir(EGGS)) if n.endswith(".webp") and f'"img":"{n}"' in js(rules)]
     if not names:
         return js(rules)
@@ -46,7 +53,8 @@ def egg_rules(rules):
 
 
 def page_texts(cfg, code):
-    """the texts of the page in one language. What the config says in its own words stands in place of the board's own text; what was left to the defaults is in the viewer's language."""
+    """the texts of the page in one language. What the config says in its own words stands in place of the board's own
+    text; what was left to the defaults is in the viewer's language."""
     first, t = load_lang(cfg["lang"]), load_lang(code)
 
     def put(group, values):
@@ -113,7 +121,8 @@ def values(cfg, codes, texts, base):
 MARKUP = re.compile(r'<div class="page".*?(?=<script id="app">)', re.S)
 
 
-# the license asks that every copy says whose it is and under which terms; here and not in page.html, so that a board with its own source has it too
+# the license asks that every copy says whose it is and under which terms; here and not in page.html, so that a board
+# with its own source has it too
 NOTICE = """<!--
 Required Notice: Copyright (c) 2026 Roy Cohen (https://github.com/roei88/shared-artifact-dashboard)
 The code of this page: PolyForm Noncommercial License 1.0.0, https://polyformproject.org/licenses/noncommercial/1.0.0
@@ -121,13 +130,14 @@ The code of this page: PolyForm Noncommercial License 1.0.0, https://polyformpro
 
 
 def build(cfg, template):
-    """The page in the language of the config, with the texts of every language that the config offers: each viewer chooses in the settings."""
+    """The page in the language of the config, with the texts of every language that the config offers: each viewer
+    chooses in the settings."""
     codes = [cfg["lang"]] + [c for c in languages() if c in cfg["languages"] and c != cfg["lang"]]
     texts = [used_texts(template, page_texts(cfg, c), cfg) for c in codes]
     check_calls(template, texts[0])
-    base = (
-        codes.index("en") if "en" in codes else 0
-    )  # its texts are there in full; the others hold what differs from it, so a language that waits for its translation weighs nothing
+    # its texts are there in full; the others hold what differs from it, so a language that waits for its translation
+    # weighs nothing
+    base = codes.index("en") if "en" in codes else 0
     vs, used = (
         values(
             cfg,
@@ -148,7 +158,8 @@ def build(cfg, template):
         return re.sub(r"\{\{([A-Za-z:_]+)\}\}", put, s)  # one pass: text from the config is never expanded again
 
     head, code = template.split('<script id="app">')
-    # the markup once more, with its {{t:key}}: 10-state.js puts the viewer's texts in. A page in one language needs none
+    # the markup once more, with its {{t:key}}: 10-state.js puts the viewer's texts in. A page in one language needs
+    # none
     vs["js:PAGE_MARKUP"] = js(fill_in(MARKUP.search(template).group())) if len(codes) > 1 else "''"
     out = translate(fill_in(head), texts[0]) + '<script id="app">' + fill_in(code)
     if set(vs) - used:

@@ -1,4 +1,5 @@
-"""Size limits: small source files, and a built page that stays quick to load and to read (it holds the texts of every language). The Claude directory holds back files over 256 KiB."""
+"""Size limits: small source files, and a built page that stays quick to load and to read (it holds the texts of every
+language). The Claude directory holds back files over 256 KiB."""
 
 import os
 import subprocess
@@ -9,7 +10,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "plugin" / "skills" / "shared-artifact-dashboard"
 sys.path.insert(0, str(SKILL / "scripts"))
-import board_config, build_board  # noqa: E402
+import board_config  # noqa: E402
+import build_board  # noqa: E402
 
 KIB = 1024
 SOURCE, OTHER, PAGE_GOAL, PAGE_LIMIT, PICTURES = (
@@ -48,7 +50,8 @@ class Size(unittest.TestCase):
             cfg = board_config.load_config(SKILL / "assets" / name)
             size, full = built(cfg), built({**cfg, "mirror_doc": "doc1"})
             print(
-                f"\nbuilt page, {cfg['lang']}: {size} bytes; goal {PAGE_GOAL} ({PAGE_GOAL - size:+}), limit {PAGE_LIMIT} ({PAGE_LIMIT - size:+}); with every optional part: {full} ({PAGE_LIMIT - full:+})"
+                f"\nbuilt page, {cfg['lang']}: {size} bytes; goal {PAGE_GOAL} ({PAGE_GOAL - size:+}), limit "
+                f"{PAGE_LIMIT} ({PAGE_LIMIT - size:+}); with every optional part: {full} ({PAGE_LIMIT - full:+})"
             )
             with self.subTest(cfg["lang"]):
                 self.assertLessEqual(max(size, full), PAGE_LIMIT)

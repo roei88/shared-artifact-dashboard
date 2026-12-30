@@ -1,6 +1,6 @@
 {
   "name": "shared-artifact-dashboard",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Build and run shared, database-backed claude.ai Artifact boards (task, kanban, bug and release trackers) in English or right-to-left Hebrew (22 more languages await translation), and update their tickets safely.",
   "author": { "name": "Roy Cohen" },
   "homepage": "https://roei88.github.io/shared-artifact-dashboard/",

@@ -50,16 +50,16 @@ You can also [build the demo on your own computer](docs/details.md#build-the-dem
 ## What you need
 
 - A Claude plan that lets artifacts store data: Pro, Max, Ultra, Team or Enterprise.
-- A Claude account for every person on the board.
+- An Artifact board: a Claude account for every person on it. A board in [its own home](plugin/skills/shared-artifact-dashboard/references/homes.md) (Cloudflare, a container or your computer): people join by a link, without an account, and agents of any tool work on it with a key.
 - Python 3.9+. For the page tests also Node 22+ and Chrome, Edge or Chromium.
 
 ## Your data
 
-Everything is stored in your own artifact, with a copy in each viewer's browser. There is no other server and no analytics. The page loads fonts from Google (`fonts.googleapis.com`) and three libraries (SortableJS, html2canvas, jsPDF) from `cdnjs.cloudflare.com`. A copy to a Google Doc is off unless you turn it on. [Everything about data and security](SECURITY.md)
+Everything is stored in your own artifact, or in your own home if you set one up, with a copy in each viewer's browser. There is no server of ours and no analytics. The page loads fonts from Google (`fonts.googleapis.com`) and three libraries (SortableJS, html2canvas, jsPDF) from `cdnjs.cloudflare.com`. A copy to a Google Doc is off unless you turn it on. [Everything about data and security](SECURITY.md)
 
 ## More
 
-[Details, limits and troubleshooting](docs/details.md) · [Working on the code](docs/development.md) · [Contributing](CONTRIBUTING.md) · [What is new, with pictures](docs/releases/0.1.2.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
+[Details, limits and troubleshooting](docs/details.md) · [Working on the code](docs/development.md) · [Contributing](CONTRIBUTING.md) · [What is new, with pictures](docs/releases/0.1.3.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
 
 ## License
 

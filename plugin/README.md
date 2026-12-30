@@ -6,12 +6,13 @@ Ask, for example: "Build me a shared task board for project X, with Dana and Ome
 
 ## What you need
 
-A Claude plan with artifact data storage, and an account for every person on the board. Python 3.9 or newer for the scripts. Node 22 or newer with Chrome, Edge or Chromium for the page tests. There are no packages to add, no hooks and no MCP server.
+For an Artifact board, a Claude plan with artifact data storage and an account for every person on it. For a board in its own home (`skills/shared-artifact-dashboard/references/homes.md`), people need no account. Python 3.9 or newer for the scripts. Node 22 or newer with Chrome, Edge or Chromium for the page tests. There are no packages to add, no hooks and no MCP server in the plugin. A home has an MCP server of its own.
 
 ## What runs, what is stored, what leaves your machine
 
 - On your machine: the Python scripts that build the page and check ticket changes, and the page tests, which start a local headless browser with a pretend database.
 - In the artifact: tasks, versions, projects, the log, backups and attached files. Diagnostics (browser name and version, page address, the page's recent steps) are added only when a person presses the button.
+- In a home, if you set one up: the same, on your own Cloudflare account, server or computer, with the names of the people and the sums of their keys.
 - In each viewer's browser: a cached copy of the board, unsent edits, drafts and display choices.
 - The published page loads fonts from Google Fonts (`fonts.googleapis.com`), and the libraries SortableJS, html2canvas and jsPDF from `cdnjs.cloudflare.com`.
 - Off unless you turn it on: a copy of the main project in a Google Doc, through your own Google Docs connector. It replaces the whole content of that document.

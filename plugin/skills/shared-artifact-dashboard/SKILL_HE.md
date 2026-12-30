@@ -8,16 +8,19 @@
 
 ## מתי זה לא הכלי המתאים
 
-הצוות כבר עובד בכלי משימות שכולם יכולים להשתמש בו; אנשים צריכים לערוך בלי חשבון קלוד; או שצריך הרשאות לכל משימה, התראות או API ציבורי. לומר זאת. לפלאגין אין hooks ואין שרת MCP.
+הצוות כבר עובד בכלי משימות שכולם יכולים להשתמש בו; או שצריך הרשאות לכל משימה או התראות. לומר זאת. לפלאגין אין hooks ואין שרת MCP (לבית של לוח יש שרת משלו).
 
 ## בחירת המסלול
 
 - שינוי משימות בלוח קיים -> "עדכון משימות".
 - לוח חדש -> "לוח חדש".
 - שינוי במראה או בהתנהגות של הלוח -> "שינוי הלוח".
+- אנשים בלי חשבון קלוד, או סוכנים של כלים אחרים -> בית ללוח: `references/homes.md`.
 - להעביר לוח, או לנסות את הקוד החדש ליד לוח פעיל -> `references/moving.md`.
 
 ## עדכון משימות
+
+לוח בבית משלו: משתמשים בשני הכלים שלו, `read_tasks` ו-`change_tasks`, או ב-`GET /api/tasks` ו-`POST /api/change` עם המפתח (`<home>/api/guide` מסביר איך). בלי קבצי נתונים ובלי סקריפט; שאר הסעיף הוא ללוח ב-Artifact.
 
 תמיד דרך `scripts/board_write.py`. לא כותבים פעולות ביד: בלוח אמיתי, בערך שליש מהכתיבות היו עם שעה שגויה כשהיא נכתבה ביד, ורשומה מהעתיד מסתירה עריכות של אנשים.
 
@@ -35,6 +38,8 @@
 אין עדיין קובץ הגדרות ללוח הזה? ליצור אחד מ-`assets/board.config.example.json` עם הערכים שהלוח עצמו מציג, ולבדוק עם `validate_data.py`. מחיקה לא נתמכת; העברה לארכיון דורשת בקשה מפורשת של האדם ו-`--allow-archive`. לפני שינוי של יותר מ-10 משימות, לשמור את הקבצים שנקראו בצעד 1.
 
 ## לוח חדש
+
+קודם לשאול איפה הוא יחיה: ב-Artifact (לכולם יש חשבון קלוד) או בבית משלו (מצטרפים בקישור: `references/homes.md`). לבית משלו: צעדים 1 עד 3, ואז `homes.md` במקום 4 עד 7.
 
 1. להעתיק את `assets/board.config.example.json` לתיקייה של האדם ולמלא יחד: שפה (`lang`: `en`, או `he` - ואז להתחיל מ-`board.config.example.he.json`; ל-22 נוספות יש מקום ועדיין אין תרגום, ראו `assets/languages.json`, ו-`languages` קובע במה הצופים יכולים לבחור), שם, קידומת למפתחות (`symbol`), אנשים, חבילות. בכניסה הראשונה של כל אדם, ומכפתור "?", נפתח סיור קצר; `"tour": false` מבטל אותו. `theme` הוא המראה: `fields` (ברירת המחדל), `green`, `editor` או `auto`; `mode` הוא בהיר או כהה: `auto` (כמו בקלוד), `device` (כמו המכשיר), `light` או `dark`; כל צופה יכול לבחור אחר, בהיר או כהה, ואת השפה השנייה, בהגדרות (כפתור גלגל השיניים). `lang` קובע רק באיזו שפה הלוח נפתח. להציע את האיסטר אג המוכן, `"eggs": {"preset": "dogs"}`: שני כלבים רצים כשמשלימים משימה. לשמור את הקובץ מחוץ לכל ריפו ציבורי.
 2. `py build_board.py board.config.json board.html`
@@ -71,9 +76,9 @@
 
 ## קבצים
 
-- `scripts/board_write.py` (plan, verify), `board_config.py` (משותף), `build_board.py`, `validate_data.py` (כל הנתונים של לוח מול הכללים שלו), `verify_live.py` (הדף שפורסם = הבנייה שלך), `import_board.py` (מעתיק את הנתונים של לוח אחד ללוח חדש), `patch_util.py`.
+- `scripts/board_write.py` (plan, verify), `board_config.py` (משותף), `build_board.py`, `validate_data.py` (כל הנתונים של לוח מול הכללים שלו), `verify_live.py` (הדף שפורסם = הבנייה שלך), `import_board.py` (מעתיק את הנתונים של לוח אחד ללוח חדש), `build_home.py` ו-`home.py` (בית ללוח: התקנה, מעבר, העתקה), `patch_util.py`.
 - `scripts/test_board.js` (הבדיקות עצמן ב-`board_tests/`, קובץ לכל נושא), `run_queue.js` (מריץ את הבדיקות שלו זו לצד זו), `measure_layout.js`, `board_browser.js` (Chrome עם מאגר מדומה).
-- `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`, `moving.md`, `easter-eggs.md`.
+- `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`, `moving.md`, `homes.md`, `easter-eggs.md`.
 - `assets/`: `src/` (הדף, העיצוב והקוד), `languages.json` (שמות וכיוונים), `lang/` (כל טקסט של הלוח, קובץ לכל שפה), הגדרות הדוגמה, `sample-data/` (מומצא).
 
 ## דוגמאות

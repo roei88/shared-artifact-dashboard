@@ -1,6 +1,18 @@
 # Changelog
 
-What is new in each version, with pictures: [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+What is new in each version, with pictures: [0.1.3](docs/releases/0.1.3.md), [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+
+## 0.1.3 - 2026-12-31
+
+A board can have a home of its own, for people without a Claude account and agents of any tool. A board that is an Artifact needs nothing.
+
+New:
+
+- A home: the same board page on Cloudflare, in a container or on one computer. People join by a link. Set up with `home.py` (`references/homes.md`).
+- Agents read and change tasks with a key of their own, over MCP or plain HTTP. ChatGPT and other tools with OAuth sign in without a key to copy.
+- An existing board moves in with `home.py import`; `home.py copy` takes it out again.
+
+Not tried yet: a real Cloudflare account, Railway, a built container, a real phone, Safari, Cursor and ChatGPT.
 
 ## 0.1.2 - 2026-12-30
 

@@ -26,6 +26,7 @@ Someone changes the status of a task. The files are in `plugin/skills/shared-art
   - `70`-`79`: listening to the database, sync warning, resending, the viewer's place, start.
 - A file named `*.off.js` takes the place of a part that the config leaves out.
 - `assets/lang/`: every text that people see, one file for each language.
+- `assets/home/`: a home. `net.js` runs in the page in place of claude.ai; `pages.js`, `changes.js`, `agents.js`, `oauth.js` and `core.js` are joined, in that order, into one `worker.js` (`scripts/build_home.py`), so their top names must differ. `changes.js` does what `board_write.py` does; `tests/change_cases.json` holds both to it. The tests of a home (`tests/test_home.js`, `tests/test_home_page.js`, `tests/test_home_scripts.py`) need `workerd`, which `npm ci` brings.
 
 ## The first ten minutes
 

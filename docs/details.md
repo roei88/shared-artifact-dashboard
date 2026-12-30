@@ -22,11 +22,12 @@ The [live demo](https://roei88.github.io/shared-artifact-dashboard/) is the same
 - Claude reads the board, adds and updates tasks, and checks after writing. Asked to take a task, it sets the status to in progress and names the person.
 - A repository can name its board in `.claude/board.json`, so that a new session finds it. Claude writes it only if you agree. In a public repository the link is visible to everyone, so add the file to `.gitignore` there.
 
-The plugin has no hooks and no MCP server.
+The plugin has no hooks and no MCP server. A board in a home has its own: see below.
 
 ## Limits
 
-- There are no notifications, no permissions per task and no public API.
+- There are no notifications and no permissions per task. An Artifact board has no public API; a home has MCP and HTTP, with a key.
+- A home: files up to 7 MB, roles are owner, editor and viewer, and Cloudflare's free quota applies ([homes](../plugin/skills/shared-artifact-dashboard/references/homes.md)).
 - On Pro, Max and Ultra, whoever may edit tasks may also change the page: [more on sharing](../plugin/skills/shared-artifact-dashboard/references/sharing.md).
 - Claude writes to the main project of the config only. Projects added from the board itself are edited on the board.
 - If two people change the same single-value field, such as status or owner, the later change stays. An unsent change to such a field is dropped, with a message, when someone else changed it meanwhile.
@@ -58,6 +59,8 @@ Reported by others about Claude itself:
 - On Windows, installing or updating a plugin may fail with `EPERM`. Run the same command again ([report](https://github.com/anthropics/claude-code/issues/52435)).
 
 ## What is in the repository
+
+A home is built from `assets/home/` by `scripts/build_home.py` and set up by `scripts/home.py`.
 
 `plugin/` is what gets installed: the skill, its evals, a short README and the license. The tests and the CI stay outside it. `plugin/evals/` holds example tasks with graders. `demo/` holds the made-up demo project and what builds it.
 

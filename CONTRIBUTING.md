@@ -20,6 +20,8 @@ node tests/test_queue.js
 node tests/test_writer_on_page.js
 node tests/test_lang_on_page.js
 node tests/test_live_demo.js
+node tests/test_home.js
+node tests/test_home_page.js
 py plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.json board.html
 node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board.html
 py plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.he.json board-he.html

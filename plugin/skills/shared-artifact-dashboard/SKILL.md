@@ -1,9 +1,9 @@
 ---
 name: shared-artifact-dashboard
-description: Builds and runs a task board, kanban, bug and release tracker as one shared claude.ai Artifact with its own database, in English or right-to-left Hebrew (22 more languages show English until translated, and are offered only when the config names them). Use when someone asks to make a new shared board, to change one, to fix publish issues, or to read and update its tickets. Also triggers on requests in Hebrew such as לוח משימות, לוח קנבן, מעקב באגים, ניהול גרסאות, טיקטים. Do NOT use for a team that already works in an issue tracker everyone can use, for people who must edit without a Claude account, or where per-task permissions, notifications or a public API are needed.
+description: Builds and runs a task board, kanban, bug and release tracker as one shared claude.ai Artifact with its own database, in English or right-to-left Hebrew (22 more languages show English until translated, and are offered only when the config names them). For people without a Claude account the same board runs in its own home (Cloudflare, a container or one computer). Use when someone asks to make a new shared board, to change one, to move it, to fix publish issues, or to read and update its tickets. Also triggers on requests in Hebrew such as לוח משימות, לוח קנבן, מעקב באגים, ניהול גרסאות, טיקטים. Do NOT use for a team that already works in an issue tracker everyone can use, or where per-task permissions or notifications are needed.
 license: PolyForm-Noncommercial-1.0.0
 compatibility: Python 3.9+ (tested on 3.9) for the scripts; Node 22+ and Chrome, Edge or Chromium for the page tests. Needs tools that read and write an artifact's database and publish artifacts.
-version: 0.1.2
+version: 0.1.3
 ---
 
 # Shared Artifact boards
@@ -16,16 +16,19 @@ Commands below use `py` (Windows); on Mac and Linux use `python3`. No `py` or `p
 
 ## When this is not the tool
 
-The team already works in an issue tracker everyone can use; people must edit without a Claude account; they need per-task permissions, notifications or a public API. Say so. The plugin has no hooks and no MCP server.
+The team already works in an issue tracker everyone can use; they need per-task permissions or notifications. Say so. The plugin has no hooks and no MCP server (a board's home has one of its own).
 
 ## Choose the path
 
 - Change tickets on an existing board -> "Updating tickets".
 - New board -> "New board".
 - Change how the board looks or works -> "Changing the board".
+- People without a Claude account, or agents of other tools -> a home: `references/homes.md`.
 - Move a board, or try the new code beside a live one -> `references/moving.md`.
 
 ## Updating tickets
+
+A board in a home: use its two tools, `read_tasks` and `change_tasks`, or `GET /api/tasks` and `POST /api/change` with your key (`<home>/api/guide` says how). No dumps and no script; the rest of this section is for an Artifact board.
 
 Always through `scripts/board_write.py`. Never write operations by hand: hand-written timestamps were wrong in about a third of the writes on a real board, and an entry from the future hides people's own edits.
 
@@ -43,6 +46,8 @@ Which board? In a repository, `.claude/board.json` names it: `url` is the artifa
 No config for this board yet? Make one from `assets/board.config.example.json` with the values the board itself shows, and check it with `validate_data.py`. Deleting is not supported; archiving needs the person's explicit request and `--allow-archive`. Before changing more than 10 tickets, keep the dumps from step 1.
 
 ## New board
+
+First ask where it will live: an Artifact (everyone has a Claude account) or a home (people join by a link: `references/homes.md`). For a home, do steps 1 to 3, then follow `homes.md` in place of 4 to 7.
 
 1. Copy `assets/board.config.example.json` to the person's own folder and fill it in with them: language (`lang`: `en`, or `he` - then start from `board.config.example.he.json`; 22 more have a place but no translation yet, see `assets/languages.json`, and `languages` lists what viewers can choose), name, key prefix (`symbol`), people, packages. A short tour opens on each person's first visit and from the "?" button; `"tour": false` leaves it out. `theme` is the look: `fields` (the default), `green`, `editor` or `auto`; `mode` is light or dark: `auto` (as in Claude), `device`, `light` or `dark`; each viewer can choose another, light or dark, and the other language in the settings (the gear button). `lang` is only the language the board opens in. Offer the ready easter egg, `"eggs": {"preset": "dogs"}`: two dogs run when a task is done. Keep the file out of any public repository.
 2. `py build_board.py board.config.json board.html`
@@ -79,10 +84,10 @@ Read `references/pitfalls.md` before touching data code, menus, forms or layout,
 
 ## Files
 
-- `scripts/board_write.py` (plan, verify), `board_config.py` (shared), `build_board.py`, `validate_data.py` (a whole board's data against its rules), `verify_live.py` (published page = your build), `import_board.py` (copies the data of one board into a new one), `patch_util.py`.
+- `scripts/board_write.py` (plan, verify), `board_config.py` (shared), `build_board.py`, `validate_data.py` (a whole board's data against its rules), `verify_live.py` (published page = your build), `import_board.py` (copies the data of one board into a new one), `build_home.py` and `home.py` (a home: set up, move in, copy), `patch_util.py`.
 - `scripts/test_board.js` (the tests are in `board_tests/`, a file for each subject), `run_queue.js` (runs its tests side by side), `measure_layout.js`, `board_browser.js` (Chrome with a pretend database).
-- `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`, `moving.md`, `easter-eggs.md`.
-- `assets/`: `src/` (the page, styles and code), `languages.json` (names and directions), `lang/` (every text of the board, one file per language), the example configs, `sample-data/` (invented).
+- `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`, `moving.md`, `homes.md`, `easter-eggs.md`.
+- `assets/`: `home/` (the code of a home), `src/` (the page, styles and code), `languages.json` (names and directions), `lang/` (every text of the board, one file per language), the example configs, `sample-data/` (invented).
 
 ## Examples
 

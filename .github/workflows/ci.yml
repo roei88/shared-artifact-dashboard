@@ -57,9 +57,13 @@ jobs:
         with:
           node-version: '22'
       # for developers only: the board, its scripts and its tests need no packages
+      # workerd, for the tests of a home, and the tools of the lint
+      - name: Developer packages
+        if: steps.files.outputs.full == 'true'
+        run: npm ci --ignore-scripts
       - name: Lint
         if: steps.files.outputs.full == 'true' && runner.os == 'Linux'
-        run: npm ci --ignore-scripts && pip install ruff==0.17.8 && npm run lint
+        run: pip install ruff==0.17.8 && npm run lint
       - name: Browser version
         if: steps.files.outputs.full == 'true'
         run: |
@@ -80,6 +84,10 @@ jobs:
       - name: Live demo
         if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
         run: node tests/test_live_demo.js
+      - name: A home and its page
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
+        timeout-minutes: 6
+        run: node tests/test_home.js && node tests/test_home_page.js
       - name: Board tests, English and Hebrew side by side
         if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
         timeout-minutes: 8

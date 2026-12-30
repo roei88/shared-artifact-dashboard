@@ -232,12 +232,14 @@ def fill(t, key, **values):
 
 
 def js_map(src, name):
-    """var NAME={key:'text',...}; -> {key: text}"""
-    m = re.search(r'var ' + name + r'=\{(.*?)\};', src)
+    """var NAME = {key: 'text', ...}; -> {key: text}"""
+    m = re.search(r'var ' + name + r'\s*=\s*\{(.*?)\};', src, re.S)
     if not m:
         sys.exit(f'the source has no {name} list')
-    return {a or b: json.loads('"' + v.replace("\\'", "'").replace('"', '\\"') + '"')  # the way back from js_text
-            for a, b, v in re.findall(r"(?:'([^']*)'|([A-Za-z0-9_]+)):" + STRING.pattern, m.group(1))}
+    pairs = re.findall(r"""(?:'([^']*)'|"([^"]*)"|([A-Za-z0-9_]+)):\s*(?:'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)")""", m.group(1))
+    # the way back from js_text; a text in double quotes reads like JSON already
+    return {one or two or bare: json.loads('"' + (single.replace("\\'", "'").replace('"', '\\"') if single else double) + '"')
+            for one, two, bare, single, double in pairs}
 
 
 # source files that enter the page only when the config uses them; otherwise <name>.off.<kind> takes their place
@@ -254,7 +256,7 @@ def compact(src):
             inside = not end
             if rest.strip():
                 fail(f'code after a comment, put it on a line of its own: {line[:80]}')
-        elif line:
+        elif line and not line.startswith('//'):
             out.append(line)
     if inside:
         fail('a comment is not closed')

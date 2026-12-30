@@ -1,0 +1,7 @@
+# for developers: the scripts themselves need no packages
+required-version = "==0.17.8"
+line-length = 120
+target-version = "py39"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "N"]

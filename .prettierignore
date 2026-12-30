@@ -1,0 +1,10 @@
+# prose and data keep their own layout
+*.md
+*.json
+*.yaml
+*.yml
+# the markup is laid out by hand, and 00-config.js is not JavaScript until the build filled it in
+page.html
+00-config.js
+# until its tests are files by subject
+test_board.js

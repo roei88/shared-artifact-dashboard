@@ -316,6 +316,12 @@ class Build(unittest.TestCase):
                 for name in ('eggOn', 'scheduleMirror', 'startMirror'):
                     self.assertEqual(page.count(f'function {name}('), 1, name)
 
+    def test_formatted_code_is_read(self):
+        src = "  // a note\n  var a = 'http://x';\n  a(); // note\n"
+        self.assertEqual(board_config.compact(src), "var a = 'http://x';\na(); // note\n")
+        formatted = "var ST = {\n  new: 'x',\n  'x-y': \"it's\",\n};"
+        self.assertEqual(board_config.js_map(formatted, 'ST'), {'new': 'x', 'x-y': "it's"})
+
     def test_the_build_fills_in_one_file_of_code(self):
         js = Path(SCRIPTS).parent / 'assets' / 'src' / 'js'
         self.assertEqual([f.name for f in sorted(js.glob('*.js')) if f.name != '00-config.js' and '{{' in f.read_text('utf-8')], [])

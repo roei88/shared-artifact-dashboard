@@ -1,0 +1,216 @@
+// Sign in without a key to copy, for ChatGPT and other tools that speak OAuth: the two documents that say where to go,
+// registration of a client, consent of a signed-in person, a code with PKCE, and tokens. The token is the key of an
+// agent of that person, so it is listed, removed and limited like every agent.
+/* global URLSearchParams, Refusal, json, random, sha256, consentPage, refusedConsentPage */
+/* eslint no-unused-vars: ["error", { "args": "none", "varsIgnorePattern": "^(oauth|isOauthPath|OAUTH_OPEN)$" }] */
+
+const OAUTH_OPEN =
+  /^\/(\.well-known\/oauth-(protected-resource|authorization-server)(\/mcp)?|oauth\/(register|token))$/;
+const isOauthPath = (path) => OAUTH_OPEN.test(path) || path === '/oauth/authorize';
+
+const CODE_MS = 10 * 60000;
+const CLIENT_MS = 3600000;
+const TOKEN_MS = 90 * 864e5;
+const MAX_CLIENTS = 50;
+const NEVER = /^(javascript|data|file|vbscript|blob|about|ftp|ws|wss):$/;
+
+const save = (home, kind, id, data, until) =>
+  home.sql.exec('insert or replace into oauth values(?,?,?,?)', kind, id, JSON.stringify(data), until);
+
+function load(home, kind, id) {
+  const row = home.get('select data,until from oauth where kind=? and id=?', kind, id);
+  return row && row.until > Date.now() ? { ...JSON.parse(row.data), until: row.until } : null;
+}
+
+const drop = (home, kind, id) => home.sql.exec('delete from oauth where kind=? and id=?', kind, id);
+
+// an address that a browser may be sent back to: https, this computer, or the own scheme of an app
+function returnAddress(text) {
+  let url;
+  try {
+    url = new URL(String(text));
+  } catch {
+    return null;
+  }
+  const near = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
+  const fine = url.protocol === 'http:' ? near : !NEVER.test(url.protocol);
+  return fine && !url.hash && !url.username && String(text).length <= 500 ? url : null;
+}
+
+const oauthJson = (body, status = 200) => json(body, status, { 'Access-Control-Allow-Origin': '*' });
+const wrong = (error, status = 400) => oauthJson({ error }, status);
+
+function metadata(path, address) {
+  if (path.includes('protected-resource')) {
+    const resource = address + '/mcp';
+    return oauthJson({ resource, authorization_servers: [address], bearer_methods_supported: ['header'] });
+  }
+  return oauthJson({
+    issuer: address,
+    authorization_endpoint: address + '/oauth/authorize',
+    token_endpoint: address + '/oauth/token',
+    registration_endpoint: address + '/oauth/register',
+    response_types_supported: ['code'],
+    grant_types_supported: ['authorization_code', 'refresh_token'],
+    code_challenge_methods_supported: ['S256'],
+    token_endpoint_auth_methods_supported: ['none'],
+    authorization_response_iss_parameter_supported: true,
+  });
+}
+
+// nobody is signed in yet, so it is limited: a few clients wait, each for an hour
+async function register(home, request) {
+  const text = await request.text();
+  const asked = text.length <= 4000 ? JSON.parse(text) : null;
+  const uris = asked && asked.redirect_uris;
+  if (!Array.isArray(uris) || !uris.length || uris.length > 5 || !uris.every(returnAddress)) {
+    return wrong('invalid_redirect_uri');
+  }
+  home.sql.exec('delete from oauth where until<?', Date.now());
+  if (home.get("select count(*) n from oauth where kind='client'").n >= MAX_CLIENTS) {
+    return wrong('temporarily_unavailable', 429);
+  }
+  const id = 'c_' + random(24);
+  const client = { redirect_uris: uris, name: String(asked.client_name || '').slice(0, 60) || 'agent' };
+  save(home, 'client', id, client, Date.now() + CLIENT_MS);
+  return oauthJson(
+    {
+      client_id: id,
+      client_name: client.name,
+      redirect_uris: uris,
+      token_endpoint_auth_method: 'none',
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+    },
+    201,
+  );
+}
+
+const forThisHome = (resource, address) => !resource || resource === address || resource === address + '/mcp';
+
+// what was asked, when all of it is right; a redirect goes only to what the client registered
+function checked(home, asked, address) {
+  const client = load(home, 'client', String(asked.get('client_id')));
+  const uri = asked.get('redirect_uri');
+  const right =
+    client &&
+    client.redirect_uris.includes(uri) &&
+    asked.get('response_type') === 'code' &&
+    asked.get('code_challenge_method') === 'S256' &&
+    /^[A-Za-z0-9_-]{43,128}$/.test(asked.get('code_challenge') || '') &&
+    forThisHome(asked.get('resource'), address);
+  return right ? { client, back: new URL(uri) } : null;
+}
+
+async function authorize(home, request, me, address) {
+  const posted = request.method === 'POST';
+  // consent is given on a page of this home, never by another site
+  if (posted && request.headers.get('Origin') !== address) {
+    throw new Refusal('permission_denied', 'this request came from another site');
+  }
+  const asked = posted ? new URLSearchParams(await request.text()) : new URL(request.url).searchParams;
+  const ok = me.kind === 'person' && me.role !== 'viewer' && checked(home, asked, address);
+  if (!ok) {
+    return refusedConsentPage();
+  }
+  if (!posted) {
+    return consentPage(ok.client.name, ok.back, [...asked]);
+  }
+  const code = random(32);
+  const grant = {
+    person: me.id,
+    client: asked.get('client_id'),
+    redirect: asked.get('redirect_uri'),
+    challenge: asked.get('code_challenge'),
+    name: ok.client.name,
+  };
+  save(home, 'code', await sha256(code), grant, Date.now() + CODE_MS);
+  ok.back.searchParams.set('code', code);
+  ok.back.searchParams.set('state', asked.get('state') || '');
+  ok.back.searchParams.set('iss', address);
+  return new Response(null, { status: 303, headers: { Location: ok.back.href, 'Cache-Control': 'no-store' } });
+}
+
+// a new pair; the key that the agent had ends
+async function pair(home, agent, client, until) {
+  const access = 'brd_' + random(32);
+  const refresh = 'ref_' + random(32);
+  const [hash, next] = [await sha256(access), await sha256(refresh)];
+  home.sql.exec('delete from keys where person=?', agent);
+  home.sql.exec('insert into keys values(?,?,?,?,?)', hash, agent, new Date().toISOString(), '', until);
+  save(home, 'refresh', next, { agent, client }, until);
+  return oauthJson({
+    access_token: access,
+    token_type: 'Bearer',
+    expires_in: Math.floor((until - Date.now()) / 1000),
+    refresh_token: refresh,
+  });
+}
+
+async function byCode(home, asked) {
+  const id = await sha256(asked.get('code') || '');
+  const grant = load(home, 'code', id);
+  drop(home, 'code', id);
+  const bytes = new TextEncoder().encode(asked.get('code_verifier') || '');
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  const challenge = btoa(String.fromCharCode(...digest))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=/g, '');
+  const person = grant && home.who(grant.person);
+  const right =
+    person &&
+    grant.challenge === challenge &&
+    grant.redirect === asked.get('redirect_uri') &&
+    grant.client === asked.get('client_id');
+  if (!right) {
+    return wrong('invalid_grant');
+  }
+  const made = { name: grant.name, key: '', role: person.role, kind: 'agent', tool: 'oauth', of: person.id };
+  const agent = home.addPerson(made);
+  return pair(home, agent, grant.client, Date.now() + TOKEN_MS);
+}
+
+async function byRefresh(home, asked) {
+  const id = await sha256(asked.get('refresh_token') || '');
+  const used = load(home, 'used', id);
+  if (used) {
+    // somebody else holds a copy of it: the connection ends
+    home.sql.exec('update people set left=1 where id=?', used.agent);
+    home.sql.exec('delete from keys where person=?', used.agent);
+    home.news();
+    return wrong('invalid_grant');
+  }
+  const grant = load(home, 'refresh', id);
+  if (!grant || grant.client !== asked.get('client_id') || !home.who(grant.agent)) {
+    return wrong('invalid_grant');
+  }
+  drop(home, 'refresh', id);
+  save(home, 'used', id, { agent: grant.agent }, grant.until);
+  return pair(home, grant.agent, grant.client, grant.until);
+}
+
+async function token(home, request, address) {
+  const asked = new URLSearchParams(await request.text());
+  if (!forThisHome(asked.get('resource'), address)) {
+    return wrong('invalid_target');
+  }
+  const grants = { authorization_code: byCode, refresh_token: byRefresh };
+  const type = asked.get('grant_type');
+  return Object.hasOwn(grants, type) ? grants[type](home, asked) : wrong('unsupported_grant_type');
+}
+
+// me is there only for /oauth/authorize
+async function oauth(home, request, path, me) {
+  const address = request.headers.get('x-address');
+  if (path.startsWith('/.well-known/')) {
+    return metadata(path, address);
+  }
+  if (path === '/oauth/authorize') {
+    return authorize(home, request, me, address);
+  }
+  if (request.method !== 'POST') {
+    throw new Refusal('invalid_argument', 'send this with POST', undefined, 405);
+  }
+  return path === '/oauth/register' ? register(home, request) : token(home, request, address);
+}

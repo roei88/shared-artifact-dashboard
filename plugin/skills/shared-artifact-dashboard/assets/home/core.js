@@ -1,6 +1,6 @@
 // The home of a board: its requests, documents, people and files. scripts/build_home.py joins the modules of this folder
 // into one worker.js, puts in BOARD_PAGE, LISTS, TEXTS and ABOUT, and imports DurableObject.
-/* global DurableObject, BOARD_PAGE, ABOUT, LISTS, TEXTS, planChange, Refused, readTasks, guideText, mcp, needInvitePage, removedPage, usedPage, joinPage, peoplePage */
+/* global DurableObject, BOARD_PAGE, ABOUT, LISTS, TEXTS, planChange, Refused, readTasks, guideText, mcp, needInvitePage, removedPage, usedPage, joinPage, peoplePage, oauth, isOauthPath, OAUTH_OPEN */
 
 const MAX_OPS = 50;
 const MAX_DOC = 256 * 1024;
@@ -91,9 +91,12 @@ function listsFor(members) {
 }
 
 // a tool that speaks MCP is told how to sign in
-function signIn(response) {
+function signIn(response, request, env) {
+  const url = new URL(request.url);
   if (response.status === 401) {
-    response.headers.set('WWW-Authenticate', 'Bearer realm="board"');
+    const address = request.headers.get('x-address') || new URL(env.PUBLIC_URL || url).origin;
+    const where = `${address}/.well-known/oauth-protected-resource/mcp`;
+    response.headers.set('WWW-Authenticate', `Bearer resource_metadata="${where}"`);
   }
   return response;
 }
@@ -126,7 +129,7 @@ function keysOf(request) {
 }
 
 const OPEN = ['/api/setup', '/join']; // answered without a key
-const PAGES = ['/', '/people']; // a stranger gets a page here, not JSON
+const PAGES = ['/', '/people', '/oauth/authorize']; // a stranger gets a page here, not JSON
 
 async function front(request, env) {
   const url = new URL(request.url);
@@ -141,7 +144,7 @@ async function front(request, env) {
     throw new Refusal('permission_denied', 'this request came from another site');
   }
   const keys = keysOf(request);
-  if (!keys.length && !OPEN.includes(url.pathname)) {
+  if (!keys.length && !OPEN.includes(url.pathname) && !OAUTH_OPEN.test(url.pathname)) {
     if (PAGES.includes(url.pathname)) {
       return needInvitePage();
     }
@@ -162,7 +165,7 @@ export default {
     try {
       response = await front(request, env);
     } catch (e) {
-      response = signIn(refuse(e));
+      response = signIn(refuse(e), request, env);
     }
     const known = response.headers.get('x-board');
     if (known) {
@@ -239,12 +242,13 @@ const SCHEMA = [
   'create index if not exists docs_seq on docs(seq)',
   'create index if not exists docs_col on docs(col)',
   'create table if not exists people(id text primary key, key text, name text, role text, kind text, tool text, of text, left integer)',
-  'create table if not exists keys(hash text primary key, person text, made text, used text)',
+  'create table if not exists keys(hash text primary key, person text, made text, used text, ends integer)',
   'create table if not exists writes(person text, key text, seq integer, at text, primary key(person, key))',
   'create table if not exists files(id text primary key, type text, size integer, at text, by text)',
   'create table if not exists parts(id text, n integer, body blob, primary key(id, n))',
   'create table if not exists invites(hash text primary key, person text, made integer, used integer)',
   'create table if not exists leases(name text primary key, holder text, until integer)',
+  'create table if not exists oauth(kind text, id text, data text, until integer, primary key(kind, id))',
   'create table if not exists requests(person text, id text, result text, at text, primary key(person, id))',
 ];
 
@@ -286,7 +290,10 @@ export class Board extends DurableObject {
   async authenticate(keys) {
     let gone = false;
     for (const key of keys) {
-      const row = this.get('select person,used from keys where hash=?', await sha256(key));
+      const row = this.get('select person,used,ends from keys where hash=?', await sha256(key));
+      if (row && row.ends && row.ends < Date.now()) {
+        continue; // a token of OAuth that ran out
+      }
       const me = row && this.who(row.person);
       if (me) {
         const today = new Date().toISOString().slice(0, 10);
@@ -595,7 +602,8 @@ export class Board extends DurableObject {
 
   async newKey(person) {
     const key = 'brd_' + random(32);
-    this.sql.exec('insert into keys values(?,?,?,?)', await sha256(key), person, new Date().toISOString(), '');
+    const now = new Date().toISOString();
+    this.sql.exec('insert into keys values(?,?,?,?,null)', await sha256(key), person, now, '');
     return key;
   }
 
@@ -860,6 +868,9 @@ export class Board extends DurableObject {
     if (path === '/join') {
       return this.join(request, url, address);
     }
+    if (isOauthPath(path) && path !== '/oauth/authorize') {
+      return oauth(this, request, path);
+    }
     const me = await this.authenticate(JSON.parse(request.headers.get('x-keys') || '[]'));
     // an open page says whom it was opened for
     const as = request.headers.get('x-as') || url.searchParams.get('as');
@@ -868,6 +879,9 @@ export class Board extends DurableObject {
     }
     if (path === '/' && method === 'GET') {
       return this.page(me, address);
+    }
+    if (path === '/oauth/authorize') {
+      return oauth(this, request, path, me);
     }
     if (path === '/people' && method === 'GET') {
       return peoplePage(me);
@@ -965,7 +979,7 @@ export class Board extends DurableObject {
       const refusal = refusalOf(e);
       const page = PAGES.includes(new URL(request.url).pathname) && refusal.status === 401;
       if (!page) {
-        response = signIn(refuse(refusal));
+        response = signIn(refuse(refusal), request, this.env);
       } else {
         response = refusal.person ? removedPage(this.board, refusal.person) : needInvitePage();
       }

@@ -2,6 +2,7 @@
 //   WORKERD=<program> node tests/test_home_page.js [part of a name]
 const fs = require('fs');
 const path = require('path');
+/* global URLSearchParams */
 const assert = require('assert/strict');
 const home = require('./home_kit.js');
 const { launch, loadData } = require(path.join(home.SKILL, 'scripts', 'board_browser.js'));
@@ -479,6 +480,37 @@ test('my agents: a key with a name and a tool, the lines to copy, and removing i
   });
   assert.ok(await p.until(() => !document.querySelector('#agents li'), [], 10000), 'removed');
   assert.equal((await h.call(codes[0], '/api/tasks')).status, 401);
+});
+
+test('oauth in a real browser: the button on the consent page arrives at the address of the client', async (h) => {
+  await fill(h);
+  const seen = [];
+  const client = require('node:http').createServer((q, r) => {
+    seen.push(q.url);
+    r.end('<button>done</button>');
+  });
+  await new Promise((r) => client.listen(0, '127.0.0.1', r));
+  try {
+    const back = `http://127.0.0.1:${client.address().port}/callback`;
+    const made = await h.call('', '/oauth/register', 'POST', { client_name: 'ChatGPT', redirect_uris: [back] });
+    const p = await open(h, await ownerLink(h));
+    const query = new URLSearchParams({
+      response_type: 'code',
+      client_id: made.json.client_id,
+      redirect_uri: back,
+      code_challenge: 'c'.repeat(43),
+      code_challenge_method: 'S256',
+      state: 'st',
+    });
+    await p.run((to) => (window.location.href = to), '/oauth/authorize?' + query);
+    assert.ok(await p.until(() => !!document.querySelector('form button'), [], 10000), 'the consent page');
+    await p.click('form button');
+    assert.ok(await p.until(() => document.body.textContent === 'done', [], 10000), 'arrived: ' + p.errors.join());
+    assert.match(seen[0], /^\/callback\?code=.+&state=st&iss=/);
+  } finally {
+    client.closeAllConnections();
+    client.close();
+  }
 });
 
 home.run(tests, process.argv[2], {}, () => browser && browser.close());

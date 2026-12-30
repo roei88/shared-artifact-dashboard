@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+/* global URLSearchParams */
 const assert = require('assert/strict');
 const home = require('./home_kit.js');
 
@@ -741,6 +742,184 @@ test('a key without "Bearer", the guide, and each person sees their own agents',
     [['Codex', 'agent']],
   );
   assert.equal((await h.call(editor, '/api/people')).status, 403);
+});
+
+const BACK = 'http://127.0.0.1:9999/callback';
+const VERIFIER = 'v'.repeat(50);
+const S256 = require('node:crypto').createHash('sha256').update(VERIFIER).digest('base64url');
+const form = (h, p, fields, headers = {}) =>
+  h.call('', p, 'POST', new URLSearchParams(fields).toString(), {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    ...headers,
+  });
+const register = (h, more = {}) =>
+  h.call('', '/oauth/register', 'POST', { client_name: 'ChatGPT', redirect_uris: [BACK], ...more });
+const cookie = (key) => ({ Cookie: 'board_x=' + key });
+const asking = (client, more = {}) => ({
+  response_type: 'code',
+  client_id: client,
+  redirect_uri: BACK,
+  code_challenge: S256,
+  code_challenge_method: 'S256',
+  state: 'st',
+  ...more,
+});
+const authorize = (h, key, fields) =>
+  h.call('', '/oauth/authorize?' + new URLSearchParams(fields), 'GET', undefined, cookie(key));
+const consent = (h, key, fields, origin = h.base) =>
+  form(h, '/oauth/authorize', fields, { ...cookie(key), ...(origin && { Origin: origin }) });
+const token = (h, fields) => form(h, '/oauth/token', fields);
+const exchange = (h, client, code, more = {}) =>
+  token(h, {
+    grant_type: 'authorization_code',
+    client_id: client,
+    code,
+    redirect_uri: BACK,
+    code_verifier: VERIFIER,
+    ...more,
+  });
+
+async function codeFor(h, key = h.owner) {
+  const client = (await register(h)).json.client_id;
+  const r = await consent(h, key, asking(client));
+  assert.equal(r.status, 303, r.text);
+  return { client, to: new URL(r.headers.get('location')) };
+}
+
+async function connected(h, key = h.owner) {
+  const { client, to } = await codeFor(h, key);
+  const got = await exchange(h, client, to.searchParams.get('code'));
+  assert.equal(got.status, 200, got.text);
+  return { client, ...got.json };
+}
+
+test('oauth: what a client reads to find the way', async (h) => {
+  const no = await rpc(h, '', 'tools/list');
+  const where = `${h.base}/.well-known/oauth-protected-resource/mcp`;
+  assert.equal(no.headers.get('www-authenticate'), `Bearer resource_metadata="${where}"`);
+  const resource = (await h.call('', '/.well-known/oauth-protected-resource/mcp')).json;
+  assert.equal(resource.resource, h.base + '/mcp');
+  assert.deepEqual(resource.authorization_servers, [h.base]);
+  const server = (await h.call('', '/.well-known/oauth-authorization-server')).json;
+  assert.equal(server.issuer, h.base);
+  assert.equal(server.token_endpoint, h.base + '/oauth/token');
+  assert.equal(server.registration_endpoint, h.base + '/oauth/register');
+  assert.deepEqual(server.code_challenge_methods_supported, ['S256']);
+});
+
+test('oauth: a signed-in person allows, the token is their agent, listed, removable', async (h) => {
+  await h.write([release]);
+  const client = (await register(h)).json.client_id;
+  assert.equal((await authorize(h, '', asking(client))).status, 401);
+  const page = await authorize(h, h.owner, asking(client));
+  assert.equal(page.status, 200, page.text);
+  assert.match(page.text, /ChatGPT/);
+  assert.match(page.text, /127\.0\.0\.1:9999/);
+  const policy = page.headers.get('content-security-policy');
+  assert.match(policy, /frame-ancestors 'none'/);
+  assert.match(policy, /form-action 'self' http:\/\/127\.0\.0\.1:9999;/);
+  assert.equal((await consent(h, h.owner, asking(client), '')).status, 403);
+  assert.equal((await consent(h, h.owner, asking(client), 'https://other.example')).status, 403);
+  const r = await consent(h, h.owner, asking(client));
+  const to = new URL(r.headers.get('location'));
+  assert.deepEqual(
+    [r.status, to.origin + to.pathname, to.searchParams.get('state'), to.searchParams.get('iss')],
+    [303, BACK, 'st', h.base],
+  );
+  const got = await exchange(h, client, to.searchParams.get('code'));
+  assert.equal(got.status, 200, got.text);
+  assert.equal(got.json.token_type, 'Bearer');
+  assert.ok(got.json.expires_in > 89 * 86400 && got.json.expires_in <= 90 * 86400);
+  const made = await change(h, got.json.access_token, { changes: [{ create: { title: 'from chat' } }] });
+  assert.equal(made.status, 200, made.text);
+  const mine = (await h.call(h.owner, '/api/people?mine=1')).json;
+  assert.deepEqual(
+    mine.map((a) => [a.name, a.tool]),
+    [['ChatGPT', 'oauth']],
+  );
+  assert.equal((await h.call(h.owner, '/api/people', 'DELETE', { id: mine[0].id })).status, 200);
+  assert.equal((await h.call(got.json.access_token, '/api/tasks')).status, 401);
+  const after = await token(h, {
+    grant_type: 'refresh_token',
+    client_id: client,
+    refresh_token: got.json.refresh_token,
+  });
+  assert.equal(after.json.error, 'invalid_grant');
+});
+
+test('oauth: what is refused, and never a redirect to an address that was not registered', async (h) => {
+  const client = (await register(h)).json.client_id;
+  const other = (await register(h, { redirect_uris: ['https://other.example/cb'] })).json.client_id;
+  const bad = [
+    { redirect_uri: BACK + '/x' },
+    { redirect_uri: 'https://evil.example/cb' },
+    { client_id: other },
+    { client_id: 'c_none' },
+    { code_challenge_method: 'plain' },
+    { code_challenge: '' },
+    { response_type: 'token' },
+    { resource: 'https://other.example/mcp' },
+  ];
+  for (const more of bad) {
+    for (const r of [
+      await authorize(h, h.owner, asking(client, more)),
+      await consent(h, h.owner, asking(client, more)),
+    ]) {
+      assert.equal(r.status, 400, JSON.stringify(more));
+      assert.equal(r.headers.get('location'), null);
+    }
+  }
+  for (const uri of ['javascript:alert(1)', 'http://evil.example/cb', 'data:text/html,x', 'nonsense']) {
+    assert.equal((await register(h, { redirect_uris: [uri] })).status, 400, uri);
+  }
+  const wrong = [{ code_verifier: 'w'.repeat(50) }, { client_id: other }, { redirect_uri: BACK + '/x' }];
+  for (const more of wrong) {
+    const made = await codeFor(h);
+    const r = await exchange(h, made.client, made.to.searchParams.get('code'), more);
+    assert.deepEqual([r.status, r.json.error], [400, 'invalid_grant'], JSON.stringify(more));
+  }
+  const once = await codeFor(h);
+  const code = once.to.searchParams.get('code');
+  assert.equal((await exchange(h, once.client, code)).status, 200);
+  assert.equal((await exchange(h, once.client, code)).json.error, 'invalid_grant');
+});
+
+test('oauth: a refresh token works once; one that comes again ends the connection', async (h) => {
+  const first = await connected(h);
+  const again = (refresh) => token(h, { grant_type: 'refresh_token', client_id: first.client, refresh_token: refresh });
+  const second = await again(first.refresh_token);
+  assert.equal(second.status, 200, second.text);
+  assert.notEqual(second.json.access_token, first.access_token);
+  assert.equal((await h.call(first.access_token, '/api/tasks')).status, 401);
+  assert.equal((await h.call(second.json.access_token, '/api/tasks')).status, 200);
+  assert.equal((await again(first.refresh_token)).json.error, 'invalid_grant');
+  assert.equal((await h.call(second.json.access_token, '/api/tasks')).status, 401);
+  assert.equal((await again(second.json.refresh_token)).json.error, 'invalid_grant');
+});
+
+test('oauth: a token ends after 90 days', async (h) => {
+  const got = await connected(h);
+  assert.equal((await h.call(got.access_token, '/api/tasks')).status, 200);
+  await h.kill();
+  const sql =
+    "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); d.execute('update keys set ends=1 where ends>0') if d.execute(\"select 1 from sqlite_master where name='keys'\").fetchone() else None; d.commit()";
+  for (const file of h.databases()) {
+    require('node:child_process').execFileSync(home.PYTHON, [
+      '-c',
+      sql,
+      require('node:path').join(h.folder, 'data', file),
+    ]);
+  }
+  await h.start();
+  assert.equal((await h.call(got.access_token, '/api/tasks')).status, 401);
+});
+
+test('oauth: at most 50 waiting clients, then 429', async (h) => {
+  for (let i = 0; i < 50; i++) {
+    assert.equal((await register(h)).status, 201);
+  }
+  const full = await register(h);
+  assert.equal(full.status, 429, full.text);
 });
 
 home.run(tests, process.argv[2]);

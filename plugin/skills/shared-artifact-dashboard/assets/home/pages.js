@@ -1,6 +1,7 @@
 // The plain pages of a home: an invite is needed, join, and the people of the board. In the board's language, both
 // directions, without a library.
 /* global TEXTS, ABOUT */
+/* exported consentPage, refusedConsentPage */
 
 const escapeHtml = (s) =>
   String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -18,7 +19,7 @@ li .name{flex:1 1 10rem}.left{opacity:.55}.note{opacity:.75}
 code{display:block;word-break:break-all;background:#8882;padding:.6rem;border-radius:8px;margin-block:.5rem}
 @media(prefers-color-scheme:dark){:root{--accent:#2e7d52}}`;
 
-function htmlPage(title, body, { status = 200, policy = '' } = {}) {
+function htmlPage(title, body, { status = 200, policy = '', sendsTo = '' } = {}) {
   const html = `<!doctype html><html lang="${ABOUT.lang}" dir="${ABOUT.dir}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body><h1>${escapeHtml(title)}</h1>${body}</body></html>`;
@@ -29,7 +30,7 @@ function htmlPage(title, body, { status = 200, policy = '' } = {}) {
       'Cache-Control': 'no-store',
       'Referrer-Policy': 'same-origin',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'${policy}`,
+      'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'${sendsTo}; frame-ancestors 'none'; base-uri 'none'${policy}`,
     },
   });
 }
@@ -49,6 +50,22 @@ const joinPage = (name, code) =>
       `<form method="post" action="/join"><input type="hidden" name="code" value="${escapeHtml(code)}">
 <button class="main">${escapeHtml(T('home.join_button'))}</button></form>`,
   );
+
+// the form answers with a redirect to the client, so the policy names that one address
+function consentPage(name, back, fields) {
+  const web = back.protocol === 'https:' || back.protocol === 'http:';
+  const hidden = fields.map(([k, v]) => `<input type="hidden" name="${escapeHtml(k)}" value="${escapeHtml(v)}">`);
+  return htmlPage(
+    T('home.consent_title'),
+    paragraph(T('home.consent_text', { name: name, host: web ? back.host : back.protocol })) +
+      `<form method="post" action="/oauth/authorize">${hidden.join('')}
+<button class="main">${escapeHtml(T('home.consent_button'))}</button></form>`,
+    { sendsTo: ' ' + (web ? back.origin : back.protocol) },
+  );
+}
+
+const refusedConsentPage = () =>
+  htmlPage(T('home.consent_title'), paragraph(T('home.consent_refused')), { status: 400 });
 
 // for a person whose access ended: what this browser kept of the board for them goes
 function forget(mark) {

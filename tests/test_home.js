@@ -483,4 +483,136 @@ test('the pages are in the language of the board and name nobody to a stranger',
   }
 });
 
+// what a request of an agent must become: the cases that the Python writer passes too (test_scripts.py)
+const cases = require('./change_cases.json');
+
+const planner = () => {
+  const file = path.join(home.SKILL, 'assets', 'home', 'changes.js');
+  return new Function(fs.readFileSync(file, 'utf8') + '; return { planChange, Refused };')();
+};
+
+function boardOf(lang) {
+  const config = path.join(home.SKILL, 'assets', `board.config.example${lang === 'he' ? '.he' : ''}.json`);
+  const code = [
+    'import json, sys',
+    'sys.path.insert(0, sys.argv[1])',
+    'import board_config as b',
+    'c = b.load_config(sys.argv[2])',
+    "print(json.dumps({'project': c['project'], 'lists': b.enums(c), 'texts': b.load_lang(c['lang'])}))",
+  ].join('\n');
+  const out = execFileSync(home.PYTHON, ['-c', code, path.join(home.SKILL, 'scripts'), config], {
+    env: { ...process.env, PYTHONUTF8: '1' },
+  });
+  return JSON.parse(out);
+}
+
+function docsOf(c, project) {
+  const docs = JSON.parse(JSON.stringify(cases.base));
+  for (const d of [...Object.values(docs.items), ...Object.values(docs.releases)]) {
+    d.data.project = project.id;
+  }
+  for (const [id, data] of Object.entries(c.patch?.items || {})) {
+    docs.items[id] = docs.items[id] || { version: 1, updatedAt: '', data: {} };
+    Object.assign(docs.items[id].data, data);
+  }
+  Object.assign(docs.log, c.log);
+  return docs;
+}
+
+function shape(ops) {
+  let text = JSON.stringify(ops);
+  [...new Set(text.match(/\b[cl][0-9a-f]{19}\b/g))].forEach((made, n) => (text = text.replaceAll(made, 'NEW' + n)));
+  return JSON.parse(text);
+}
+
+test('every change case: the same operations or the same refusal as the Python writer', async () => {
+  const { planChange, Refused } = planner();
+  const boards = { en: boardOf('en'), he: boardOf('he') };
+  const failed = [];
+  for (const c of cases.cases) {
+    const about = { ...boards[c.lang || 'en'], who: 'Claude', by: '' };
+    try {
+      const run = () => planChange(c.request, docsOf(c, about.project), about, new Date(cases.now));
+      if (c.expect.refused) {
+        assert.throws(run, (e) => e instanceof Refused && e.message.includes(c.expect.refused));
+      } else {
+        const out = run();
+        assert.deepEqual(shape(out.ops), c.expect.ops);
+        assert.equal(out.notes.length, c.expect.warns);
+      }
+    } catch (e) {
+      failed.push(c.name + ': ' + e.message.replace(/\s+/g, ' ').slice(0, 400));
+    }
+  }
+  assert.ok(!failed.length, failed.join(' ;; '));
+});
+
+const example = require(path.join(home.SKILL, 'assets', 'board.config.example.json'));
+const release = set('releases/1.0', { project: example.project.id, name: '1.0', status: 'active', order: 1 });
+const change = (h, key, body) => h.call(key, '/api/change', 'POST', body);
+const rows = async (h, col) => (await h.docs()).docs.filter((d) => d.path.startsWith(col + '/'));
+
+test('10 agents create a task at the same moment: 10 numbers', async (h) => {
+  await h.write([release]);
+  const agents = [];
+  for (let n = 0; n < 10; n++) {
+    agents.push(await h.agent(h.owner, 'Bot' + n));
+  }
+  const all = await Promise.all(agents.map((key, n) => change(h, key, { changes: [{ create: { title: 't' + n } }] })));
+  assert.deepEqual(
+    all.map((r) => r.status),
+    Array(10).fill(200),
+    all[0].text,
+  );
+  assert.equal(new Set(all.flatMap((r) => r.json.keys)).size, 10);
+  assert.equal((await rows(h, 'items')).length, 10);
+});
+
+test('the same requestId twice creates one task', async (h) => {
+  await h.write([release]);
+  const agent = await h.agent(h.owner, 'Cursor');
+  const body = { requestId: 'r-1', changes: [{ create: { title: 'once' } }] };
+  const a = await change(h, agent, body);
+  const b = await change(h, agent, body);
+  assert.equal(a.status, 200, a.text);
+  assert.deepEqual(b.json, a.json);
+  assert.equal((await rows(h, 'items')).length, 1);
+});
+
+test('the home says who changed, and a name in the request is ignored', async (h) => {
+  await h.write([release]);
+  const agent = await h.agent(h.owner, 'Cursor');
+  const r = await change(h, agent, { who: 'Somebody', changes: [{ create: { title: 'x' } }] });
+  assert.equal(r.status, 200, r.text);
+  const [log] = await rows(h, 'log');
+  assert.equal(log.data.who, 'Dana (Cursor)');
+  assert.ok(log.data.by.startsWith('a_'));
+  assert.equal((await rows(h, 'items'))[0].data.createdBy, 'Dana (Cursor)');
+});
+
+test('a refused change says why and writes nothing; a viewer and a stranger change nothing', async (h) => {
+  await h.write([release]);
+  const agent = await h.agent(h.owner, 'Cursor');
+  const bad = await change(h, agent, { changes: [{ create: { title: 'ok' } }, { key: 'PRJ-99', set: { sev: 1 } }] });
+  assert.equal(bad.status, 400, bad.text);
+  assert.equal(bad.json.code, 'invalid_argument');
+  assert.match(bad.json.message, /PRJ-99: no such task/);
+  assert.equal((await rows(h, 'items')).length, 0);
+  const viewer = await h.person('Lee', 'viewer');
+  assert.equal((await change(h, viewer, { changes: [{ create: { title: 'x' } }] })).status, 403);
+  assert.equal((await change(h, '', { changes: [] })).status, 401);
+  assert.equal((await change(h, agent, { requestId: 'no spaces', changes: [] })).status, 400);
+});
+
+test('a change of an agent shows on an open board', async (h) => {
+  await h.write([release]);
+  const agent = await h.agent(h.owner, 'Cursor');
+  const s = await h.socket(h.owner);
+  await s.next();
+  await change(h, agent, { changes: [{ create: { title: 'seen' } }] });
+  const news = await s.next();
+  assert.ok(news.docs.some((d) => d.path.startsWith('items/') && d.data.title === 'seen'));
+  s.close();
+});
+
 home.run(tests, process.argv[2]);

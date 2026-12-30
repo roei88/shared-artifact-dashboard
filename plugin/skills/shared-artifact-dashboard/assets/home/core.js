@@ -1,6 +1,6 @@
 // The home of a board: its requests, documents, people and files. scripts/build_home.py joins the modules of this folder
 // into one worker.js, puts in BOARD_PAGE, LISTS, TEXTS and ABOUT, and imports DurableObject.
-/* global DurableObject, BOARD_PAGE, ABOUT, needInvitePage, removedPage, usedPage, joinPage, peoplePage */
+/* global DurableObject, BOARD_PAGE, ABOUT, LISTS, TEXTS, planChange, Refused, needInvitePage, removedPage, usedPage, joinPage, peoplePage */
 
 const MAX_OPS = 50;
 const MAX_DOC = 256 * 1024;
@@ -61,6 +61,9 @@ function json(value, status = 200, headers = {}) {
 }
 
 function refusalOf(e) {
+  if (e instanceof Refused) {
+    return new Refusal('invalid_argument', e.message);
+  }
   if (e instanceof Refusal) {
     return e;
   }
@@ -80,6 +83,11 @@ function refusalOf(e) {
   }
   console.error(text);
   return new Refusal('unavailable', 'something went wrong in the home; try again', undefined, 500);
+}
+
+// the lists of the board, with the people of this home as the owners of tasks
+function listsFor(members) {
+  return { ...LISTS, owner: { none: LISTS.owner.none, ...Object.fromEntries(members.map((m) => [m.key, m.name])) } };
 }
 
 function refuse(e) {
@@ -229,6 +237,7 @@ const SCHEMA = [
   'create table if not exists parts(id text, n integer, body blob, primary key(id, n))',
   'create table if not exists invites(hash text primary key, person text, made integer, used integer)',
   'create table if not exists leases(name text primary key, holder text, until integer)',
+  'create table if not exists requests(person text, id text, result text, at text, primary key(person, id))',
 ];
 
 export class Board extends DurableObject {
@@ -384,6 +393,64 @@ export class Board extends DurableObject {
     });
     this.news();
     return seq;
+  }
+
+  // a collection as planChange reads it
+  collection(col) {
+    const rows = this.all('select path,data,v,at from docs where col=? and data is not null', col);
+    return Object.fromEntries(
+      rows.map((r) => [r.path.slice(col.length + 1), { data: JSON.parse(r.data), version: r.v, updatedAt: r.at }]),
+    );
+  }
+
+  // who makes a change, and what the lists say at this moment
+  aboutFor(me) {
+    const of = me.of && this.who(me.of);
+    return {
+      project: ABOUT.project,
+      lists: listsFor(this.all("select key,name from people where kind='person' and not left")),
+      texts: TEXTS,
+      who: of ? `${of.name} (${me.name})` : me.name,
+      by: me.id,
+    };
+  }
+
+  // a change by an agent: read, planned, numbered, written and logged in one step
+  change({ requestId, ...request }, me) {
+    if (me.role === 'viewer') {
+      throw new Refusal('permission_denied', 'a viewer only looks');
+    }
+    if (requestId !== undefined && !/^[A-Za-z0-9_.-]{1,128}$/.test(requestId)) {
+      throw new Refusal('invalid_argument', '"requestId" is up to 128 letters, digits, _ . or -');
+    }
+    const answer = this.ctx.storage.transactionSync(() => {
+      const done = requestId && this.get('select result from requests where person=? and id=?', me.id, requestId);
+      if (done) {
+        return JSON.parse(done.result);
+      }
+      const creates = Array.isArray(request.changes) && request.changes.some((c) => c && c.create);
+      const docs = {
+        items: this.collection('items'),
+        log: creates ? this.collection('log') : {},
+        releases: this.collection('releases'),
+      };
+      const { ops, keys, notes } = planChange(request, docs, this.aboutFor(me), new Date());
+      let seq = this.top();
+      for (const o of ops) {
+        if (this.apply(o, seq + 1, me.id)) {
+          seq++;
+        }
+      }
+      const result = { keys, notes, seq };
+      if (requestId) {
+        const now = new Date().toISOString();
+        this.sql.exec('insert into requests values(?,?,?,?)', me.id, requestId, JSON.stringify(result), now);
+        this.sql.exec('delete from requests where at<?', new Date(Date.now() - 864e5).toISOString());
+      }
+      return result;
+    });
+    this.news();
+    return answer;
   }
 
   // tell the open boards and the waiting requests
@@ -794,6 +861,9 @@ export class Board extends DurableObject {
         throw new Refusal('invalid_argument', '"key" is 16 to 128 letters, digits, _ or -');
       }
       return json({ seq: this.write(ops, me, key) });
+    }
+    if (path === '/api/change' && method === 'POST') {
+      return json(this.change(await body(), me));
     }
     if (path === '/api/lease' && method === 'POST') {
       return json(await this.lease(await body(), me));

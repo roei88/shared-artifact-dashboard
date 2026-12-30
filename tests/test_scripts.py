@@ -6,6 +6,7 @@ import datetime as dt
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1083,6 +1084,46 @@ class Validate(unittest.TestCase):
         lg = docs("log", 1)
         lg["l1"]["data"]["at"] = "2026-01-10T09:10:00Z"
         self.assertEqual((len(self.run_it(log=lg)[0]), len(self.run_it(log=lg)[1])), (0, 1))
+
+
+class ChangeCases(unittest.TestCase):
+    """tests/change_cases.json: what a request must become. The home (test_home.js) is measured by the same file"""
+
+    def test_the_writer_gives_what_every_case_says(self):
+        with open(os.path.join(ROOT, "tests", "change_cases.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        self.assertGreaterEqual(len(data["cases"]), 25)
+        for c in data["cases"]:
+            with self.subTest(c["name"]):
+                self.run_case(data, c)
+
+    def run_case(self, data, c):
+        cfg = board_config.load_config(CONFIG_HE if c.get("lang") == "he" else CONFIG)
+        docs = copy.deepcopy(data["base"])
+        for x in [*docs["items"].values(), *docs["releases"].values()]:
+            x["data"]["project"] = cfg["project"]["id"]
+        for i, new in c.get("patch", {}).get("items", {}).items():
+            docs["items"].setdefault(i, {"version": 1, "updatedAt": "", "data": {}})["data"].update(new)
+        docs["log"].update(c.get("log", {}))
+        req, expect = dict(c["request"]), c["expect"]
+        planner = board_write.Planner(
+            cfg,
+            docs["items"],
+            docs["log"],
+            docs["releases"],
+            board_write.parse(data["now"]),
+            req.pop("archive", False),
+        )
+        if "refused" in expect:
+            with self.assertRaises(board_write.RequestError) as e:
+                planner.plan(req)
+            self.assertIn(expect["refused"], str(e.exception))
+            return
+        text = json.dumps(planner.plan(req)["ops"], ensure_ascii=False)
+        for n, made in enumerate(dict.fromkeys(re.findall(r"\b[cl][0-9a-f]{19}\b", text))):
+            text = text.replace(made, f"NEW{n}")
+        self.assertEqual(json.loads(text), expect["ops"])
+        self.assertEqual(len(planner.warn), expect["warns"])
 
 
 if __name__ == "__main__":

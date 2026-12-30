@@ -17,7 +17,7 @@ from board_config import enums, languages, load_config, load_lang, read_source
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.join(SKILL, "assets", "home")
 # in this order: a module may use what is above it
-MODULES = ["pages.js", "core.js"]
+MODULES = ["pages.js", "changes.js", "core.js"]
 ADAPTER = "net.js"  # runs in the page, before the board
 COMPATIBILITY = "2026-12-01"
 

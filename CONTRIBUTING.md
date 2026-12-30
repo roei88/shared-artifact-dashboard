@@ -15,6 +15,7 @@ The tests on GitHub run on Python 3.9, the oldest that is supported (the python3
 
 ```
 py -m unittest discover -s tests
+node tests/test_queue.js
 node tests/test_writer_on_page.js
 node tests/test_lang_on_page.js
 node tests/test_live_demo.js
@@ -23,6 +24,8 @@ node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board.html
 py plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.he.json board-he.html
 node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board-he.html
 ```
+
+While you work, run only the numbered tests you need: `node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board.html --only 7,58`. The two boards can be tested at the same time; then give each `BOARD_PAGES=5`.
 
 For a change of Markdown files only, it is enough to run `py -m unittest tests/test_docs.py tests/test_demo.py tests/test_repo_clean.py tests/test_size.py`. A pull request can be merged into `main` only after the check "tests passed" is green.
 

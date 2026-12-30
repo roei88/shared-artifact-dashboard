@@ -1,15 +1,18 @@
 // Tests of a built board in a real browser with a pretend database.
-//   node test_board.js <built.html> [data folder] [--src <the folder the board was built from>]        (default: the skill's sample data and source)
+//   node test_board.js <built.html> [data folder] [--src <the folder the board was built from>] [--only 7,58]
+// Without them: the skill's sample data and source, and every test. BOARD_PAGES=<n>: how many tests work at the same time.
 // Add one numbered test per behaviour you change. A test must be able to fail: break the feature once and see it.
 const fs = require('fs'), path = require('path');
-const { launch, loadData, sleep } = require('./board_browser.js');
-const args = process.argv.slice(2), at = args.indexOf('--src'), own = at < 0 ? '' : args.splice(at, 2)[1], built = args[0];
-if (!built || own === undefined) { console.log('usage: node test_board.js <built.html> [data folder] [--src <folder>]'); process.exit(2); }
+const { launch, loadData } = require('./board_browser.js');
+const { makeQueue, defaults, SHORT } = require('./test_queue.js');
+const args = process.argv.slice(2), option = name => { const at = args.indexOf(name); return at < 0 ? '' : args.splice(at, 2)[1]; }, own = option('--src'), only = option('--only'), built = args[0];
+if (!built || own === undefined || only === undefined) { console.log('usage: node test_board.js <built.html> [data folder] [--src <folder>] [--only <numbers>]'); process.exit(2); }
 // the page says which language it was built in; what the tests look for on it comes from that language's file
 const lang = (/var LANGS=\[\["([\w-]+)"/.exec(fs.readFileSync(built, 'utf8')) || [])[1] || 'en';
 const texts = f => JSON.parse(fs.readFileSync(f, 'utf8')), ownTexts = path.join(own, 'lang', lang + '.json');
 const T = { ...texts(path.join(__dirname, '../assets/lang', lang + '.json')), ...(own && fs.existsSync(ownTexts) ? texts(ownTexts) : {}) };
 const data = loadData(args[1] || path.join(__dirname, '../assets/sample-data'));
+const size = defaults(), side = makeQueue({ busy: Math.max(1, parseInt(process.env.BOARD_PAGES, 10) || size.busy), pages: size.pages }), sleep = side.sleep;
 let fails = 0, passed = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? passed++ : fails++; };
 const cards = () => document.querySelectorAll('#items .card.item').length;
@@ -17,9 +20,23 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
 
 (async () => {
   const b = await launch(built, data);
-  // every test has its own browser profile and data, so they run side by side (BOARD_PAGES at a time, 5 if it is not set)
+  // every test has its own browser profile and data, so they run side by side; one that waits lets another one start (test_queue.js).
+  // { first: true } for a test of 30 s or more, { alone: true } for one that measures how busy the page is
   const queue = [], t = (...a) => queue.push(a);
-  const run = async ([name, opt, fn]) => { let p; try { p = await b.open(opt); await p.run(() => { try { localStorage.setItem('test_mark', '1'); } catch (e) {} }); await fn(p); if (p.errors.length) ok(false, name + ': page error ' + p.errors[0].slice(0, 300)); } catch (e) { ok(false, name + ': ' + e.message.slice(0, 300)); } if (p) await p.close().catch(() => {}); };
+  // a test that takes longer than any of them should is a failure with a name, not a wait without an end
+  const LIMIT = 180000, tooLong = (ms, f) => { let t; return Promise.race([f(), new Promise((_, no) => { t = setTimeout(() => no(new Error('not finished in ' + ms / 1000 + ' s')), ms); })]).finally(() => clearTimeout(t)); };
+  const run = async ([name, { first, alone, ...opt }, fn]) => {
+    let p;
+    try {
+      await tooLong(LIMIT, async () => {
+        p = await b.open(opt); await p.run(() => { try { localStorage.setItem('test_mark', '1'); } catch (e) {} });
+        const until = p.until; p.until = async (f, a = [], ms = 5000) => { const v = await until(f, a, Math.min(ms, SHORT)); return v || ms <= SHORT ? v : side.idle(() => until(f, a, ms - SHORT)); };
+        await fn(p);
+      });
+      if (p.errors.length) ok(false, name + ': page error ' + p.errors[0].slice(0, 300));
+    } catch (e) { ok(false, name + ': ' + e.message.slice(0, 300)); }
+    if (p) await tooLong(10000, p.close).catch(() => {});
+  };
 
   t('1', {}, async p => {
     const n = await p.until(cards), r = await p.run(() => ({ h1: document.querySelector('.ovr-top h1').textContent, code: /\{\{|%(NAME|SYM|URL)%|undefined|\[object/.test(document.body.innerText) }));
@@ -139,7 +156,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     await p.until(cards); const n = await p.run(() => window.__m.subCount); await p.run(() => window.__m.drop('items'));
     ok(await p.until(n => window.__m.subCount === n + 1, [n], 6000), '9 a dropped live connection comes back within seconds');
   });
-  t('10', {}, async p => {
+  t('10', { first: true }, async p => {
     await p.until(cards); await p.click('#items .card.item summary'); await p.run(() => { window.__m.failWrites = true; });
     const id = await p.run(() => { const c = document.querySelector('#items .card.item.is-open'), s = [...c.querySelectorAll('select')].find(s => [...s.options].some(o => o.value === 'doing')); s.value = 'doing'; s.dispatchEvent(new Event('change', { bubbles: true })); return c.dataset.id; });
     await p.until(() => window.__m.writes.some(w => w[0] === 'failed' && w[1] === 'items')); await sleep(300); const lost = await p.run(id => window.__m.store.items[id].d.status, id);
@@ -152,7 +169,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(await p.run(() => window.__m.writes.length === 0), '11 a view-only person writes nothing');
   });
   t('12', { noDb: true }, async p => { await sleep(300); ok(await p.run(s => document.body.innerText.includes(s), T['load.no_access']), '12 without database access the page says so'); });
-  t('13', { mute: true }, async p => {
+  t('13', { first: true, mute: true }, async p => {
     const shown = () => p.run(() => { const a = document.getElementById('sync-alert'); return !!a && !a.hidden; });
     await sleep(30000); const at30 = await shown(); const at80 = await p.until(() => { const a = document.getElementById('sync-alert'); return !!a && !a.hidden; }, [], 50000);
     await p.run(() => { window.__m.mute = false; ['items', 'releases', 'log', 'projects'].forEach(c => window.__m.emit(c)); });
@@ -238,14 +255,14 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
   const LS = (/LKEY='([^']+)'/.exec(fs.readFileSync(built, 'utf8')) || [])[1], mirrors = fs.readFileSync(built, 'utf8').includes("callTool('Google Docs'");
   const withNote = { ...data, items: { ...data.items, s2: { ...data.items.s2, note: 'a\nb' } } };
 
-  t('17', {}, async p => {
+  t('17', { first: true }, async p => {
     await p.until(cards);
     // like the platform: the page's own write shows at once, marked as pending, and is taken back when it fails
     await hook(p, 'items', async (real, op, d, id) => { const m = window.__m; if (window.__good) return real(); const all = Object.keys(m.store.items).map(k => ({ id: k, d: k === id ? { ...m.store.items[k].d, ...d } : m.store.items[k].d })), s = m.snapOf(all); s.metadata = { fromCache: false, hasPendingWrites: true }; m.emit('items', false, s); await new Promise(r => setTimeout(r, 400)); m.emit('items'); throw { code: 'unavailable' }; });
     await change(p, 'e-status-s1', 'doing'); await sleep(1200); await p.run(() => { window.__good = 1; });
     ok(await saved(p, 's1', 'status', 'doing'), '17 a change that showed as pending and then failed is still sent again');
   });
-  t('18', {}, async p => {
+  t('18', { first: true }, async p => {
     await p.until(cards); await hook(p, 'items', async (real) => { window.__n = (window.__n || 0) + 1; await new Promise(r => setTimeout(r, 300)); if (window.__n === 2) throw { code: 'unavailable' }; return real(); });
     await change(p, 'e-status-s1', 'doing'); await change(p, 'e-status-s1', 'new'); await sleep(1500);
     const mid = await val(p, 'items', 's1', 'status');
@@ -283,7 +300,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     await openCard(p, 'e-note-s1'); const r = await p.run(() => ({ note: document.getElementById('e-note-s1').value, ans: (document.getElementById('inb-s4') || {}).value }));
     ok(note === 'typed without access' && r.note === note && r.ans === 'my answer', '23 text typed without access to save stays as a draft, also after a reload ' + JSON.stringify(r));
   });
-  t('24', {}, async p => {
+  t('24', { first: true }, async p => {
     await p.until(cards); await p.run(k => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (a, b) { if (a === k) throw new Error('QuotaExceededError'); return set.call(this, a, b); }; window.__m.failWrites = true; }, LS);
     await change(p, 'e-status-s1', 'doing'); await sleep(300); await p.run(() => { window.__m.failWrites = false; });
     ok(await saved(p, 's1', 'status', 'doing'), '24 with the browser storage blocked or full, a save that failed is still sent again');
@@ -295,14 +312,14 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     const end = await val(p, 'items', 's1', 'status');
     ok(sent && end === 'closed', '25 a save that never answers does not hold back the next one, nor let it land later over a newer change (' + end + ')');
   });
-  t('26', { data: withNote }, async p => {
+  t('26', { first: true, data: withNote }, async p => {
     await p.until(cards); await p.run(() => { window.__m.failWrites = true; }); await change(p, 'e-note-s2', 'a\nb\nmine'); await sleep(200); await other(p, 's2', { note: 'theirs 1\na\nb' });
     await p.until(() => window.__m.writes.filter(w => w[0] === 'failed' && w[1] === 'items').length > 1, [], 60000);
     await other(p, 's2', { note: 'theirs 1\ntheirs 2\na\nb' }); await sleep(200); await p.run(() => { window.__m.failWrites = false; });
     await p.until(() => window.__m.store.items.s2.d.note.includes('mine'), [], 75000); const v = await val(p, 'items', 's2', 'note');
     ok(v === 'theirs 1\ntheirs 2\na\nb\nmine', '26 two people write in one note while saving fails: every line is kept, once ' + JSON.stringify(v));
   });
-  t('27', {}, async p => {
+  t('27', { first: true }, async p => {
     await p.until(cards); await p.run(() => { window.__m.failWrites = true; }); await change(p, 'e-lbl-s2', 'mine'); await sleep(200); await other(p, 's2', { labels: ['theirs'] }); await sleep(200); await p.run(() => { window.__m.failWrites = false; });
     ok(await saved(p, 's2', 'labels', ['theirs', 'mine']), '27 labels (and files) that two people added are both kept when a save is sent again ' + JSON.stringify(await val(p, 'items', 's2', 'labels')));
   });
@@ -406,7 +423,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
   const twins = now => { const c = JSON.parse(JSON.stringify(data)), at = d => new Date(now - d * 864e5).toISOString(), mk = (num, title, days) => ({ ...data.items.s1, num, title, createdAt: at(days), updatedAt: at(days) });
     Object.assign(c.items, { a1: mk(41, 'first', 2), a2: mk(41, 'second', 1), b1: mk(42, 'first', 2), b2: mk(42, 'second', 1), o1: mk(43, 'old', 30), o2: mk(43, 'old too', 29) });
     c.log.gone = { ...Object.values(data.log)[0], key: 'PRJ-50', itemId: 'gone', at: at(3) }; return c; };
-  t('41', { data: twins(Date.now()) }, async p => {
+  t('41', { first: true, data: twins(Date.now()) }, async p => {
     await p.until(cards); await saved(p, 'b2', 'num', 42, 100); const end = Date.now() + 60000, nums = () => p.run(() => Object.fromEntries(['a1', 'a2', 'b1', 'b2', 'o1', 'o2'].map(k => [k, window.__m.store.items[k].d.num])));
     let n; do { await sleep(500); n = await nums(); } while ((n.a2 === 41 || n.b2 === 42) && Date.now() < end); await sleep(1000); n = await nums();
     const l = await p.run(writes, 'set', 'log');
@@ -414,7 +431,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(n.o1 === 43 && n.o2 === 43, '41 tasks older than a week keep the number people know');
   });
   const many = (n = 400) => { const c = JSON.parse(JSON.stringify(data)); for (let k = 0; k < n; k++) c.items['m' + k] = { ...data.items.s1, num: 1000 + k, title: 'Task ' + k }; return c; };
-  t('42', { data: many() }, async p => {
+  t('42', { alone: true, data: many() }, async p => {
     await p.until(cards); await sleep(1500);
     const r = await p.run(async () => { let busy = 0; const o = new PerformanceObserver(l => l.getEntries().forEach(e => { busy += e.duration; })), t = performance.now(); o.observe({ type: 'longtask' });
       while (performance.now() - t < 4000) { window.__m.emit('projects'); await new Promise(r => setTimeout(r, 20)); } await new Promise(r => setTimeout(r, 100)); return { busy: Math.round(busy), of: Math.round(performance.now() - t) }; });
@@ -430,7 +447,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
   // ---- saves that cannot succeed, edges of dragging and export, no outside libraries, keyboard only ----
   const toastText = p => p.run(() => { const t = document.getElementById('toast'); return t && !t.hidden ? t.textContent : ''; });
   const starts = (text, key) => text.startsWith(T[key].split('{')[0]) && !!text;
-  for (const code of ['invalid_argument', 'quota_exceeded']) t('49', {}, async p => {
+  for (const code of ['invalid_argument', 'quota_exceeded']) t('49', { first: true }, async p => {
     await p.until(cards); await hook(p, 'items', (real, op, d, id, code) => { window.__tries = (window.__tries || 0) + 1; if (window.__good) return real(); throw { code }; }, code);
     await change(p, 'e-note-s1', 'a long text'); await sleep(600); const said = await toastText(p); await sleep(56000);
     const tries = await p.run(() => window.__tries); await again(p); await p.until(cards); await openCard(p, 'e-note-s1'); const text = await p.run(() => document.getElementById('e-note-s1').value);
@@ -1165,7 +1182,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
   t('120', { data: again10 }, async p => {
     // this person deleted the version while a date for it waited; a teammate made a new one with the same name
     await before(p, (k, id) => { if (localStorage.getItem('r12')) return; localStorage.setItem('r12', '1'); localStorage.setItem(k, JSON.stringify({ releases: { [id]: { t: Date.now() - 60000, name: id, d: { targetDate: '2031-03-03' }, b: { targetDate: [''] }, s: {} } }, deletedRel: { [id]: new Date(Date.now() - 20000).toISOString() } })); }, LS, relId);
-    await p.until(cards); await sleep(6000); const v = await val(p, 'releases', relId, 'targetDate'), left = (await kept(p)).includes('2031-03-03');
+    await p.until(cards); await p.until(k => !(localStorage.getItem(k) || '').includes('2031-03-03'), [LS], 20000); await sleep(1000); const v = await val(p, 'releases', relId, 'targetDate'), left = (await kept(p)).includes('2031-03-03');
     ok(v === '' && !left, '120 a change that waited for a deleted version is not written to a new one with the same name ' + JSON.stringify({ v, left }));
   });
   t('124', {}, async p => {
@@ -1197,7 +1214,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     // what waited for a deleted version, while the live connection is down, and a new version with its name
     await p.until(cards); await p.run(() => { const m = window.__m, l = m.subs.releases; m.subs.releases = []; l.forEach(x => x.err({ code: 'transform_error' })); });
     await p.run(k => { const l = JSON.parse(localStorage.getItem(k) || '{}'); l.releases = { '9.9': { t: Date.now(), name: '9.9', d: { status: 'active', prevStatus: 'planned' }, b: { status: ['planned'], prevStatus: [null] }, s: {}, log: [{ ev: { id: 'lold', at: new Date().toISOString(), action: 'x', col: 'releases', itemId: '9.9', details: 'OLD-CHANGE' }, parts: { status: 'OLD-CHANGE' }, vals: {}, done: [] }] } }; localStorage.setItem(k, JSON.stringify(l)); }, LS);
-    await p.click('#relpanel .vb-add'); await p.run(() => { const n = document.getElementById('nr-name'); n.value = '9.9'; n.dispatchEvent(new Event('input')); document.getElementById('nr-tpl').click(); }); await p.click('#nr-pop .primary'); await p.until(() => window.__m.store.releases['9.9'], [], 8000); await sleep(1500); const r = await p.run(() => window.__m.store.releases['9.9'].d), l = await told(p, 'OLD-CHANGE'), left = (await kept(p)).includes('prevStatus');
+    await p.click('#relpanel .vb-add'); await p.until(() => !!document.getElementById('nr-name')); await p.run(() => { const n = document.getElementById('nr-name'); n.value = '9.9'; n.dispatchEvent(new Event('input')); document.getElementById('nr-tpl').click(); }); await p.click('#nr-pop .primary'); await p.until(() => window.__m.store.releases['9.9'], [], 8000); await sleep(1500); const r = await p.run(() => window.__m.store.releases['9.9'].d), l = await told(p, 'OLD-CHANGE'), left = (await kept(p)).includes('prevStatus');
     ok(r.status === 'planned' && !('prevStatus' in r) && !l.length && !left, '120 a new version with the name of a deleted one starts with nothing of the old one ' + JSON.stringify({ status: r.status, l, left }));
   });
 
@@ -1218,9 +1235,11 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(both, '121 two people add the same words in two places' + (late ? ', one of them while nothing could be saved' : '') + ': both stay ' + JSON.stringify(await val(p, 'items', 's2', 'note')));
   });
 
-  queue.reverse();   // the longest waits are last in the file: start them first
-  const pages = Math.max(1, parseInt(process.env.BOARD_PAGES, 10) || 5);
-  await Promise.all(Array.from({ length: pages }, async () => { while (queue.length) await run(queue.shift()); }));
+  if (only) { const want = only.split(','), none = want.filter(n => !queue.some(x => x[0] === n)); if (none.length) { console.log('there is no test ' + none.join(', ')); await b.close(); process.exit(2); } queue.splice(0, queue.length, ...queue.filter(x => want.includes(x[0]))); }
+  queue.reverse();   // the newer tests wait longer and are last in the file: start them first
+  const began = Date.now();
+  await side.run(queue.map(q => ({ go: () => run(q), first: q[1].first, alone: q[1].alone })));
   await b.close();
+  console.log(Math.round((Date.now() - began) / 1000) + ' s, up to ' + side.peak() + ' pages at a time');
   console.log(fails ? 'FAILED ' + fails + ', passed ' + passed : 'ALL PASSED (' + passed + ', ' + lang + ')'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

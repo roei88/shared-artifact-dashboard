@@ -1,8 +1,7 @@
-"""Check that the published page is exactly your build (the platform only wraps it, and writes the artifact's name
-into <title>).
+"""Check that the published page is exactly your build (the platform only wraps it, and writes the artifact's name into <title>).
 
 py verify_live.py <build.html> <live index.html saved by read_file>
-"""
+"""  # noqa: E501
 
 import re
 import sys

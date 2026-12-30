@@ -5,7 +5,7 @@
 
 <dumps>: a folder with items.jsonl, log.jsonl, releases.jsonl and projects.jsonl, one document per line as `db_list` gives them.
 --assets: {"<id of a file in the old board>": "<its id in the new one>"}, because a copied file gets a new id. The order of work: references/moving.md.
-"""
+"""  # noqa: E501
 
 import argparse
 import json

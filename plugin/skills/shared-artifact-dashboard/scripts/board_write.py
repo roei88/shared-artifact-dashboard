@@ -1,20 +1,14 @@
 """The one way to write tickets from outside the page: turns a short request into checked operations for db_write.
 
-    py board_write.py plan   --request request.json --items items.jsonl --log log.jsonl --releases releases.jsonl
-    --out plan.json
+    py board_write.py plan   --request request.json --items items.jsonl --log log.jsonl --releases releases.jsonl --out plan.json
     py board_write.py verify --plan plan.json --items items2.jsonl --log log2.jsonl
 
-The board's config comes from .claude/board.json of the repository you run it in ({"url": "...", "config": "<relative
-path>"}), or from --config.
-A board that is built with --src needs the same --src here: the lists of statuses, types and severities are in the
-source.
+The board's config comes from .claude/board.json of the repository you run it in ({"url": "...", "config": "<relative path>"}), or from --config.
+A board that is built with --src needs the same --src here: the lists of statuses, types and severities are in the source.
 
-It never touches the network. The dumps are what db_list saves with as_file:true, limit:1000 (every page of it).
-`plan` takes the time from
-this computer's clock, so nobody types a timestamp; it checks every value, pins every existing document to the version
-that was read,
-writes the log entry for each change, and gives new tasks the next free number. Send plan.json's "ops" and
-"idempotencyKey" to db_write
+It never touches the network. The dumps are what db_list saves with as_file:true, limit:1000 (every page of it). `plan` takes the time from
+this computer's clock, so nobody types a timestamp; it checks every value, pins every existing document to the version that was read,
+writes the log entry for each change, and gives new tasks the next free number. Send plan.json's "ops" and "idempotencyKey" to db_write
 exactly as they are, right away. Then read again and run `verify`.
 An empty collection (a new board) gives no file: save the answer of db_list, {"docs":[],"nextCursor":""}, as the file.
 
@@ -25,7 +19,7 @@ request.json:
     { "create": {"type": "bug", "title": "...", "desc": "...", "sev": 2, "owner": "dana"} } ] }
 Optional per change: "action" (the verb in the log). Moving to the archive needs --allow-archive. There is no delete.
 "blockedBy" (in set, append or create) is a list of keys: ["PRJ-2"]. It is stored as document ids.
-"""
+"""  # noqa: E501
 
 import argparse
 import datetime as dt

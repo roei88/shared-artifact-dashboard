@@ -8,11 +8,10 @@ Usage inside a patch script (write the script to a file, then run it):
     p.rep("old exact text", "new text")             # asserts the text occurs exactly once (count=1)
     p.rep("x", "y", count=3)                        # or exactly N times
     p.save()                                        # nothing is written until save()
-    Patch('src/css/60-toolbar.css').add_css('compact toolbar', '.fbar{gap:8px}').save()     # a rule at the end of a
-    style file
+    Patch('src/css/60-toolbar.css').add_css('compact toolbar', '.fbar{gap:8px}').save()     # a rule at the end of a style file
 
 All checks run before save(), so a failed assertion never leaves a half-patched file.
-"""
+"""  # noqa: E501
 
 import os
 import shutil

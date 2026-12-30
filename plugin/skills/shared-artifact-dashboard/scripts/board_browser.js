@@ -421,9 +421,10 @@ async function openPage(browser, { width = 1440, height = 900, dark = false, ctx
       errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text);
     }
   });
-  const script = pretendScript(opt.data || browser.data, { tourKey: browser.tourKey, ...opt });
+  // opt.url, opt.script and opt.ready: a page that brings its own platform, such as a home, in place of the pretend one
+  const script = opt.script ?? pretendScript(opt.data || browser.data, { tourKey: browser.tourKey, ...opt });
   await prepare(S, { width, height, dark }, script);
-  await S('Page.navigate', { url: browser.url });
+  await S('Page.navigate', { url: opt.url || browser.url });
   const p = { errors, ctx, send: S };
   addReading(p, S);
   addInput(p, S);
@@ -433,7 +434,11 @@ async function openPage(browser, { width = 1440, height = 900, dark = false, ctx
       await send('Target.disposeBrowserContext', { browserContextId: ctx });
     }
   };
-  await p.until(() => document.readyState === 'complete' && !!document.querySelector('#items'), [], 10000);
+  await p.until(
+    (sel) => document.readyState === 'complete' && !!document.querySelector(sel),
+    [opt.ready || '#items'],
+    10000,
+  );
   await sleep(400);
   return p;
 }

@@ -215,8 +215,39 @@ class Home {
   }
 }
 
+// a middleman between a page and a home: freeze() leaves the open connections open and silent
+async function middle(port) {
+  const open = new Set();
+  const server = net.createServer((a) => {
+    const b = net.connect(port, '127.0.0.1');
+    const pair = { a, b };
+    open.add(pair);
+    a.on('data', (d) => pair.frozen || b.write(d));
+    b.on('data', (d) => pair.frozen || a.write(d));
+    for (const [x, y] of [
+      [a, b],
+      [b, a],
+    ]) {
+      x.on('error', () => y.destroy());
+      x.on('close', () => {
+        y.destroy();
+        open.delete(pair);
+      });
+    }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return {
+    base: `http://127.0.0.1:${server.address().port}`,
+    freeze: () => open.forEach((p) => (p.frozen = true)),
+    close: () => {
+      open.forEach((p) => p.a.destroy());
+      server.close();
+    },
+  };
+}
+
 // every test gets a home of its own that already has its owner, unless it asks for a bare one
-async function run(tests, only, options = {}) {
+async function run(tests, only, options = {}, end = () => {}) {
   let failed = 0;
   process.exitCode = 1; // a run that ends early is not a pass
   let ran = 0;
@@ -240,7 +271,10 @@ async function run(tests, only, options = {}) {
     };
     try {
       // the timer also keeps node running while a request has no handle of its own
-      const late = new Promise((_, no) => (timer = setTimeout(() => no(new Error('over 30 s, at ' + at)), 30000)));
+      const limit = (own && own.timeout) || 30000;
+      const late = new Promise(
+        (_, no) => (timer = setTimeout(() => no(new Error(`over ${limit / 1000} s, at ${at}`)), limit)),
+      );
       await Promise.race([attempt(), late]);
       console.log('PASS ' + name);
     } catch (e) {
@@ -261,8 +295,9 @@ async function run(tests, only, options = {}) {
       }
     }
   }
+  await end();
   console.log(failed ? `${failed} of ${ran} FAILED` : `ALL ${ran} PASS`);
   process.exit(failed || !ran ? 1 : 0);
 }
 
-module.exports = { Home, run, sleep, hash, SKILL, ROOT, PYTHON };
+module.exports = { Home, run, middle, sleep, hash, SKILL, ROOT, PYTHON };

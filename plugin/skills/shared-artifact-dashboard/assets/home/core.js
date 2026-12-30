@@ -5,6 +5,7 @@
 const MAX_OPS = 50;
 const MAX_DOC = 256 * 1024;
 const MAX_BODY = 14 * 1024 * 1024;
+const MAX_COPY = 64 * 1024 * 1024; // a board of years, put back
 const MAX_FILE = 7000000;
 const CHUNK = 1024 * 1024; // a row of Cloudflare's SQLite holds up to 2 MB
 const LAZY = ['backups', 'backup_parts']; // never in the news: every opening would load all stored copies
@@ -12,6 +13,19 @@ const ROLES = ['viewer', 'editor', 'owner'];
 const KEY = /^[a-z][a-z0-9_]{0,30}$/; // a short name on tasks, by the rule for keys of the config
 const INVITE_MS = 7 * 864e5;
 const SHOWN = /^(image\/(png|jpeg|gif|webp|avif)|video\/|text\/plain|application\/pdf)/;
+// the addresses of the board's own page: its libraries and its fonts
+const POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  'font-src https://fonts.gstatic.com',
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+].join('; ');
 const STATUS = {
   invalid_argument: 400,
   signed_out: 401,
@@ -117,7 +131,7 @@ async function front(request, env) {
     }
     throw new Refusal('signed_out', 'ask the owner of the board for a link');
   }
-  if (Number(request.headers.get('Content-Length')) > MAX_BODY) {
+  if (Number(request.headers.get('Content-Length')) > (url.pathname === '/api/copy' ? MAX_COPY : MAX_BODY)) {
     throw new Refusal('too_large', 'the request is too large');
   }
   const headers = new Headers(request.headers);
@@ -707,7 +721,7 @@ export class Board extends DurableObject {
           'Cache-Control': 'no-store',
           'Referrer-Policy': 'same-origin',
           'X-Content-Type-Options': 'nosniff',
-          'Content-Security-Policy': "frame-ancestors 'none'",
+          'Content-Security-Policy': POLICY,
         },
       },
     );

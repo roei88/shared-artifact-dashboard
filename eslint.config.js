@@ -16,7 +16,7 @@ const rules = {
 const names = `require module exports __dirname process console Buffer setTimeout clearTimeout setInterval clearInterval
   URL WebSocket fetch window document localStorage sessionStorage history location navigator innerWidth innerHeight
   matchMedia getComputedStyle Event KeyboardEvent MouseEvent FocusEvent InputEvent File Blob DataTransfer crypto
-  performance PerformanceObserver Node Storage TextEncoder`;
+  performance PerformanceObserver Node Storage TextEncoder atob Image HTMLAnchorElement`;
 const globals = Object.fromEntries(names.split(/\s+/).map((name) => [name, 'readonly']));
 
 module.exports = [
@@ -44,6 +44,9 @@ module.exports = [
           'WebSocketRequestResponsePair',
           'btoa',
           'atob',
+          'structuredClone',
+          'AbortController',
+          'addEventListener',
           'document',
           'navigator',
         ].map((n) => [n, 'readonly']),

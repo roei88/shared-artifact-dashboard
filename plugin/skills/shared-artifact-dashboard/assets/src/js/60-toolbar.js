@@ -3,7 +3,7 @@ try {
   view =
     localStorage.getItem(CONFIG.storagePrefix + '_view2') ||
     (window.matchMedia && matchMedia('(max-width:960px)').matches ? 'list' : 'board');
-} catch (e) {}
+} catch (error) {}
 filter = view === 'board' ? 'all' : 'open';
 $('items').addEventListener('focusout', function () {
   setTimeout(function () {
@@ -27,10 +27,10 @@ $('relpanel').addEventListener('focusout', function () {
   }, 60);
 });
 ['f-title', 'f-desc'].forEach(function (id) {
-  var e = $(id);
-  e.value = drafts[id] || '';
-  e.addEventListener('input', function () {
-    saveDraft(id, e.value);
+  var field = $(id);
+  field.value = drafts[id] || '';
+  field.addEventListener('input', function () {
+    saveDraft(id, field.value);
   });
 });
 onClick($('tab-side'), function () {
@@ -43,20 +43,20 @@ $('keep-on').addEventListener('change', function () {
     dropCache();
     try {
       localStorage.removeItem(CONFIG.storagePrefix + '_drafts');
-    } catch (e) {}
+    } catch (error) {}
   }
 });
 (function () {
-  var c = $('egg-on');
-  var b = $('egg-run');
-  c.checked = eggOn();
-  c.addEventListener('change', function () {
-    saveSetting('egg', c.checked ? 'on' : 'off');
-    if (!c.checked) {
+  var box = $('egg-on');
+  var button = $('egg-run');
+  box.checked = eggOn();
+  box.addEventListener('change', function () {
+    saveSetting('egg', box.checked ? 'on' : 'off');
+    if (!box.checked) {
       eggs.stop();
     }
   });
-  onClick(b, function () {
+  onClick(button, function () {
     eggs.run((EGG_RULES[0] || {}).id);
   });
 })();
@@ -70,10 +70,10 @@ setTasksTab('items');
 onClick($('tab-tasks'), function () {
   setTab('tasks');
 });
-['log', 'tools', 'diag'].forEach(function (k) {
-  onClick($('tt-' + k), function () {
-    setTasksTab(k);
-    if (k === 'tools') {
+['log', 'tools', 'diag'].forEach(function (name) {
+  onClick($('tt-' + name), function () {
+    setTasksTab(name);
+    if (name === 'tools') {
       openBackups();
     }
   });
@@ -119,7 +119,7 @@ fillSelect(
 );
 (function () {
   var pane = document.querySelector('#frames>[data-frame="side"]>.pane');
-  var th = document.querySelector('.tasks-head>.thead');
+  var head = document.querySelector('.tasks-head>.thead');
   var top = document.createElement('div');
   top.id = 'topacts';
   top.className = 'topacts';
@@ -128,24 +128,24 @@ fillSelect(
   if (pane) {
     pane.appendChild(top);
   }
-  var mq = window.matchMedia('(min-width:1180px)');
+  var wide = window.matchMedia('(min-width:1180px)');
   function place() {
-    var ta = document.querySelector('.tasks-actions');
-    var vw = $('view');
-    if (!ta || !vw || !pane) {
+    var actions = document.querySelector('.tasks-actions');
+    var switcher = $('view');
+    if (!actions || !switcher || !pane) {
       return;
     }
-    var dest = mq.matches ? top : th;
-    if (ta.parentNode !== dest) {
-      dest.appendChild(ta);
-      dest.appendChild(vw);
+    var dest = wide.matches ? top : head;
+    if (actions.parentNode !== dest) {
+      dest.appendChild(actions);
+      dest.appendChild(switcher);
     }
   }
   place();
-  if (mq.addEventListener) {
-    mq.addEventListener('change', place);
-  } else if (mq.addListener) {
-    mq.addListener(place);
+  if (wide.addEventListener) {
+    wide.addEventListener('change', place);
+  } else if (wide.addListener) {
+    wide.addListener(place);
   }
 })();
 (function () {
@@ -153,27 +153,27 @@ fillSelect(
   if (!pane) {
     return;
   }
-  ['a', 'b', 'c', 'd'].forEach(function (k) {
-    var sp = document.createElement('span');
-    sp.className = 'tsp tsp-' + k;
-    sp.setAttribute('aria-hidden', 'true');
-    pane.appendChild(sp);
+  ['a', 'b', 'c', 'd'].forEach(function (name) {
+    var spacer = document.createElement('span');
+    spacer.className = 'tsp tsp-' + name;
+    spacer.setAttribute('aria-hidden', 'true');
+    pane.appendChild(spacer);
   });
-  var w = document.createElement('div');
-  w.className = 'projpick';
-  w.id = 'projpick';
-  var b = document.createElement('button');
-  b.type = 'button';
-  b.id = 'pp-btn';
-  b.className = 'pp-btn';
-  b.setAttribute('aria-haspopup', 'menu');
-  b.setAttribute('aria-expanded', 'false');
-  onClick(b, function (e) {
-    e.stopPropagation();
+  var picker = document.createElement('div');
+  picker.className = 'projpick';
+  picker.id = 'projpick';
+  var button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'pp-btn';
+  button.className = 'pp-btn';
+  button.setAttribute('aria-haspopup', 'menu');
+  button.setAttribute('aria-expanded', 'false');
+  onClick(button, function (event) {
+    event.stopPropagation();
     toggleProjectMenu();
   });
-  w.appendChild(b);
-  pane.appendChild(w);
+  picker.appendChild(button);
+  pane.appendChild(picker);
 })();
 $('flt-type').addEventListener('change', function () {
   typeFilter = this.value;
@@ -188,25 +188,25 @@ fillSelect($('flt-own'), Object.assign({ '': T('filter.all') }, OWNER_LABELS), '
 fillSelect($('flt-sev'), Object.assign({ '': T('filter.all') }, SEVERITY_LABELS), '');
 fillSelect($('flt-pkg'), Object.assign({ '': T('filter.all') }, PACKAGE_LABELS), '');
 fillSelect($('flt-src'), Object.assign({ '': T('filter.all') }, SOURCE_LABELS), '');
-['own', 'sev', 'pkg', 'src'].forEach(function (k) {
-  $('flt-' + k).addEventListener('change', function () {
-    extraFilters[k] = this.value;
+['own', 'sev', 'pkg', 'src'].forEach(function (name) {
+  $('flt-' + name).addEventListener('change', function () {
+    extraFilters[name] = this.value;
     renderAll();
   });
 });
 /* on a phone the filters, the sorting and the view open under this button */
 (function () {
-  var b = el('button', 'flt-btn');
-  b.type = 'button';
-  b.id = 'flt-btn';
-  b.title = b.ariaLabel = T('page.filter_sort');
-  b.setAttribute('aria-expanded', 'false');
-  b.setAttribute('aria-controls', 'fbar');
-  b.append(el('span', 'flt-ico'));
-  $('q').after(b);
-  onClick(b, function () {
-    var o = document.querySelector('.thead').classList.toggle('flt-open');
-    b.setAttribute('aria-expanded', o);
+  var button = el('button', 'flt-btn');
+  button.type = 'button';
+  button.id = 'flt-btn';
+  button.title = button.ariaLabel = T('page.filter_sort');
+  button.setAttribute('aria-expanded', 'false');
+  button.setAttribute('aria-controls', 'fbar');
+  button.append(el('span', 'flt-ico'));
+  $('q').after(button);
+  onClick(button, function () {
+    var isOpen = document.querySelector('.thead').classList.toggle('flt-open');
+    button.setAttribute('aria-expanded', isOpen);
   });
 })();
 onClick($('flt-clear'), function () {
@@ -231,20 +231,20 @@ $('q').addEventListener('input', function () {
 [
   ['copy-agent', 'copy-ok', 'agent-text', agentText],
   ['copy-agent-db', 'copy-db-ok', 'agent-db-text', agentDbText],
-].forEach(function (c) {
-  onClick($(c[0]), function () {
-    var ok = $(c[1]);
+].forEach(function (copier) {
+  onClick($(copier[0]), function () {
+    var ok = $(copier[1]);
     function sel() {
       try {
-        window.getSelection().selectAllChildren($(c[2]));
-      } catch (e) {}
+        window.getSelection().selectAllChildren($(copier[2]));
+      } catch (error) {}
       ok.textContent = T('common.copy_manually');
     }
     try {
-      navigator.clipboard.writeText(c[3]()).then(function () {
+      navigator.clipboard.writeText(copier[3]()).then(function () {
         ok.textContent = T('common.copied');
       }, sel);
-    } catch (e) {
+    } catch (error) {
       sel();
     }
   });
@@ -258,35 +258,36 @@ onClick($('xp-txt'), function () {
 });
 onClick($('xp-pdf'), exportPdf);
 onClick($('bk2-now'), async function () {
-  var b = this;
-  b.disabled = true;
+  var button = this;
+  button.disabled = true;
   backupMessage(T('backup.saving'));
   try {
     await makeBackup('manual');
     await pruneBackups();
     renderBackups();
     backupMessage(T('backup.saved'));
-  } catch (e) {
-    backupMessage(T('backup.failed', { why: (e && e.message) || (e && e.code) || T('common.error') }));
+  } catch (error) {
+    backupMessage(T('backup.failed', { why: (error && error.message) || (error && error.code) || T('common.error') }));
   }
-  b.disabled = false;
+  button.disabled = false;
 });
 $('bk2-file').addEventListener('change', function () {
-  var f = this.files && this.files[0];
+  var file = this.files && this.files[0];
   var inp = this;
-  if (!f) {
+  if (!file) {
     return;
   }
-  f.text()
-    .then(function (t) {
-      var d = cleanBackup(JSON.parse(t));
+  file
+    .text()
+    .then(function (text) {
+      var copy = cleanBackup(JSON.parse(text));
       backupOpen = null;
       renderBackups();
-      renderDiff(d, d.at);
+      renderDiff(copy, copy.at);
       backupMessage('');
     })
-    .catch(function (e) {
-      backupMessage(T('backup.unreadable', { why: (e && e.message) || T('common.error') }));
+    .catch(function (error) {
+      backupMessage(T('backup.unreadable', { why: (error && error.message) || T('common.error') }));
     })
     .then(function () {
       inp.value = '';

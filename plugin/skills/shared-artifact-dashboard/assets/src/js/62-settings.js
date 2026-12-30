@@ -1,16 +1,16 @@
 /* ---------- settings ----------
      One page for what a person sets first. Everything here is kept in this browser, except the project, which is for everyone. */
 (function () {
-  var g = el('button', 'set-btn');
-  g.id = 'tt-set';
-  g.title = T('settings.tip');
-  g.setAttribute('aria-controls', 'lp-set');
-  g.append(el('span', 'set-ico'), el('span', null, T('settings.title')));
-  $('btn-create').after(g);
+  var settingsButton = el('button', 'set-btn');
+  settingsButton.id = 'tt-set';
+  settingsButton.title = T('settings.tip');
+  settingsButton.setAttribute('aria-controls', 'lp-set');
+  settingsButton.append(el('span', 'set-ico'), el('span', null, T('settings.title')));
+  $('btn-create').after(settingsButton);
   function leave() {
     setTasksTab('items');
   }
-  onClick(g, function () {
+  onClick(settingsButton, function () {
     if ($('pane-tasks').dataset.tt === 'set') {
       return leave();
     }
@@ -20,27 +20,27 @@
   });
   onClick($('set-done'), function () {
     leave();
-    g.focus();
+    settingsButton.focus();
   });
   /* a row of choices: [value, words]; the chosen one is pressed */
   function choice(id, current, opts, set) {
     var box = $(id);
-    opts.forEach(function (o) {
-      var b = el('button', 'opt', o[1]);
-      b.type = 'button';
-      b.dataset.v = o[0];
-      b.lang = o[2] || '';
-      if (!o[2]) {
-        b.removeAttribute('lang');
+    opts.forEach(function (option) {
+      var button = el('button', 'opt', option[1]);
+      button.type = 'button';
+      button.dataset.v = option[0];
+      button.lang = option[2] || '';
+      if (!option[2]) {
+        button.removeAttribute('lang');
       }
-      b.setAttribute('aria-pressed', o[0] === current);
-      onClick(b, function () {
-        [].forEach.call(box.children, function (x) {
-          x.setAttribute('aria-pressed', x === b);
+      button.setAttribute('aria-pressed', option[0] === current);
+      onClick(button, function () {
+        [].forEach.call(box.children, function (other) {
+          other.setAttribute('aria-pressed', other === button);
         });
-        set(o[0]);
+        set(option[0]);
       });
-      box.append(b);
+      box.append(button);
     });
   }
   function relook() {
@@ -50,8 +50,8 @@
   choice(
     'set-lang',
     LANGUAGES[languageIndex][0],
-    languagesByDirection().map(function (l) {
-      return [l[0], l[1], l[0]];
+    languagesByDirection().map(function (language) {
+      return [language[0], language[1], language[0]];
     }),
     setLanguage,
   );
@@ -64,9 +64,9 @@
       ['auto', T('look.same')],
       ['device', T('look.device')],
     ],
-    function (v) {
-      MODE = v;
-      saveSetting('mode', v);
+    function (value) {
+      MODE = value;
+      saveSetting('mode', value);
       relook();
     },
   );
@@ -79,9 +79,9 @@
       ['editor', T('look.editor')],
       ['auto', T('look.auto')],
     ],
-    function (v) {
-      LOOK = v;
-      saveSetting('look', v);
+    function (value) {
+      LOOK = value;
+      saveSetting('look', value);
       relook();
     },
   );
@@ -91,13 +91,13 @@
   onClick($('set-newproj'), function () {
     openProjectForm(null);
   });
-  var t = document.querySelector('.tour');
-  var b = $('set-tour');
-  b.hidden = !t;
-  onClick(b, function () {
+  var tour = document.querySelector('.tour');
+  var tourButton = $('set-tour');
+  tourButton.hidden = !tour;
+  onClick(tourButton, function () {
     leave();
-    g.focus();
-    t.click();
+    settingsButton.focus();
+    tour.click();
   });
   onClick($('set-diag'), function () {
     $('tt-diag').click();

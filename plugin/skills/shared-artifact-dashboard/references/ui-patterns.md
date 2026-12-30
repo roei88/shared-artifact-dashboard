@@ -142,9 +142,10 @@ Any action that hides data needs a visible way back, and any action that removes
 
 ## 11. Direction and language
 
-- The direction comes from the language file (`page.dir`: `rtl` or `ltr`). Fix no side in the source: use logical properties (`margin-inline-start`, `padding-inline`, `border-inline-start`, `inset-inline-end`) so the layout mirrors by itself.
+- The direction comes from `assets/languages.json` (`dir`: `rtl` or `ltr`). Fix no side in the source: use logical properties (`margin-inline-start`, `padding-inline`, `border-inline-start`, `inset-inline-end`) so the layout mirrors by itself.
 - A select's chevron sits at the end of the text: `inset-inline-end`, not `left` or `right`.
 - Keys and symbols (`PRJ-17`, `APP`) get `dir="ltr"` inputs.
+- The language button (`63-language.js`) is always in sight: beside the settings from 1180 px, at the end of the two tabs below that. It has the sign for translation and no flag, and each language stands in its own script with its own `lang` and `dir`, so a person finds it on a page they cannot read. The ones from left to right stand together, then the ones from right to left in rows of their own (`langList()`).
 - Test in both languages with real strings; Hebrew words are shorter in pixels than English but labels get longer.
 
 ## 12. Research sources used

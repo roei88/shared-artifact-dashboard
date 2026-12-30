@@ -10,11 +10,11 @@ It does not imitate: assets, downloads, the Google Docs copy, access rules, the 
 
 ## Writing a test
 
-- One numbered test per behaviour, its measured values in the message.
+- One numbered test per behaviour, its measured values in the message. It stands in the file of its subject in `scripts/board_tests/`; what more than one file uses is in `helpers.js` there. Two tests with one number stop the run.
 - Check what a person sees, or what was written, not internal variables.
 - Break the feature once and see the test fail. A test that cannot fail is worse than none.
 - Measure layout with a filter on and a long project name, not only the clean start.
-- Wait with `sleep` and `p.until` of `test_board.js`, so that others run meanwhile. Wait for what should happen with `until`; a fixed `sleep` is only for showing that something does not happen.
+- Wait with `sleep` and `p.until` that the test is given, so that others run meanwhile. Wait for what should happen with `until`; a fixed `sleep` is only for showing that something does not happen.
 - `{ first: true }` for a test of 30 seconds or more, `{ alone: true }` for one that measures time or how busy the page is.
 - Never loosen a test to pass. When a design change was asked for, change the expectation and say so.
 

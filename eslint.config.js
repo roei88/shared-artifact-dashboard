@@ -15,18 +15,16 @@ const rules = {
 // Node, and the browser for what the tests run inside the page
 const names = `require module exports __dirname process console Buffer setTimeout clearTimeout setInterval clearInterval
   URL WebSocket fetch window document localStorage sessionStorage history location navigator innerWidth innerHeight
-  matchMedia getComputedStyle Event KeyboardEvent MouseEvent FocusEvent InputEvent File Blob DataTransfer crypto`;
+  matchMedia getComputedStyle Event KeyboardEvent MouseEvent FocusEvent InputEvent File Blob DataTransfer crypto
+  performance PerformanceObserver Node Storage TextEncoder`;
 const globals = Object.fromEntries(names.split(/\s+/).map((name) => [name, 'readonly']));
 
 module.exports = [
   {
-    ignores: [
-      'node_modules/',
-      'plugin/skills/shared-artifact-dashboard/assets/src/',
-      // until its tests are files by subject
-      'plugin/skills/shared-artifact-dashboard/scripts/test_board.js',
-    ],
+    ignores: ['node_modules/', 'plugin/skills/shared-artifact-dashboard/assets/src/'],
   },
   { files: ['**/*.js'], languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals }, rules },
+  // a file of board tests is a list of tests in one function
+  { files: ['**/board_tests/*.js'], rules: { 'max-lines-per-function': 'off' } },
 ];
 module.exports.rules = rules;

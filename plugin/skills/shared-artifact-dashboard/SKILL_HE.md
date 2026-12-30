@@ -56,7 +56,7 @@
 
 1. המקור הוא `assets/src/` (או העותק של הלוח) ועוד ההגדרות, לעולם לא הדף שפורסם. אם הדף החי לא שווה לבנייה האחרונה שלך (`verify_live.py`), מישהו שינה אותו במקום אחר: לעצור ולהכניס קודם את השינוי הזה למקור.
 2. לתקן עם סקריפט שמשתמש ב-`scripts/patch_util.py` (הוא בודק שכל קטע טקסט מופיע בדיוק מספר הפעמים הצפוי, לפני שנכתב משהו). מה ששונה בין לוחות שייך להגדרות, כ-`{{placeholder}}`.
-3. להוסיף או לשנות בדיקה ממוספרת ב-`test_board.js` (בעותק של `scripts/` ו-`assets/` אם הפלאגין מותקן), ולראות אותה נכשלת בלי השינוי.
+3. להוסיף או לשנות בדיקה ממוספרת בקובץ של הנושא שלה ב-`scripts/board_tests/` (בעותק של `scripts/` ו-`assets/` אם הפלאגין מותקן), ולראות אותה נכשלת בלי השינוי.
 4. לבנות את הגדרות הדוגמה עם `--src src` ולהריץ עליהן `node test_board.js`, גם עם `--src src` (בערך דקה). אחר כך לבנות את הלוח עצמו עם `--src src` ולהריץ `node measure_layout.js board.html --shots shots/a --dark`. להסתכל על הצילומים בעצמך: 1280 עד 1920 וטלפון ברוחב 390 px, בהיר וכהה.
 5. לפרסם פעם אחת, לפי `references/publish-protocol.md`, ולבדוק עם `verify_live.py`. לוח משותף: ראה "After every publish" ב-`references/sharing.md`.
 
@@ -72,7 +72,7 @@
 ## קבצים
 
 - `scripts/board_write.py` (list, plan, verify), `board_config.py` (משותף), `build_board.py`, `validate_data.py` (כל הנתונים של לוח מול הכללים שלו), `verify_live.py` (הדף שפורסם = הבנייה שלך), `import_board.py` (מעתיק את הנתונים של לוח אחד ללוח חדש), `patch_util.py`.
-- `scripts/test_board.js`, `run_queue.js` (מריץ את הבדיקות שלו זו לצד זו), `measure_layout.js`, `board_browser.js` (Chrome עם מאגר מדומה).
+- `scripts/test_board.js` (הבדיקות עצמן ב-`board_tests/`, קובץ לכל נושא), `run_queue.js` (מריץ את הבדיקות שלו זו לצד זו), `measure_layout.js`, `board_browser.js` (Chrome עם מאגר מדומה).
 - `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`, `moving.md`, `easter-eggs.md`.
 - `assets/`: `src/` (הדף, העיצוב והקוד), `languages.json` (שמות וכיוונים), `lang/` (כל טקסט של הלוח, קובץ לכל שפה), הגדרות הדוגמה, `sample-data/` (מומצא).
 

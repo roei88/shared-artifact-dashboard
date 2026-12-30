@@ -64,7 +64,7 @@ Edit a copy, not the plugin: an update of the plugin replaces its files. The fir
 
 1. The source is `assets/src/` (or the board's copy of it) plus the config, never the published page. If the live page is not equal to your last build (`verify_live.py`), someone changed it elsewhere: stop and bring that change into the source first.
 2. Patch with a script that uses `scripts/patch_util.py` (it checks that each piece of text occurs exactly as often as you expect, before writing anything). Something that differs between boards belongs in the config, as a `{{placeholder}}`.
-3. Add or change a numbered test in `test_board.js` (in a copy of `scripts/` and `assets/` if the plugin is installed), and see it fail without your change.
+3. Add or change a numbered test in the file of its subject in `scripts/board_tests/` (in a copy of `scripts/` and `assets/` if the plugin is installed), and see it fail without your change.
 4. Build the example config with `--src src` and run `node test_board.js` on it, also with `--src src` (about a minute). Then build the board itself with `--src src` and run `node measure_layout.js board.html --shots shots/a --dark`. Look at the screenshots yourself: 1280 to 1920 and a 390 px phone, light and dark.
 5. Publish once, by `references/publish-protocol.md`, and check with `verify_live.py`. A shared board: see "After every publish" in `references/sharing.md`.
 
@@ -80,7 +80,7 @@ Read `references/pitfalls.md` before touching data code, menus, forms or layout,
 ## Files
 
 - `scripts/board_write.py` (list, plan, verify), `board_config.py` (shared), `build_board.py`, `validate_data.py` (a whole board's data against its rules), `verify_live.py` (published page = your build), `import_board.py` (copies the data of one board into a new one), `patch_util.py`.
-- `scripts/test_board.js`, `run_queue.js` (runs its tests side by side), `measure_layout.js`, `board_browser.js` (Chrome with a pretend database).
+- `scripts/test_board.js` (the tests are in `board_tests/`, a file for each subject), `run_queue.js` (runs its tests side by side), `measure_layout.js`, `board_browser.js` (Chrome with a pretend database).
 - `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`, `moving.md`, `easter-eggs.md`.
 - `assets/`: `src/` (the page, styles and code), `languages.json` (names and directions), `lang/` (every text of the board, one file per language), the example configs, `sample-data/` (invented).
 

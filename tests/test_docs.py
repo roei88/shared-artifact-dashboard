@@ -25,6 +25,7 @@ BASES = [
     ROOT,
     SKILL,
     SKILL / "scripts",
+    SKILL / "scripts" / "board_tests",
     SKILL / "assets",
     SKILL / "assets" / "src",
     SKILL / "assets" / "src" / "js",

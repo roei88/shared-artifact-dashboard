@@ -80,15 +80,18 @@ class DemoData(unittest.TestCase):
 
 EGGS_ON_PAGE = r"""
 // Each rule of the demo board, set off the way a person would, in a fresh page: once with motion allowed, once with less motion asked.
+// Both languages together, four pages at a time in each.
 const fs = require('fs'), path = require('path');
 const [skill, out] = process.argv.slice(2), { launch, loadData, sleep } = require(path.join(skill, 'scripts/board_browser.js'));
 (async () => {
   let fails = 0;
-  for (const lang of ['en', 'he']) {
+  await Promise.all(['en', 'he'].map(async lang => {
     const dir = path.join(out, lang), rules = JSON.parse(fs.readFileSync(path.join(dir, 'board.config.json'), 'utf8')).eggs.rules;
     const b = await launch(path.join(dir, 'index.html'), loadData(dir));
     try {
-      for (const rule of rules) for (const less of [false, true]) {
+      const jobs = rules.flatMap(rule => [[rule, false], [rule, true]]);
+      const work = async () => { while (jobs.length) {
+        const [rule, less] = jobs.shift();
         const p = await b.open({}), on = rule.on, id = 'e-' + rule.id;
         await p.until(() => document.querySelectorAll('#items .card.item').length);
         if (!less) await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });
@@ -111,9 +114,10 @@ const [skill, out] = process.argv.slice(2), { launch, loadData, sleep } = requir
         console.log((good ? 'PASS ' : 'FAIL ') + lang + ' ' + rule.id + (less ? ' (less motion)' : '') + ': ' + got + ' ' + (p.errors[0] || ''));
         if (!good) fails++;
         await p.close();
-      }
+      } };
+      await Promise.all([1, 2, 3, 4].map(work));
     } finally { await b.close(); }
-  }
+  }));
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + e.message); process.exit(1); });
 """

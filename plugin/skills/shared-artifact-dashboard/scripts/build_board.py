@@ -62,22 +62,20 @@ def values(cfg, codes, texts, base):
         byline += f'<img src="{h(by["icon"])}" alt="" width="14" height="14">'
     if by.get('text'):
         byline += h(by['text']) + ' · '
+    config = {
+        'storagePrefix': cfg['storage_prefix'], 'boardUrl': cfg['board_url'], 'repoUrl': cfg['repo_url'].rstrip('/'), 'mirrorDoc': cfg['mirror_doc'],
+        'theme': cfg['theme'], 'mode': cfg['mode'], 'project': {k: p[k] for k in ('id', 'name', 'symbol')},
+        'members': {m['key']: m['name'] for m in ms}, 'userIds': {m['user_id']: m['key'] for m in ms if m.get('user_id')},
+        'ownerKey': cfg['owner_key'], 'ownerName': next(m['name'] for m in ms if m['key'] == cfg['owner_key']),
+        'defaultOwner': cfg['default_owner'], 'requestOwner': cfg['request_owner'],
+        'packages': list(cfg['packages']), 'sources': list(cfg['sources']), 'releaseTemplate': cfg['release_template'],
+        'namesOfNobody': sorted({own_texts(c).get('person.unknown', '') for c in known} - {''}),
+    }
     return {
-        'h:NAME': h(p['name']), 'j:NAME': j(p['name']), 'j:PID': j(p['id']), 'j:SYM': j(p['symbol']),
-        'LS': cfg['storage_prefix'], 'j:URL': j(cfg['board_url']), 'h:LOGO': h(cfg['logo'] or symbol_icon(p['symbol'])),
-        'BYLINE': byline, 'DIR': known[cfg['lang']]['dir'],
-        'js:LANGS': js([[c, known[c]['name'], known[c]['dir']] for c in codes]),
-        'js:TEXTS': js(texts), 'js:BASE': str(base),
-        'js:NOBODY': json.dumps(sorted({own_texts(c).get('person.unknown', '') for c in known} - {''})),
-        'js:MEMBERS': js({m['key']: m['name'] for m in ms}),
-        'js:USER_IDS': js({m['user_id']: m['key'] for m in ms if m.get('user_id')}),
-        'j:OWNER_KEY': j(cfg['owner_key']), 'j:OWNER_NAME': j(next(m['name'] for m in ms if m['key'] == cfg['owner_key'])),
-        'j:DEFAULT_OWNER': j(cfg['default_owner']), 'j:REQUEST_OWNER': j(cfg['request_owner']),
-        'js:PKG': js(list(cfg['packages'])), 'js:SRC': js(list(cfg['sources'])),
-        'j:REPO': j(cfg['repo_url'].rstrip('/')), 'j:MIRROR': j(cfg['mirror_doc']),
-        'js:EGGS': egg_rules(cfg['eggs'].get('rules', [])),
+        'h:NAME': h(p['name']), 'h:LOGO': h(cfg['logo'] or symbol_icon(p['symbol'])), 'BYLINE': byline, 'DIR': known[cfg['lang']]['dir'],
         'EGG_HIDDEN': '' if cfg['eggs'].get('rules') else ' hidden',
-        'j:THEME': cfg['theme'], 'j:MODE': cfg['mode'], 'js:REL_TPL': js(cfg['release_template']),
+        'js:CONFIG': js(config), 'js:LANGUAGES': js([[c, known[c]['name'], known[c]['dir']] for c in codes]),
+        'js:TEXTS': js(texts), 'js:BASE_LANGUAGE': str(base), 'js:EGG_RULES': egg_rules(cfg['eggs'].get('rules', [])),
     }
 
 
@@ -109,7 +107,7 @@ def build(cfg, template):
         return re.sub(r'\{\{([A-Za-z:_]+)\}\}', put, s)  # one pass: text from the config is never expanded again
     head, code = template.split('<script id="app">')
     # the markup once more, with its {{t:key}}: 10-state.js puts the viewer's texts in. A page in one language needs none
-    vs['js:MARKUP'] = js(fill_in(MARKUP.search(template).group())) if len(codes) > 1 else "''"
+    vs['js:PAGE_MARKUP'] = js(fill_in(MARKUP.search(template).group())) if len(codes) > 1 else "''"
     out = translate(fill_in(head), texts[0]) + '<script id="app">' + fill_in(code)
     if set(vs) - used:
         sys.exit(f'the page source no longer uses {sorted(set(vs) - used)}')

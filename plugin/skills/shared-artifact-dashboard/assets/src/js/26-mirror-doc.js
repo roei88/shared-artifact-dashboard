@@ -5,14 +5,14 @@
   async function mirrorNow(){
     /* only the main project, and only from confirmed data: otherwise look again later */
     if(!mcpApi)return;if(mirrorBusy||curProj!==PROJ0.id||!allFresh()){clearTimeout(mirrorTimer);mirrorTimer=setTimeout(mirrorNow,6000);return}
-    var sig=signature();try{if(localStorage.getItem('{{LS}}_mirror_sig')===sig)return}catch(e){}mirrorBusy=true;
+    var sig=signature();if(readSetting('mirror_sig')===sig)return;mirrorBusy=true;
     try{
       var text=exportMd();var r=await mcpApi.callTool('Google Docs','read_doc',{documentId:MIRROR_DOC});var end=docEnd(r&&('payload' in r)?r.payload:r);
       var reqs=[];if(end>2)reqs.push({deleteContentRange:{range:{startIndex:1,endIndex:end-1}}});
       reqs.push({insertText:{location:{index:1},text:text}});
       reqs.push({updateParagraphStyle:{range:{startIndex:1,endIndex:1+text.length},paragraphStyle:{direction:RTL?'RIGHT_TO_LEFT':'LEFT_TO_RIGHT',alignment:'START'},fields:'direction,alignment'}});
       await mcpApi.callTool('Google Docs','update_doc',{documentId:MIRROR_DOC,requests:reqs});
-      try{localStorage.setItem('{{LS}}_mirror_sig',sig)}catch(e){}
+      saveSetting('mirror_sig',sig);
       step('mirror ok ('+text.length+' chars)');setSync(T('sync.mirrored',{state:live.items?T('sync.connected'):T('sync.copy')}));
     }catch(e){step('mirror '+((e&&e.code)||'error')+(e&&e.message?': '+String(e.message).slice(0,80):''))}
     mirrorBusy=false;

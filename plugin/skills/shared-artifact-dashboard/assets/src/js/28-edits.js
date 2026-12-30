@@ -1,9 +1,9 @@
   /* ---------- local copy: field by field ----------
      Three writers share the database: people in this page, automation (Claude sessions, scripts) and other open copies of the page.
      So this device keeps only the FIELDS it changed, with what they were before:
-       {{LS}}_local3 = {items:{id:{t,n,s:{field:ackTime},d:{field:new},b:{field:[known values]}}}, releases, log, projects, deleted, deletedRel}
+       <storagePrefix>_local3 = {items:{id:{t,n,s:{field:ackTime},d:{field:new},b:{field:[known values]}}}, releases, log, projects, deleted, deletedRel}
      A change by someone else to another field is always shown and never overwritten. */
-  var LKEY='{{LS}}_local3',LTEXT={note:1,desc:1,answer:1},ACK_MS=15000,TWICE_MS=5000;
+  var LKEY=CONFIG.storagePrefix+'_local3',LTEXT={note:1,desc:1,answer:1},ACK_MS=15000,TWICE_MS=5000;
   /* storage that is full or blocked: the saved copy of the data makes room, and if that is not enough the edits stay in memory */
   var lsMem=null;
   function lsGet(){try{return JSON.parse(lsMem||localStorage.getItem(LKEY)||'{}')}catch(e){return {}}}
@@ -86,13 +86,13 @@
     tell(due);
     return Object.keys(map).map(function(k){return map[k]});
   }
-  /* edits left behind by the previous version of this page (whole documents in {{LS}}_local2) become field edits once, then the old key goes away */
-  function migrateLocal(){var raw=null;try{raw=localStorage.getItem('{{LS}}_local2')}catch(e){}if(!raw||!liveFresh.items||!liveFresh.releases||!liveFresh.log)return;var o={},n=0;try{o=JSON.parse(raw)||{}}catch(e){}
+  /* edits left behind by the previous version of this page (whole documents in <storagePrefix>_local2) become field edits once, then the old key goes away */
+  function migrateLocal(){var raw=readSetting('local2',null);if(!raw||!liveFresh.items||!liveFresh.releases||!liveFresh.log)return;var o={},n=0;try{o=JSON.parse(raw)||{}}catch(e){}
     ['items','releases'].forEach(function(col){var base={};(live[col]||[]).forEach(function(d){base[d.id]=d});Object.keys(o[col]||{}).forEach(function(id){var mine=o[col][id],cur=base[id];
       if(!cur||String(cur.updatedAt||'')!==String(mine._base||'')||!(String(mine.updatedAt||'')>String(cur.updatedAt||'')))return;var d={};Object.keys(mine).forEach(function(k){if(k!=='id'&&k.charAt(0)!=='_'&&!same(mine[k],cur[k]))d[k]=mine[k]});
       if(Object.keys(d).length){remember(col,id,d,cur);n++}})});
     var have={};(live.log||[]).forEach(function(d){have[d.id]=1});Object.keys(o.log||{}).forEach(function(id){if(!have[id]){remember('log',id,strip(o.log[id]),null);n++}});
-    try{localStorage.removeItem('{{LS}}_local2')}catch(e){}step('local copy moved to field level ('+n+' unsaved)')}
+    try{localStorage.removeItem(CONFIG.storagePrefix+'_local2')}catch(e){}step('local copy moved to field level ('+n+' unsaved)')}
   /* line merge of two edits of one text. Different places: both are kept. Same lines: conflict:true, and a person decides */
   function hunk(a,b){var p=0,s=0;while(p<a.length&&p<b.length&&a[p]===b[p])p++;while(s<a.length-p&&s<b.length-p&&a[a.length-1-s]===b[b.length-1-s])s++;return {from:p,to:a.length-s,put:b.slice(p,b.length-s)}}
   function lines(t){t=String(t==null?'':t);return t===''?[]:t.split('\n')}

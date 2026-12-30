@@ -1,7 +1,7 @@
   /* projects: every task, version and log entry belongs to one project; entries with no project field belong to the first project */
   var LOGO0=(function(){var e=document.querySelector('.ovr-top .logo');return e?e.getAttribute('src'):''})();
-  var PROJ0={id:'{{j:PID}}',name:'{{j:NAME}}',symbol:'{{j:SYM}}',icon:''};
-  var curProj=PROJ0.id;try{curProj=localStorage.getItem('{{LS}}_proj')||PROJ0.id}catch(e){}
+  var PROJ0={id:CONFIG.project.id,name:CONFIG.project.name,symbol:CONFIG.project.symbol,icon:''};
+  var curProj=readSetting('proj',PROJ0.id);
   var projects=[],allItems=[],allReleases=[],allLogs=[],noDb=false;
   function projOf(x){return (x&&x.project)||PROJ0.id}
   function projList(){var map={};map[PROJ0.id]=Object.assign({},PROJ0);projects.forEach(function(q){map[q.id]=Object.assign({},map[q.id]||{},q)});

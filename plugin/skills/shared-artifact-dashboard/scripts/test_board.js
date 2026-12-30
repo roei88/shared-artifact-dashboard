@@ -8,7 +8,7 @@ const { makeQueue, defaults, SHORT } = require('./test_queue.js');
 const args = process.argv.slice(2), option = name => { const at = args.indexOf(name); return at < 0 ? '' : args.splice(at, 2)[1]; }, own = option('--src'), only = option('--only'), built = args[0];
 if (!built || own === undefined || only === undefined) { console.log('usage: node test_board.js <built.html> [data folder] [--src <folder>] [--only <numbers>]'); process.exit(2); }
 // the page says which language it was built in; what the tests look for on it comes from that language's file
-const lang = (/var LANGS=\[\["([\w-]+)"/.exec(fs.readFileSync(built, 'utf8')) || [])[1] || 'en';
+const lang = (/var LANGUAGES=\[\["([\w-]+)"/.exec(fs.readFileSync(built, 'utf8')) || [])[1] || 'en';
 const texts = f => JSON.parse(fs.readFileSync(f, 'utf8')), ownTexts = path.join(own, 'lang', lang + '.json');
 const T = { ...texts(path.join(__dirname, '../assets/lang', lang + '.json')), ...(own && fs.existsSync(ownTexts) ? texts(ownTexts) : {}) };
 const data = loadData(args[1] || path.join(__dirname, '../assets/sample-data'));
@@ -102,10 +102,10 @@ process.exitCode = 1;   // until the last line says otherwise: Node ends quietly
   t('69', {}, async p => {
     await before(p, () => { window.claude.hot = { data: {}, snapshot() {} }; });   // claude.ai hands over an empty state
     const now = () => p.run(() => ({ lang: document.documentElement.lang, dir: getComputedStyle(document.body).direction, tab: document.getElementById('pane-tasks').dataset.tt, on: [...document.querySelectorAll('#set-lang [aria-pressed="true"]')].map(b => b.dataset.v).join(), type: document.getElementById('f-title').value }));
-    await p.until(cards); await p.click('#btn-create'); await p.type('#f-title', 'half a title'); await p.click('#tt-set'); const a = await now(), codes = await p.run(() => [...document.querySelectorAll('#set-lang button')].map(b => b.dataset.v)), other = codes[1];
+    await p.until(cards); await p.click('#btn-create'); await p.type('#f-title', 'half a title'); await p.click('#tt-set'); const a = await now(), codes = await p.run(() => [...document.querySelectorAll('#set-lang button')].map(b => b.dataset.v)), other = codes.find(c => c !== lang);
     await p.click(`#set-lang [data-v="${other}"]`); await p.until(o => document.documentElement.lang === o && document.querySelectorAll('#items .card.item').length, [other]); const b = await now();
     await again(p); await p.until(cards); const c = await now(); await p.click('#tt-set'); await p.click(`#set-lang [data-v="${lang}"]`); await p.until(o => document.documentElement.lang === o && document.querySelectorAll('#items .card.item').length, [lang]); const d = await now();
-    ok(codes[0] === lang && codes.length > 1 && a.lang === lang && b.lang === other && b.on === other && b.tab === 'set' && b.dir !== a.dir && b.type === 'half a title' && c.lang === other && d.lang === lang && d.dir === a.dir, '69 the settings: a viewer changes the language, the page turns with it, comes back to the same place with what was typed, and stays so after a reload ' + JSON.stringify({ a, b, c, d }));
+    ok(codes[0] === 'en' && codes.includes(lang) && codes.length > 1 && a.lang === lang && b.lang === other && b.on === other && b.tab === 'set' && b.dir !== a.dir && b.type === 'half a title' && c.lang === other && d.lang === lang && d.dir === a.dir, '69 the settings: a viewer changes the language, the page turns with it, comes back to the same place with what was typed, and stays so after a reload ' + JSON.stringify({ a, b, c, d }));
   });
   t('69', {}, async p => {
     // the page loads again and finds the storage as it was a moment ago: no choice, no draft, no unsent edit
@@ -253,7 +253,7 @@ process.exitCode = 1;   // until the last line says otherwise: Node ends quietly
   const other = (p, id, d, quiet) => p.run((id, d, quiet) => { const m = window.__m, x = m.store.items[id]; m.mute = !!quiet; m.apply([{ op: 'update', path: 'items/' + id, ifVersion: x.v, data: { ...d, updatedAt: new Date().toISOString() } }]); m.mute = false; }, id, d, quiet);
   const val = (p, col, id, k) => p.run((c, id, k) => { const x = window.__m.store[c][id]; return x ? (k ? x.d[k] : true) : null; }, col, id, k);
   const saved = (p, id, k, v, ms = 75000) => p.until((id, k, v) => JSON.stringify(window.__m.store.items[id].d[k]) === JSON.stringify(v), [id, k, v], ms);
-  const LS = (/LKEY='([^']+)'/.exec(fs.readFileSync(built, 'utf8')) || [])[1], mirrors = fs.readFileSync(built, 'utf8').includes("callTool('Google Docs'");
+  const prefix = (/"storagePrefix":"(\w+)"/.exec(fs.readFileSync(built, 'utf8')) || [])[1], LS = prefix + '_local3', mirrors = fs.readFileSync(built, 'utf8').includes("callTool('Google Docs'");
   const withNote = { ...data, items: { ...data.items, s2: { ...data.items.s2, note: 'a\nb' } } };
 
   t('17', { first: true }, async p => {

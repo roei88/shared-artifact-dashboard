@@ -96,7 +96,7 @@ class Lang(unittest.TestCase):
 
         def offered(**c):
             page = build_board.build({**cfg, **c}, board_config.read_source(cfg))
-            return [x[0] for x in json.loads(re.search(r'var LANGS=(\[\[.*?\]\]),', page).group(1))]
+            return [x[0] for x in json.loads(re.search(r'var LANGUAGES=(\[\[.*?\]\]);', page).group(1))]
         self.assertEqual(offered(), ['en', 'he'])
         self.assertEqual(offered(lang='ar'), ['ar', 'en', 'he'])
         self.assertEqual(offered(lang='he', languages=[]), ['he'])
@@ -153,7 +153,7 @@ class Lang(unittest.TestCase):
         cfg = board_config.load_config(CONFIG)
         page = build_board.build(cfg, board_config.read_source(cfg))
         self.assertNotRegex(page.split('<script id="app">')[0], HEBREW)
-        self.assertIn('var LANGS=[["en","English","ltr"],["he","' + board_config.languages()['he']['name'] + '","rtl"]]', page)
+        self.assertIn('var LANGUAGES=[["en","English","ltr"],["he","' + board_config.languages()['he']['name'] + '","rtl"]]', page)
 
     def test_hebrew_writes_claude_in_hebrew(self):
         """the name stays in Latin letters only in what a script or a file reads"""

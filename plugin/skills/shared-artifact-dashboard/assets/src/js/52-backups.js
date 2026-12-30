@@ -27,11 +27,11 @@
   async function pruneBackups(){var out=toPrune(await listBackups());for(var k=0;k<out.length;k++){var m=out[k];await db.collection('backups').doc(m.id).delete();for(var j=0;j<(m.parts||0);j++)await db.collection('backup_parts').doc(m.id+'.'+j).delete()}
     if(out.length){step('old backups removed: '+out.length);await listBackups()}}
   /* once a day, by whichever page is open first: a short lease makes sure only one of them does it; nothing is stored when nothing changed */
-  async function dailyBackup(){if(bkBusy||!db||!canWrite||!allFresh())return;var day=today();try{if(localStorage.getItem('{{LS}}_bk_day')===day)return}catch(e){}bkBusy=true;
+  async function dailyBackup(){if(bkBusy||!db||!canWrite||!allFresh())return;var day=today();if(readSetting('bk_day')===day)return;bkBusy=true;
     try{var ref=db.collection('board_state').doc('backup'),got=await ref.acquire({holder:tabId,ttlMs:60000});if(got&&got.acquired){
         var s=await ref.get(),st=(s.exists&&s.data())||{};if(st.day!==day){var sig=dataSig(rawData());if(st.sig!==sig)await makeBackup('auto');else step('backup skipped - nothing changed since '+st.day);
           await ref.set({day:day,sig:sig,at:now()});await pruneBackups()}
-        try{localStorage.setItem('{{LS}}_bk_day',day)}catch(e){}if(bkList)renderBackups()}}
+        saveSetting('bk_day',day);if(bkList)renderBackups()}}
     catch(e){step('daily backup failed: '+((e&&e.code)||(e&&e.message)||'error'))}bkBusy=false}
   async function loadBackup(m){var t='';for(var k=0;k<(m.parts||0);k++){var s=await withTimeout(db.collection('backup_parts').doc(m.id+'.'+k).get(),15000);if(!s.exists)throw new Error(T('backup.part_missing',{n:k+1}));t+=s.data().d}return cleanBackup(JSON.parse(await unzip(m.z,t)))}
   function cleanBackup(d){if(!d||!Array.isArray(d.items)||!Array.isArray(d.releases))throw new Error(T('backup.not_ours'));var ok=function(x){return x&&typeof x==='object'&&typeof x.id==='string'&&/^[A-Za-z0-9_.~:@+-]{1,190}$/.test(x.id)};

@@ -70,7 +70,7 @@ function findChrome() {
 
 async function launch(builtFile, data) {
   const chrome = findChrome();
-  const tourKey = (/\.(\w+_tour)=1/.exec(fs.readFileSync(builtFile, 'utf8')) || [])[1];
+  const prefix = (/"storagePrefix":"(\w+)"/.exec(fs.readFileSync(builtFile, 'utf8')) || [])[1], tourKey = prefix && prefix + '_tour';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
   const file = path.join(dir, 'page.html');
   fs.writeFileSync(file, wrap(fs.readFileSync(builtFile, 'utf8')));

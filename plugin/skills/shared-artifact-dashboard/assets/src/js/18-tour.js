@@ -21,5 +21,5 @@
     D.addEventListener('keydown',function(e){if(t&&e.key==='Escape'){e.stopImmediatePropagation();end()}},true);
     /* one try, when the first tasks are here: not over an open window, and not once the person has started on something */
     var w=setInterval(function(){if(!liveFresh.items)return;clearInterval(w);
-      try{var L=localStorage;if(!L.{{LS}}_tour&&D.activeElement===D.body&&!D.querySelector('[aria-modal]')){L.{{LS}}_tour=1;start()}}catch(e){}},500);
+      try{var L=localStorage,key=CONFIG.storagePrefix+'_tour';if(!L[key]&&D.activeElement===D.body&&!D.querySelector('[aria-modal]')){L[key]=1;start()}}catch(e){}},500);
   })();

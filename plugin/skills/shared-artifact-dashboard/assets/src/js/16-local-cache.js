@@ -1,7 +1,10 @@
   /* last confirmed data, kept in this browser only: something to show while the database answers. Never part of the page.
      Gone after two weeks without a visit, when access was taken away, and when the person turned it off (a shared computer). */
-  var CACHE_KEY='{{LS}}_cache1',cacheT=null,CACHE={items:[],releases:[],projects:[],at:''};try{CACHE=Object.assign(CACHE,JSON.parse(localStorage.getItem(CACHE_KEY)||'{}'));if(CACHE.at&&Date.now()-Date.parse(CACHE.at)>1209600000){CACHE={items:[],releases:[],projects:[],at:''};dropCache()}}catch(e){}
-  function keepOn(){try{return localStorage.getItem('{{LS}}_keep')!=='off'}catch(e){return true}}
+  var CACHE_KEY=CONFIG.storagePrefix+'_cache1',cacheT=null,CACHE={items:[],releases:[],projects:[],at:''};try{CACHE=Object.assign(CACHE,JSON.parse(localStorage.getItem(CACHE_KEY)||'{}'));if(CACHE.at&&Date.now()-Date.parse(CACHE.at)>1209600000){CACHE={items:[],releases:[],projects:[],at:''};dropCache()}}catch(e){}
+  function keepOn(){return readSetting('keep')!=='off'}
+  /* a setting of this viewer in this browser. Both never throw: a browser can refuse to store anything */
+  function readSetting(name,fallback){try{return localStorage.getItem(CONFIG.storagePrefix+'_'+name)||fallback}catch(e){return fallback}}
+  function saveSetting(name,value){try{localStorage.setItem(CONFIG.storagePrefix+'_'+name,value)}catch(e){}}
   function dropCache(){clearTimeout(cacheT);try{localStorage.removeItem(CACHE_KEY)}catch(e){}}
   function saveCache(){clearTimeout(cacheT);if(!keepOn())return;cacheT=setTimeout(function(){if(!liveFresh.items||!liveFresh.releases||!liveFresh.projects)return;try{var j=JSON.stringify({at:now(),items:live.items,releases:live.releases,projects:live.projects});if(j.length<1500000)localStorage.setItem(CACHE_KEY,j)}catch(e){try{localStorage.removeItem(CACHE_KEY)}catch(x){}}},3000)}
   var db=null, assets=null, perms=null, myId=null, canWrite=false, cacheShown=false, loadNote=false;
@@ -15,10 +18,10 @@
   function showStale(why){if(liveFresh.items&&liveFresh.releases)return;if(!cacheShown&&!live.items&&!loadNote){loadNote=true;setStatus(T('load.waiting'),T('load.waiting_hint'))}var lg=document.querySelector('.ovr-top .logo');if(lg)lg.classList.add('stale');
     setSync(T('sync.saved_copy'));
     if(!staleShown){staleShown=true;step('stale view ('+why+')')}}
-  var downloadsApi=null, USER_IDS={{js:USER_IDS}};
+  var downloadsApi=null, USER_IDS=CONFIG.userIds;
   var items=[], releases=[], logs=[], selRel='', selAuto='', view='board', filter='open', special='', typeFilter='', xf={own:'',sev:'',pkg:'',src:''}, sortBy='manual', query='', lastNew=null;
-  try{var sb0=localStorage.getItem('{{LS}}_sort');if(/^(manual|key|urgency|sev|due|updated)$/.test(sb0||''))sortBy=sb0}catch(e){}
-  var MIRROR_DOC='{{j:MIRROR}}', mcpApi=null, mirrorTimer=null, mirrorBusy=false;
+  var sb0=readSetting('sort');if(/^(manual|key|urgency|sev|due|updated)$/.test(sb0||''))sortBy=sb0;
+  var MIRROR_DOC=CONFIG.mirrorDoc, mcpApi=null, mirrorTimer=null, mirrorBusy=false;
   var diagState={start:new Date().toISOString(),steps:[]};
   var openDetails={}, sticky={}, pendingRender=false, logWho='';
   function viewKey(){return [filter,special,typeFilter,xf.own,xf.sev,xf.pkg,xf.src,selRel,query,view].join('|')}
@@ -27,10 +30,10 @@
   function editingIn(id){var ae=document.activeElement,box=$(id);return !!(ae&&box&&box.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))}
   function editing(){return editingIn('items')}
 
-  var pendingPanel={inbox:false,relpanel:false};var inboxSeg='wait';try{inboxSeg=localStorage.getItem('{{LS}}_inbox_seg')==='done'?'done':'wait'}catch(e){}
-  var drafts=(function(){try{return JSON.parse(localStorage.getItem('{{LS}}_drafts')||'{}')}catch(e){return {}}})();
+  var pendingPanel={inbox:false,relpanel:false};var inboxSeg=readSetting('inbox_seg')==='done'?'done':'wait';
+  var drafts=(function(){try{return JSON.parse(readSetting('drafts','{}'))}catch(e){return {}}})();
   Object.keys(drafts).forEach(function(k){var d=drafts[k];if(d&&typeof d==='object'&&Date.now()-(d.t||0)>1209600000)delete drafts[k]});
-  function saveDraft(k,v){if(v)drafts[k]=v;else delete drafts[k];if(keepOn())try{localStorage.setItem('{{LS}}_drafts',JSON.stringify(drafts))}catch(e){}}
+  function saveDraft(k,v){if(v)drafts[k]=v;else delete drafts[k];if(keepOn())saveSetting('drafts',JSON.stringify(drafts))}
   function dateField(id,value,onSave){var inp=document.createElement('input');inp.type='date';inp.id=id;inp.value=value||'';var t=null,last=value||'';
     function plausible(v){if(v==='')return true;var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);return !!m&&+m[1]>=2024&&+m[1]<=2100}
     function commit(final){clearTimeout(t);t=null;if(inp.value===last)return;if(!plausible(inp.value)){if(final){toast(T('msg.bad_date'));inp.value=last}return}last=inp.value;onSave(inp.value)}

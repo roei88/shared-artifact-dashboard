@@ -25,7 +25,7 @@
       remember('releases',id,r,null);await retry(function(){return db.collection('releases').doc(id).set(o)});acked('releases',id,o);logEvent(T('action.rel_created'),'releases',r,'')}catch(e){forget('releases',id);refresh();toast(T('rel.create_failed'),9000);step('release set failed '+((e&&e.code)||''));return}
     selRel=id;
     if(withTemplate){
-      var tpl={{js:REL_TPL}}.map(function(t){return [t[0],t[1].split('{v}').join(nm),t[2].split('{v}').join(nm),t[3]]});
+      var tpl=CONFIG.releaseTemplate.map(function(t){return [t[0],t[1].split('{v}').join(nm),t[2].split('{v}').join(nm),t[3]]});
       var made=0;for(var k=0;k<tpl.length;k++){try{await createItem({type:tpl[k][0],title:tpl[k][1],desc:tpl[k][2],owner:tpl[k][3],release:id,sev:3},T('action.from_template'));made++}catch(e){step('template item failed '+((e&&e.code)||''))}}
       if(made<tpl.length){refresh();scheduleMirror();toast(T('rel.created_partly',{name:id,made:made,total:tpl.length}),9000);return}
     }

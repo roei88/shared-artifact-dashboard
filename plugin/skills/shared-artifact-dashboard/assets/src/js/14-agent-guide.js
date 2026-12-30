@@ -1,5 +1,5 @@
   /* instructions for a Claude session that writes straight to the database (no browser); shown in the tools tab with a copy button */
-  var BOARD_URL='{{j:URL}}';
+  var BOARD_URL=CONFIG.boardUrl;
   function keysOf(m){return Object.keys(m).map(function(k){return k+' ('+m[k]+')'}).join(', ')}
   function agentDbText(){var P=curP();return [
     T('guide.db.intro',{name:P.name}),

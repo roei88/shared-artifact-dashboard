@@ -294,7 +294,7 @@ class Build(unittest.TestCase):
         cfg['project']['name'] = 'O\'Neil "x" </script><b> {{LS}} \\'
         page = build_board.build(cfg, self.tpl)
         self.assertEqual(page.count('</script>'), self.tpl.count('</script>'))
-        self.assertIn("name:'O\\'Neil \"x\" <\\/script><b> {{LS}} \\\\'", page)
+        self.assertIn('"name":"O\'Neil \\"x\\" <\\/script><b> {{LS}} \\\\"', page)
         self.assertIn('O&#x27;Neil', page)
 
     def test_comments_and_indentation_stay_in_the_source(self):
@@ -316,13 +316,17 @@ class Build(unittest.TestCase):
                 for name in ('eggOn', 'scheduleMirror', 'startMirror'):
                     self.assertEqual(page.count(f'function {name}('), 1, name)
 
+    def test_the_build_fills_in_one_file_of_code(self):
+        js = Path(SCRIPTS).parent / 'assets' / 'src' / 'js'
+        self.assertEqual([f.name for f in sorted(js.glob('*.js')) if f.name != '00-config.js' and '{{' in f.read_text('utf-8')], [])
+
     def test_tour_is_in_the_page_unless_the_config_says_no(self):
         cfg = board_config.load_config(CONFIG)
         for tour in (True, False):
             c = {**cfg, 'tour': tour}
             page = build_board.build(c, board_config.read_source(c))
             with self.subTest(tour):
-                self.assertEqual([x in page for x in ('main_tour', '#relpanel .vb-pick,#tab-side', '.tour{')], [tour] * 3)
+                self.assertEqual([x in page for x in ("+'_tour'", '#relpanel .vb-pick,#tab-side', '.tour{')], [tour] * 3)
         self.assertIs(cfg['tour'], True)
 
     def test_every_key_of_the_config_reaches_the_page(self):

@@ -61,7 +61,7 @@
     if(st==='denied'){dropCache();setStatus(T('load.blocked'),T('load.blocked_hint'));return}
     var asked=drops;['items','releases','log','projects'].forEach(function(col){
       withTimeout(db.collection(col).get(),15000).then(function(s){step('get '+col+': '+s.size);answered(col,s,asked)},function(e){step('get '+col+': '+((e&&e.code)||'error'));
-        if(!cacheShown&&!live.items&&col==='items'){loadNote=true;setStatus(T('load.failed'),T('load.failed_hint',{owner_name:'{{j:OWNER_NAME}}'}))}});
+        if(!cacheShown&&!live.items&&col==='items'){loadNote=true;setStatus(T('load.failed'),T('load.failed_hint',{owner_name:CONFIG.ownerName}))}});
       sub(col,0);
     });
     noAnswer();clearInterval(syncTimer);syncTimer=setInterval(syncTick,2000);
@@ -121,7 +121,7 @@
         step('assets list: '+n+' urls ('+diff+' differ from /_blob/<id>), form '+form);if(diff){blobProbed={};blobProbeN=0;renderAll()}},function(e){step('assets list failed: '+((e&&e.code)||'error'))})});
     startMirror();
     window.claude.use('user').then(async function(u){if(!u)return;try{myId=await u.id()}catch(e){}
-      if(!meKey()){var k='';try{if(await u.isOwner())k='{{j:OWNER_KEY}}';else k=USER_IDS[myId]||''}catch(e){}if(k){try{localStorage.setItem('{{LS}}_me',k)}catch(e){}$('me').value=k;renderInbox()}}
+      if(!meKey()){var k='';try{if(await u.isOwner())k=CONFIG.ownerKey;else k=USER_IDS[myId]||''}catch(e){}if(k){saveSetting('me',k);$('me').value=k;renderInbox()}}
       try{var c=await u.can('data.write');step('can write: '+c);if(c===false){canWrite=false;setSync(T('load.view_only'))}}catch(e){}});
   }
 

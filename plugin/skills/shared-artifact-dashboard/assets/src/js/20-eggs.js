@@ -91,6 +91,5 @@
     return {fire:fire,run:run,still:still,stop:stop,running:function(){return busy?busy.id:''},rules:rules,scenes:Object.keys(SCENES)}
   }
   /* this board's eggs come from the config (eggs.rules); no timers */
-  var EGG_RULES={{js:EGGS}};
-  function eggOn(){try{return localStorage.getItem('{{LS}}_egg')!=='off'}catch(e){return true}}
+  function eggOn(){return readSetting('egg')!=='off'}
   var eggs=makeEggs(EGG_RULES,{asset:function(id){return blobUrl(id)},enabled:eggOn,log:function(s){step(s)},card:function(c){return c.item&&document.querySelector('#items [data-id="'+c.item.id+'"]')}});

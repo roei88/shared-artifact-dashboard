@@ -2,7 +2,7 @@
      A field remembers the text the person started from. If someone else (a person or an automation) changed it meanwhile:
      different lines are combined, the same lines open a choice, and nothing typed is thrown away. */
 function saveText(i, k, mine, base, action, extra) {
-  var cur = freshOf(i);
+  var cur = latestItem(i);
   var theirs = String(cur[k] || '');
   var dk = 'c:' + i.id + ':' + k;
   mine = String(mine);
@@ -11,11 +11,11 @@ function saveText(i, k, mine, base, action, extra) {
     var data = Object.assign({}, extra || {});
     data[k] = v;
     saveDraft(dk, '');
-    return patch('items', i.id, data, action);
+    return updateDoc('items', i.id, data, action);
   }
   /* deleted meanwhile: the draft stays, and is there again if the task is restored */
   if (cur === i && allItems.indexOf(i) < 0) {
-    return patch('items', i.id, {});
+    return updateDoc('items', i.id, {});
   }
   if (mine === theirs || mine === base) {
     saveDraft(dk, '');
@@ -30,15 +30,15 @@ function saveText(i, k, mine, base, action, extra) {
   if (theirs === base) {
     return put(mine);
   }
-  var multi = !!LTEXT[k];
-  var m = multi ? merge3(base, mine, theirs) : { conflict: true };
+  var multi = !!MERGED_TEXT_FIELDS[k];
+  var m = multi ? mergeThreeWays(base, mine, theirs) : { conflict: true };
   if (!m.conflict) {
-    toast(T('merge.done', { field: FIELD[k][0], key: keyOf(i) }), 6000);
-    step('merged ' + keyOf(i) + '.' + k);
+    toast(T('merge.done', { field: LOGGED_FIELDS[k][0], key: keyOf(i) }), 6000);
+    logStep('merged ' + keyOf(i) + '.' + k);
     return put(m.text);
   }
-  step('conflict ' + keyOf(i) + '.' + k);
-  return conflictBox(FIELD[k][0], keyOf(i), mine, theirs, multi).then(function (c) {
+  logStep('conflict ' + keyOf(i) + '.' + k);
+  return conflictBox(LOGGED_FIELDS[k][0], keyOf(i), mine, theirs, multi).then(function (c) {
     if (c === 'mine') {
       return put(mine);
     }
@@ -92,7 +92,7 @@ function conflictBox(name, key, mine, theirs, both) {
       .forEach(function (p) {
         var b = el('button', p[2], p[1]);
         b.dataset.pick = p[0];
-        tap(b, function () {
+        onClick(b, function () {
           done(p[0]);
         });
         bs.push(b);
@@ -127,7 +127,7 @@ function conflictBox(name, key, mine, theirs, both) {
   });
 }
 function textField(i, k, id, label, action, extra) {
-  var multi = !!LTEXT[k];
+  var multi = !!MERGED_TEXT_FIELDS[k];
   var dk = 'c:' + i.id + ':' + k;
   var dr = drafts[dk];
   var cur = String(i[k] || '');
@@ -164,11 +164,11 @@ function textField(i, k, id, label, action, extra) {
     var n = el('span', 'draft-note', T('draft.unsaved'));
     var s = el('button', 'link', T('common.save'));
     var x = el('button', 'link', T('common.delete'));
-    tap(s, function (e) {
+    onClick(s, function (e) {
       e.preventDefault();
       commit();
     });
-    tap(x, function (e) {
+    onClick(x, function (e) {
       e.preventDefault();
       saveDraft(dk, '');
       t.value = cur;
@@ -181,7 +181,7 @@ function textField(i, k, id, label, action, extra) {
   }
   return l;
 }
-function freshOf(i) {
+function latestItem(i) {
   return (
     allItems.filter(function (x) {
       return x.id === i.id;
@@ -189,12 +189,12 @@ function freshOf(i) {
   );
 }
 function addFiles(i, up) {
-  return patch('items', i.id, { files: (freshOf(i).files || []).concat(up) }, T('action.files_added'));
+  return updateDoc('items', i.id, { files: (latestItem(i).files || []).concat(up) }, T('action.files_added'));
 }
 function saveLabels(i, mine) {
   var was = labelsOf(i);
-  var cur = labelsOf(freshOf(i));
-  return patch('items', i.id, { labels: mergeList(was, mine, cur) });
+  var cur = labelsOf(latestItem(i));
+  return updateDoc('items', i.id, { labels: mergeList(was, mine, cur) });
 }
 /* each line of free text follows its own language: a line with Hebrew or Arabic letters runs right to left, one with any other letters left to right, one without letters like the page */
 function bidiP(cls, text) {

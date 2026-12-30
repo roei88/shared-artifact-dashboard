@@ -1,8 +1,8 @@
 /* ---------- writes ---------- */
-function describe(before, data) {
+function describeChanges(before, data) {
   return Object.keys(data)
     .filter(function (k) {
-      return k !== 'updatedAt' && FIELD[k];
+      return k !== 'updatedAt' && LOGGED_FIELDS[k];
     })
     .map(function (k) {
       return changeText(before, data, k);
@@ -10,7 +10,7 @@ function describe(before, data) {
     .join(' · ');
 }
 function changeText(before, data, k) {
-  var f = FIELD[k];
+  var f = LOGGED_FIELDS[k];
   var map = f[1];
   var a = before ? before[k] : undefined;
   var b = data[k];
@@ -19,16 +19,16 @@ function changeText(before, data, k) {
       return v ? T('common.yes') : T('common.no');
     }
     if (k === 'due' || k === 'targetDate') {
-      return v ? fmtDate(v) : T('common.none');
+      return v ? formatDate(v) : T('common.none');
     }
     if (k === 'release') {
-      return relName(v);
+      return releaseName(v);
     }
     if (k === 'labels') {
       return (v || []).join(', ') || '-';
     }
     if (k === 'blockedBy') {
-      return keysText(blockDocs(v)) || '-';
+      return joinKeys(blockDocs(v)) || '-';
     }
     if (k === 'files') {
       return T('count.files', { n: (v || []).length });
@@ -50,10 +50,10 @@ function logKey(col, doc) {
 }
 function logEntry(action, col, doc, details) {
   return {
-    id: 'l' + uid(),
-    project: (doc && col !== 'projects' && doc.project) || curProj,
-    at: now(),
-    who: meName(),
+    id: 'l' + newId(),
+    project: (doc && col !== 'projects' && doc.project) || currentProjectId,
+    at: nowIso(),
+    who: viewerName(),
     by: myId || '',
     col: col,
     itemId: doc ? doc.id : '',
@@ -67,7 +67,7 @@ function logEvent(action, col, doc, details) {
   logSend(logEntry(action, col, doc, details));
 }
 function logSend(e) {
-  remember('log', e.id, e, null);
+  rememberEdit('log', e.id, e, null);
   if (db && canWrite) {
     var o = Object.assign({}, e);
     delete o.id;
@@ -75,23 +75,23 @@ function logSend(e) {
       return db.collection('log').doc(e.id).set(o);
     })
       .then(function () {
-        acked('log', e.id, o);
+        markSaved('log', e.id, o);
       })
       .catch(function () {
-        step('log write failed');
+        logStep('log write failed');
       });
   }
 }
 /* entries whose change is saved: written now, and the copy outside the board gets them too */
-function tell(due) {
+function sendLogEntries(due) {
   due.forEach(logSend);
   if (due.length) {
     scheduleMirror();
   }
 }
 /* what a change says in the log waits beside it, field by field, until the database is seen to have it */
-function holdLog(col, id, ev, cur, data) {
-  var l = lsGet();
+function holdLogEntry(col, id, ev, cur, data) {
+  var l = readUnsaved();
   var e = (l[col] || {})[id];
   var parts = {};
   var vals = {};
@@ -102,23 +102,23 @@ function holdLog(col, id, ev, cur, data) {
     return k !== 'updatedAt';
   });
   var shown = ks.filter(function (k) {
-    return FIELD[k];
+    return LOGGED_FIELDS[k];
   });
   /* a move also writes the order: the log waits for the fields it names, and for the others only when it names none */
   (shown.length ? shown : ks).forEach(function (k) {
-    parts[k] = FIELD[k] ? changeText(cur, data, k) : '';
+    parts[k] = LOGGED_FIELDS[k] ? changeText(cur, data, k) : '';
     vals[k] = [cur && cur[k] !== undefined ? cur[k] : null, data[k]];
   });
   if (!ks.length) {
     return false;
   }
   (e.log = e.log || []).push({ ev: ev, parts: parts, vals: vals, done: [] });
-  lsSet(l);
+  writeUnsaved(l);
   return true;
 }
 /* the held changes that a write carried: those up to upto ('': none; none given: all). One that is no longer held was told when it was seen, and what waits now came after it.
      Worked out once per write, before any field is settled: settling takes entries away */
-function covered(e, upto) {
+function coveredEntryIds(e, upto) {
   if (!upto && upto !== '') {
     return null;
   }
@@ -129,7 +129,7 @@ function covered(e, upto) {
 }
 /* field k is now known to be in the database (saved), or will never be. ids: only these changes. Entries with nothing left to wait for go to due.
      A change whose write failed (no) and that was changed again never got there: the one after it is told from the value before both, and not at all when that is the same value */
-function settle(e, k, saved, ids, due) {
+function settleLogEntry(e, k, saved, ids, due) {
   if (!e.log) {
     return;
   }
@@ -148,10 +148,10 @@ function settle(e, k, saved, ids, due) {
     var b = {};
     var f = from;
     from = null;
-    if (!f || !v || !FIELD[k]) {
+    if (!f || !v || !LOGGED_FIELDS[k]) {
       return h.parts[k];
     }
-    if (alike(f[0], v[1])) {
+    if (isSameOrBothEmpty(f[0], v[1])) {
       return null;
     }
     a[k] = f[0];
@@ -185,7 +185,7 @@ function settle(e, k, saved, ids, due) {
   });
 }
 /* the last change waiting beside this entry now: a write that is about to go out carries those, and none made after it */
-function lastHeld(e) {
+function lastHeldEntryId(e) {
   var h = e && e.log;
   return h && h.length ? h[h.length - 1].ev.id : '';
 }
@@ -206,11 +206,11 @@ function inOrder(key, fn) {
 async function sendUpdate(col, id, data) {
   var ref = db.collection(col).doc(id);
   var ks = Object.keys(data).filter(function (k) {
-    return mergeable(k, data[k]);
+    return canMerge(k, data[k]);
   });
   if (ks.length) {
     var sn = await withTimeout(ref.get(), 15000);
-    var e = (lsGet()[col] || {})[id];
+    var e = (readUnsaved()[col] || {})[id];
     var d = {};
     if (sn.exists && e) {
       var cur = sn.data();
@@ -218,13 +218,13 @@ async function sendUpdate(col, id, data) {
         if (!(k in e.d)) {
           return;
         }
-        var v = same(cur[k], e.d[k]) || known(e, k, cur[k]) ? e.d[k] : mergeField(e, k, cur[k]);
-        if (!same(v, data[k])) {
+        var v = isSame(cur[k], e.d[k]) || isKnownValue(e, k, cur[k]) ? e.d[k] : mergeField(e, k, cur[k]);
+        if (!isSame(v, data[k])) {
           d[k] = v;
         }
       });
       if (Object.keys(d).length) {
-        remember(col, id, d, cur);
+        rememberEdit(col, id, d, cur);
         Object.assign(data, d);
       }
       readNow(col, id, cur, ks);
@@ -244,7 +244,7 @@ function saveFailed(col, id, e) {
   toast(x ? T('msg.not_saved', { why: c }) : T('msg.save_retry'), x ? 9000 : 5000);
   return c;
 }
-async function patch(col, id, data, action, opt) {
+async function updateDoc(col, id, data, action, opt) {
   if (!canWrite || !db) {
     toast(T('msg.no_connection'));
     return false;
@@ -260,13 +260,13 @@ async function patch(col, id, data, action, opt) {
   if (!quiet) {
     data.updatedAt = stampAfter(cur);
   }
-  var details = describe(cur, data);
-  remember(col, id, data, cur);
+  var details = describeChanges(cur, data);
+  rememberEdit(col, id, data, cur);
   if (col === 'items' && !('archived' in data) && !quiet) {
     sticky[id] = viewKey();
   }
   var told = !quiet && logEntry(action || T('action.updated'), col, cur, details);
-  if (told && !holdLog(col, id, told, cur, data)) {
+  if (told && !holdLogEntry(col, id, told, cur, data)) {
     logSend(told);
     told = null;
   }
@@ -281,17 +281,17 @@ async function patch(col, id, data, action, opt) {
   eggCheck(col, cur, data);
   try {
     await sent;
-    acked(col, id, data, told && told.id);
+    markSaved(col, id, data, told && told.id);
     setTimeout(function () {
-      if ((lsGet()[col] || {})[id]) {
+      if ((readUnsaved()[col] || {})[id]) {
         scheduleRefresh();
       }
     }, ACK_MS + 500);
     return true;
   } catch (e) {
-    step('update ' + col + ' ' + saveFailed(col, id, e));
+    logStep('update ' + col + ' ' + saveFailed(col, id, e));
     if (told) {
-      refused(col, id, data, told.id);
+      markRefused(col, id, data, told.id);
     }
     scheduleRefresh();
     return false;
@@ -304,10 +304,10 @@ function eggCheck(col, cur, data) {
     col === 'items' &&
     data.status &&
     data.status !== cur.status &&
-    !OPEN[data.status] &&
+    !OPEN_STATUSES[data.status] &&
     cur.release &&
     itemsOf(cur.release).every(function (x) {
-      return x.archived || x.id === cur.id || !OPEN[x.status];
+      return x.archived || x.id === cur.id || !OPEN_STATUSES[x.status];
     }) &&
     eggs.fire('complete', { group: 'release', id: cur.release, item: next })
   ) {
@@ -317,33 +317,33 @@ function eggCheck(col, cur, data) {
     return (
       k !== 'updatedAt' &&
       k !== 'rank' &&
-      !same(cur[k], data[k]) &&
+      !isSame(cur[k], data[k]) &&
       eggs.fire('change', { col: col, field: k, from: cur[k], to: data[k], item: next })
     );
   });
 }
 /* the highest number the project ever used, also by tasks that only the log remembers: numbers are not used again */
 var numFloors = {};
-function topNum(pid) {
+function highestNumber(pid) {
   var top = numFloors[pid] || 0;
-  var loc = lsGet().items || {};
-  var rx = new RegExp('^' + symOf(pid).replace(/[^A-Za-z0-9]/g, '') + '-(\\d+)');
+  var loc = readUnsaved().items || {};
+  var rx = new RegExp('^' + symbolOf(pid).replace(/[^A-Za-z0-9]/g, '') + '-(\\d+)');
   function see(n) {
     if (n > top) {
       top = n;
     }
   }
   allItems.forEach(function (x) {
-    if (projOf(x) === pid) {
+    if (projectIdOf(x) === pid) {
       see(x.num || 0);
     }
   });
   Object.keys(loc).forEach(function (k) {
-    if (loc[k].d && projOf(loc[k].d) === pid) {
+    if (loc[k].d && projectIdOf(loc[k].d) === pid) {
       see(loc[k].d.num || 0);
     }
   });
-  logs.concat(live.log || []).forEach(function (e) {
+  logs.concat(liveDocs.log || []).forEach(function (e) {
     var m = rx.exec(e.key || '');
     if (m) {
       see(+m[1]);
@@ -353,11 +353,11 @@ function topNum(pid) {
 }
 async function createItem(doc, action) {
   /* the numbers of deleted tasks are only in the log: wait for it, 4 seconds at most */
-  var pid = curProj;
-  for (var k = 0; k < 20 && !live.log && !numFloors[pid]; k++) {
+  var pid = currentProjectId;
+  for (var k = 0; k < 20 && !liveDocs.log && !numFloors[pid]; k++) {
     await sleep(200);
   }
-  var maxNum = topNum(pid);
+  var maxNum = highestNumber(pid);
   numFloors[pid] = maxNum + 1;
   doc = Object.assign(
     {
@@ -368,7 +368,7 @@ async function createItem(doc, action) {
       pkg: 'general',
       status: 'new',
       owner: 'none',
-      release: selRel === NOREL ? '' : selRel,
+      release: selectedRelease === NO_RELEASE ? '' : selectedRelease,
       labels: [],
       reporters: 1,
       archived: false,
@@ -380,21 +380,26 @@ async function createItem(doc, action) {
       due: '',
       desc: '',
       by: myId || '',
-      createdBy: meName(),
-      createdAt: now(),
-      updatedAt: now(),
+      createdBy: viewerName(),
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
     },
     doc,
   );
   /* the id is chosen here, so a second try after a lost answer writes the same document again */
-  var id = 'i' + uid();
+  var id = 'i' + newId();
   await retry(function () {
     return db.collection('items').doc(id).set(doc);
   });
   doc.id = id;
-  remember('items', doc.id, doc, null);
-  acked('items', doc.id, doc);
-  logEvent(action || T('action.created'), 'items', doc, TYPE[doc.type] + ' · ' + relName(doc.release || NOREL));
+  rememberEdit('items', doc.id, doc, null);
+  markSaved('items', doc.id, doc);
+  logEvent(
+    action || T('action.created'),
+    'items',
+    doc,
+    TYPE_LABELS[doc.type] + ' · ' + releaseName(doc.release || NO_RELEASE),
+  );
   if (!action) {
     eggs.fire('create', { col: 'items', item: doc });
   }

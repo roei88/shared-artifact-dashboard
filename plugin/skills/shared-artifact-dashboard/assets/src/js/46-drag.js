@@ -12,7 +12,7 @@ function dropCard(id, from, to, ids) {
     by[x.id] = x;
   });
   if (from !== to) {
-    data.status = ST_OF[to];
+    data.status = STATUS_OF_COLUMN[to];
   }
   if (sortBy === 'manual') {
     var k = ids.indexOf(id);
@@ -25,7 +25,7 @@ function dropCard(id, from, to, ids) {
       var base = rankOf(by[ids[0]]);
       ids.forEach(function (x, j) {
         if (x !== id && by[x] && rankOf(by[x]) !== base + j) {
-          patch('items', x, { rank: base + j }, '', { quiet: true });
+          updateDoc('items', x, { rank: base + j }, '', { quiet: true });
         }
       });
       r = base + k;
@@ -47,9 +47,9 @@ function dropCard(id, from, to, ids) {
     }
   }
   if (data.status) {
-    patch('items', id, data, T('action.moved'));
+    updateDoc('items', id, data, T('action.moved'));
   } else if ('rank' in data) {
-    patch('items', id, data, '', { quiet: true });
+    updateDoc('items', id, data, '', { quiet: true });
   } else {
     renderItems();
   }
@@ -57,7 +57,7 @@ function dropCard(id, from, to, ids) {
 function attachSorts(board) {
   var man = sortBy === 'manual';
   Array.prototype.forEach.call(board.querySelectorAll('.col-b'), function (b) {
-    sorts.push(
+    sortables.push(
       window.Sortable.create(b, {
         group: 'cols',
         sort: man,
@@ -98,20 +98,20 @@ function attachSorts(board) {
   });
 }
 function renderItems() {
-  if (editing() || dragging) {
+  if (isTypingInTasks() || dragging) {
     pendingRender = true;
     return;
   }
   pendingRender = false;
   var box = $('items');
   var place = keepPlace(box);
-  dropSorts();
+  removeSortables();
   box.textContent = '';
   box.classList.toggle('is-board', view === 'board'); /* search keeps the chosen view (columns stay columns) */
-  var list = items.filter(inFilter).sort(SORTS[sortBy] || SORTS.manual);
+  var list = items.filter(passesFilters).sort(SORTS[sortBy] || SORTS.manual);
   if (view === 'board') {
     var board = el('div', 'board');
-    COLS.forEach(function (col) {
+    COLUMNS.forEach(function (col) {
       var its = list.filter(function (i) {
         return col[2].indexOf(i.status) >= 0;
       });
@@ -123,7 +123,7 @@ function renderItems() {
       var body = el('div', 'col-b');
       body.dataset.col = col[0];
       its.forEach(function (i) {
-        var cd = itemCard(i);
+        var cd = createCard(i);
         cd.classList.add('mini');
         body.appendChild(cd);
       });
@@ -134,7 +134,7 @@ function renderItems() {
       board.appendChild(c);
     });
     box.appendChild(board);
-    backToPlace(box, place);
+    restorePlace(box, place);
     renderCounts();
     if (window.Sortable) {
       attachSorts(board);
@@ -149,7 +149,7 @@ function renderItems() {
         })
         .catch(function () {
           sortableLoaded = false;
-          step('sortable load failed');
+          logStep('sortable load failed');
           box.onpointermove = function (e) {
             if (!window.Sortable && e.buttons && e.pointerType === 'mouse' && e.target.closest('.mini .title-row')) {
               toast(T('msg.no_drag'));
@@ -170,10 +170,10 @@ function renderItems() {
   } else {
     var l = el('div', 'list');
     list.forEach(function (i) {
-      l.appendChild(itemCard(i));
+      l.appendChild(createCard(i));
     });
     box.appendChild(l);
-    backToPlace(box, place);
+    restorePlace(box, place);
   }
   renderCounts();
 }
@@ -186,7 +186,7 @@ function renderLog() {
   });
   var whos = {};
   all.forEach(function (e) {
-    var w = whoOf(e);
+    var w = authorOf(e);
     whos[w] = (whos[w] || 0) + 1;
   });
   var wf = $('logwho');
@@ -200,7 +200,7 @@ function renderLog() {
     .forEach(function (p) {
       var bt = el('button', 'opt', p[1]);
       bt.setAttribute('aria-pressed', logWho === p[0] ? 'true' : 'false');
-      tap(bt, function () {
+      onClick(bt, function () {
         logWho = p[0];
         renderLog();
       });
@@ -208,7 +208,7 @@ function renderLog() {
     });
   var list = logWho
     ? all.filter(function (e) {
-        return whoOf(e) === logWho;
+        return authorOf(e) === logWho;
       })
     : all;
   $('log-count').textContent = all.length || '';
@@ -220,15 +220,15 @@ function renderLog() {
     var row = el('div', 'log-row' + (e.key && e.col === 'items' ? ' link' : ''));
     if (e.key && e.col === 'items') {
       row.title = T('log.show', { key: e.key });
-      tap(row, function () {
+      onClick(row, function () {
         query = $('q').value = e.key;
         setTab('tasks');
         renderItems();
       });
     }
-    row.appendChild(el('span', 'log-at', fmt(e.at)));
+    row.appendChild(el('span', 'log-at', formatTime(e.at)));
     var txt = el('span', 'log-txt');
-    txt.appendChild(el('b', null, whoOf(e) + ' · ' + e.action + ' '));
+    txt.appendChild(el('b', null, authorOf(e) + ' · ' + e.action + ' '));
     if (e.key || e.title) {
       txt.appendChild(document.createTextNode((e.key ? e.key + ' ' : '') + (e.title ? '"' + e.title + '"' : '')));
     }

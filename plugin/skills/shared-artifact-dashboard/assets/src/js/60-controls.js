@@ -7,22 +7,22 @@ try {
 filter = view === 'board' ? 'all' : 'open';
 $('items').addEventListener('focusout', function () {
   setTimeout(function () {
-    if (pendingRender && !editing()) {
+    if (pendingRender && !isTypingInTasks()) {
       renderItems();
     }
   }, 60);
 });
 $('inbox').addEventListener('focusout', function () {
   setTimeout(function () {
-    if (pendingPanel.inbox && !editingIn('inbox')) {
+    if (pendingPanel.inbox && !isTypingIn('inbox')) {
       renderInbox();
     }
   }, 60);
 });
 $('relpanel').addEventListener('focusout', function () {
   setTimeout(function () {
-    if (pendingPanel.relpanel && !editingIn('relpanel')) {
-      renderRelPanel();
+    if (pendingPanel.relpanel && !isTypingIn('relpanel')) {
+      renderReleasePanel();
     }
   }, 60);
 });
@@ -33,7 +33,7 @@ $('relpanel').addEventListener('focusout', function () {
     saveDraft(id, e.value);
   });
 });
-tap($('tab-side'), function () {
+onClick($('tab-side'), function () {
   setTab('side');
 });
 $('keep-on').checked = keepOn();
@@ -56,22 +56,22 @@ $('keep-on').addEventListener('change', function () {
       eggs.stop();
     }
   });
-  tap(b, function () {
+  onClick(b, function () {
     eggs.run((EGG_RULES[0] || {}).id);
   });
 })();
-tap($('tt-items'), function () {
+onClick($('tt-items'), function () {
   setTasksTab('items');
 });
-tap($('tt-inbox'), function () {
+onClick($('tt-inbox'), function () {
   setTasksTab('inbox');
 });
 setTasksTab('items');
-tap($('tab-tasks'), function () {
+onClick($('tab-tasks'), function () {
   setTab('tasks');
 });
 ['log', 'tools', 'diag'].forEach(function (k) {
-  tap($('tt-' + k), function () {
+  onClick($('tt-' + k), function () {
     setTasksTab(k);
     if (k === 'tools') {
       openBackups();
@@ -84,11 +84,11 @@ tap($('tab-tasks'), function () {
 })();
 $('agent-text').textContent = agentText();
 $('agent-db-text').textContent = agentDbText();
-fillSelect($('f-type'), TYPE, 'task');
-fillSelect($('f-sev'), SEV, 3);
-fillSelect($('f-pkg'), PKG, 'general');
-fillSelect($('f-source'), SRC, 'other');
-fillSelect($('f-owner'), OWN, 'none');
+fillSelect($('f-type'), TYPE_LABELS, 'task');
+fillSelect($('f-sev'), SEVERITY_LABELS, 3);
+fillSelect($('f-pkg'), PACKAGE_LABELS, 'general');
+fillSelect($('f-source'), SOURCE_LABELS, 'other');
+fillSelect($('f-owner'), OWNER_LABELS, 'none');
 fillSelect(
   $('sort'),
   {
@@ -101,12 +101,12 @@ fillSelect(
   },
   sortBy,
 );
-fillSelect($('me'), ME, meKey());
+fillSelect($('me'), VIEWER_LABELS, viewerKey());
 $('me').addEventListener('change', function () {
   saveSetting('me', this.value);
   renderInbox();
 });
-fillSelect($('flt-type'), Object.assign({ '': T('filter.all') }, TYPE), '');
+fillSelect($('flt-type'), Object.assign({ '': T('filter.all') }, TYPE_LABELS), '');
 fillSelect(
   $('flt-st'),
   {
@@ -169,19 +169,19 @@ fillSelect(
   b.className = 'pp-btn';
   b.setAttribute('aria-haspopup', 'menu');
   b.setAttribute('aria-expanded', 'false');
-  tap(b, function (e) {
+  onClick(b, function (e) {
     e.stopPropagation();
-    togglePP();
+    toggleProjectMenu();
   });
   w.appendChild(b);
   pane.appendChild(w);
 })();
-function renderProjPick() {
+function renderProjectButton() {
   var b = $('pp-btn');
   if (!b) {
     return;
   }
-  var P = curP();
+  var P = currentProject();
   b.textContent = '';
   var im = document.createElement('img');
   im.src = iconOf(P);
@@ -192,7 +192,7 @@ function renderProjPick() {
   b.title = T('project.pick_tip', { name: P.name, symbol: P.symbol });
   b.setAttribute('aria-label', T('project.pick_label', { name: P.name, symbol: P.symbol }));
 }
-function closePP() {
+function closeProjectMenu() {
   var m = $('pp-menu');
   if (m) {
     m.remove();
@@ -202,7 +202,7 @@ function closePP() {
     b.setAttribute('aria-expanded', 'false');
   }
 }
-function placePP() {
+function placeProjectMenu() {
   var m = $('pp-menu');
   var b = $('pp-btn');
   if (!m || !b) {
@@ -211,22 +211,22 @@ function placePP() {
   var rc = b.getBoundingClientRect();
   m.style.top = Math.round(rc.bottom + 4) + 'px';
   m.style.insetInline =
-    'auto ' + Math.max(8, Math.min(Math.round(sideOf(rc, 1)), innerWidth - m.offsetWidth - 8)) + 'px';
+    'auto ' + Math.max(8, Math.min(Math.round(distanceFromSide(rc, 1)), innerWidth - m.offsetWidth - 8)) + 'px';
 }
-function togglePP() {
+function toggleProjectMenu() {
   if ($('pp-menu')) {
-    closePP();
+    closeProjectMenu();
     return;
   }
-  closeVerMenu();
+  closeReleaseMenu();
   var m = el('div', 'vb-menu pp-menu');
   m.id = 'pp-menu';
   m.setAttribute('role', 'menu');
   m.setAttribute('aria-label', T('project.all'));
-  projList().forEach(function (q) {
-    var it = el('button', 'rel pp-it' + (q.id === curProj ? ' on' : ''));
+  listProjects().forEach(function (q) {
+    var it = el('button', 'rel pp-it' + (q.id === currentProjectId ? ' on' : ''));
     it.setAttribute('role', 'menuitemradio');
-    it.setAttribute('aria-checked', q.id === curProj ? 'true' : 'false');
+    it.setAttribute('aria-checked', q.id === currentProjectId ? 'true' : 'false');
     var im = document.createElement('img');
     im.src = iconOf(q);
     im.alt = '';
@@ -240,33 +240,33 @@ function togglePP() {
           ' · ' +
           T('count.tasks', {
             n: allItems.filter(function (x) {
-              return projOf(x) === q.id && !x.archived;
+              return projectIdOf(x) === q.id && !x.archived;
             }).length,
           }),
       ),
     );
-    tap(it, function () {
-      closePP();
-      setProj(q.id);
+    onClick(it, function () {
+      closeProjectMenu();
+      switchProject(q.id);
     });
     m.appendChild(it);
   });
   var ad = el('button', 'rel add', T('project.add'));
   ad.setAttribute('role', 'menuitem');
-  tap(ad, function () {
-    closePP();
-    projForm(null);
+  onClick(ad, function () {
+    closeProjectMenu();
+    openProjectForm(null);
   });
   m.appendChild(ad);
-  var ed = el('button', 'rel pp-edit', T('project.edit_name', { name: curP().name }));
+  var ed = el('button', 'rel pp-edit', T('project.edit_name', { name: currentProject().name }));
   ed.setAttribute('role', 'menuitem');
-  tap(ed, function () {
-    closePP();
-    projForm(curP());
+  onClick(ed, function () {
+    closeProjectMenu();
+    openProjectForm(currentProject());
   });
   m.appendChild(ed);
   document.body.appendChild(m);
-  placePP();
+  placeProjectMenu();
   $('pp-btn').setAttribute('aria-expanded', 'true');
   var f = m.querySelector('.rel.on') || m.firstChild;
   if (f) {
@@ -276,7 +276,7 @@ function togglePP() {
 document.addEventListener('click', function (e) {
   var m = $('pp-menu');
   if (m && !m.contains(e.target) && !(e.target.closest && e.target.closest('#pp-btn'))) {
-    closePP();
+    closeProjectMenu();
   }
 });
 document.addEventListener('keydown', function (e) {
@@ -285,27 +285,27 @@ document.addEventListener('keydown', function (e) {
     return;
   }
   if (e.key === 'Escape') {
-    closePP();
+    closeProjectMenu();
     var b = $('pp-btn');
     if (b) {
       b.focus();
     }
     return;
   }
-  arrows(m, e);
+  moveWithArrows(m, e);
 });
-window.addEventListener('resize', placePP);
-function setProj(id) {
-  if (id === curProj) {
+window.addEventListener('resize', placeProjectMenu);
+function switchProject(id) {
+  if (id === currentProjectId) {
     return;
   }
-  curProj = id;
+  currentProjectId = id;
   saveSetting('proj', id);
-  selRel = '';
+  selectedRelease = '';
   newRel = null;
   typeFilter = '';
   special = '';
-  xf = { own: '', sev: '', pkg: '', src: '' };
+  extraFilters = { own: '', sev: '', pkg: '', src: '' };
   query = '';
   var qq = $('q');
   if (qq) {
@@ -316,7 +316,7 @@ function setProj(id) {
     cb.hidden = true;
   }
   refresh();
-  toast(T('project.switched', { name: curP().name }));
+  toast(T('project.switched', { name: currentProject().name }));
 }
 function shrinkIcon(file) {
   return new Promise(function (res, rej) {
@@ -346,7 +346,7 @@ function shrinkIcon(file) {
     fr.readAsDataURL(file);
   });
 }
-function projForm(q) {
+function openProjectForm(q) {
   var old = $('pp-form');
   if (old) {
     old.remove();
@@ -402,13 +402,14 @@ function projForm(q) {
   fi.accept = 'image/*';
   var icon = q ? q.icon || '' : '';
   var clr = el('button', null, T('project.icon_remove'));
-  tap(clr, function () {
+  onClick(clr, function () {
     icon = '';
     fi.value = '';
     prev();
   });
   function prev() {
-    pv.src = icon || (q && q.id === PROJ0.id && LOGO0 ? LOGO0 : genIcon({ symbol: sy.value || '?' }));
+    pv.src =
+      icon || (q && q.id === MAIN_PROJECT.id && defaultLogo ? defaultLogo : genIcon({ symbol: sy.value || '?' }));
     clr.hidden = !icon;
   }
   fi.addEventListener('change', function () {
@@ -449,8 +450,8 @@ function projForm(q) {
       b.focus();
     }
   }
-  tap(cn, close);
-  tap(back, function (e) {
+  onClick(cn, close);
+  onClick(back, function (e) {
     if (e.target === back) {
       close();
     }
@@ -482,7 +483,7 @@ function projForm(q) {
         return;
       }
       if (
-        projList().some(function (x) {
+        listProjects().some(function (x) {
           return x.symbol === sym || x.id === sym.toLowerCase();
         })
       ) {
@@ -496,8 +497,8 @@ function projForm(q) {
       name: name,
       symbol: sym,
       icon: icon,
-      createdAt: (q && q.createdAt) || now(),
-      updatedAt: now(),
+      createdAt: (q && q.createdAt) || nowIso(),
+      updatedAt: nowIso(),
       by: myId || '',
     };
     ok.disabled = true;
@@ -530,17 +531,17 @@ function projForm(q) {
       msg.textContent = T('project.save_failed');
       return;
     }
-    remember('projects', id, o, q || null);
-    acked('projects', id, o);
+    rememberEdit('projects', id, o, q || null);
+    markSaved('projects', id, o);
     close();
     if (isNew) {
-      curProj = id;
+      currentProjectId = id;
       saveSetting('proj', id);
-      selRel = '';
+      selectedRelease = '';
       newRel = null;
       typeFilter = '';
       special = '';
-      xf = { own: '', sev: '', pkg: '', src: '' };
+      extraFilters = { own: '', sev: '', pkg: '', src: '' };
       query = '';
       $('q').value = '';
     }
@@ -567,13 +568,13 @@ $('flt-st').addEventListener('change', function () {
   special = '';
   renderAll();
 });
-fillSelect($('flt-own'), Object.assign({ '': T('filter.all') }, OWN), '');
-fillSelect($('flt-sev'), Object.assign({ '': T('filter.all') }, SEV), '');
-fillSelect($('flt-pkg'), Object.assign({ '': T('filter.all') }, PKG), '');
-fillSelect($('flt-src'), Object.assign({ '': T('filter.all') }, SRC), '');
+fillSelect($('flt-own'), Object.assign({ '': T('filter.all') }, OWNER_LABELS), '');
+fillSelect($('flt-sev'), Object.assign({ '': T('filter.all') }, SEVERITY_LABELS), '');
+fillSelect($('flt-pkg'), Object.assign({ '': T('filter.all') }, PACKAGE_LABELS), '');
+fillSelect($('flt-src'), Object.assign({ '': T('filter.all') }, SOURCE_LABELS), '');
 ['own', 'sev', 'pkg', 'src'].forEach(function (k) {
   $('flt-' + k).addEventListener('change', function () {
-    xf[k] = this.value;
+    extraFilters[k] = this.value;
     renderAll();
   });
 });
@@ -587,16 +588,16 @@ fillSelect($('flt-src'), Object.assign({ '': T('filter.all') }, SRC), '');
   b.setAttribute('aria-controls', 'fbar');
   b.append(el('span', 'flt-ico'));
   $('q').after(b);
-  tap(b, function () {
+  onClick(b, function () {
     var o = document.querySelector('.thead').classList.toggle('flt-open');
     b.setAttribute('aria-expanded', o);
   });
 })();
-tap($('flt-clear'), function () {
+onClick($('flt-clear'), function () {
   typeFilter = '';
   special = '';
-  xf = { own: '', sev: '', pkg: '', src: '' };
-  filter = defFilter();
+  extraFilters = { own: '', sev: '', pkg: '', src: '' };
+  filter = defaultFilter();
   renderAll();
 });
 $('sort').addEventListener('change', function () {
@@ -611,7 +612,7 @@ $('q').addEventListener('input', function () {
   setTasksTab('items');
   renderItems();
 });
-tap($('btn-create'), function () {
+onClick($('btn-create'), function () {
   var b = $('createbox');
   b.hidden = !b.hidden;
   if (!b.hidden) {
@@ -621,12 +622,12 @@ tap($('btn-create'), function () {
     if (pn) {
       pn.scrollTo({ top: 0 });
     }
-    fillSelect($('f-rel'), relMap(), newTaskRel());
+    fillSelect($('f-rel'), releaseChoices(), releaseForNewTask());
     $('f-result').textContent = '';
     $('f-title').focus();
   }
 });
-tap($('f-cancel'), function () {
+onClick($('f-cancel'), function () {
   $('createbox').hidden = true;
 });
 $('f-type').addEventListener('change', function () {
@@ -638,7 +639,7 @@ $('f-type').addEventListener('change', function () {
   ['copy-agent', 'copy-ok', 'agent-text', agentText],
   ['copy-agent-db', 'copy-db-ok', 'agent-db-text', agentDbText],
 ].forEach(function (c) {
-  tap($(c[0]), function () {
+  onClick($(c[0]), function () {
     var ok = $(c[1]);
     function sel() {
       try {
@@ -655,25 +656,25 @@ $('f-type').addEventListener('change', function () {
     }
   });
 });
-tap($('xp-copy'), copyAll);
-tap($('xp-md'), function () {
-  saveFile(symOf(curProj).toLowerCase() + '-board_' + stamp() + '.md', exportMd(), 'xp-msg');
+onClick($('xp-copy'), copyAll);
+onClick($('xp-md'), function () {
+  saveFile(symbolOf(currentProjectId).toLowerCase() + '-board_' + timestampForFile() + '.md', exportMd(), 'xp-msg');
 });
-tap($('xp-txt'), function () {
-  saveFile(symOf(curProj).toLowerCase() + '-board_' + stamp() + '.txt', exportTxt(), 'xp-msg');
+onClick($('xp-txt'), function () {
+  saveFile(symbolOf(currentProjectId).toLowerCase() + '-board_' + timestampForFile() + '.txt', exportTxt(), 'xp-msg');
 });
-tap($('xp-pdf'), exportPdf);
-tap($('bk2-now'), async function () {
+onClick($('xp-pdf'), exportPdf);
+onClick($('bk2-now'), async function () {
   var b = this;
   b.disabled = true;
-  bkMsg(T('backup.saving'));
+  backupMessage(T('backup.saving'));
   try {
     await makeBackup('manual');
     await pruneBackups();
     renderBackups();
-    bkMsg(T('backup.saved'));
+    backupMessage(T('backup.saved'));
   } catch (e) {
-    bkMsg(T('backup.failed', { why: (e && e.message) || (e && e.code) || T('common.error') }));
+    backupMessage(T('backup.failed', { why: (e && e.message) || (e && e.code) || T('common.error') }));
   }
   b.disabled = false;
 });
@@ -686,44 +687,48 @@ $('bk2-file').addEventListener('change', function () {
   f.text()
     .then(function (t) {
       var d = cleanBackup(JSON.parse(t));
-      bkOpen = null;
+      backupOpen = null;
       renderBackups();
       renderDiff(d, d.at);
-      bkMsg('');
+      backupMessage('');
     })
     .catch(function (e) {
-      bkMsg(T('backup.unreadable', { why: (e && e.message) || T('common.error') }));
+      backupMessage(T('backup.unreadable', { why: (e && e.message) || T('common.error') }));
     })
     .then(function () {
       inp.value = '';
     });
 });
-tap($('bk-json'), function () {
-  var full = allFresh();
-  saveFile('board-backup_' + stamp() + '.json', backupJson(), 'bk-msg').then(function () {
+onClick($('bk-json'), function () {
+  var full = isAllConfirmed();
+  saveFile('board-backup_' + timestampForFile() + '.json', backupJson(), 'bk-msg').then(function () {
     if (!full) {
       $('bk-msg').textContent += ' · ' + T('load.not_confirmed');
     }
   });
 });
-tap($('bk-csv'), function () {
-  saveFile(symOf(curProj).toLowerCase() + '-board-items_' + stamp() + '.csv', backupCsv(), 'bk-msg');
+onClick($('bk-csv'), function () {
+  saveFile(
+    symbolOf(currentProjectId).toLowerCase() + '-board-items_' + timestampForFile() + '.csv',
+    backupCsv(),
+    'bk-msg',
+  );
 });
 /* texts that could not be saved because their task was deleted: a line each, until the task comes back or the person throws the text away */
-var asideSig = '';
-var asideBox = el('div', 'aside-box');
-asideBox.id = 'aside';
-asideBox.hidden = true;
-$('items').before(asideBox);
+var keptTextSignature = '';
+var keptTextBox = el('div', 'aside-box');
+keptTextBox.id = 'aside';
+keptTextBox.hidden = true;
+$('items').before(keptTextBox);
 function renderAside() {
-  var L = asideList();
+  var L = keptTextList();
   var sig = JSON.stringify(L);
-  if (sig === asideSig) {
+  if (sig === keptTextSignature) {
     return;
   }
-  asideSig = sig;
-  asideBox.hidden = !L.length;
-  asideBox.textContent = '';
+  keptTextSignature = sig;
+  keptTextBox.hidden = !L.length;
+  keptTextBox.textContent = '';
   L.forEach(function (a) {
     var r = el('div', 'aside-row');
     var c = el('button', 'aside-copy', T('aside.copy'));
@@ -747,7 +752,7 @@ function renderAside() {
     r.appendChild(el('span', null, T('aside.gone', { name: a.title })));
     r.appendChild(c);
     r.appendChild(d);
-    tap(c, function () {
+    onClick(c, function () {
       try {
         navigator.clipboard.writeText(all).then(function () {
           toast(T('common.copied'));
@@ -756,21 +761,21 @@ function renderAside() {
         byHand();
       }
     });
-    tap(d, async function () {
-      asideAsked[a.key] = 1;
+    onClick(d, async function () {
+      keptTextAsked[a.key] = 1;
       var yes = await confirmBox({
         title: T('aside.delete_title'),
         text: T('aside.delete_text'),
         ok: T('common.delete_yes'),
         danger: true,
       });
-      delete asideAsked[a.key];
+      delete keptTextAsked[a.key];
       if (yes) {
-        asideDrop(a.key);
+        keptTextDrop(a.key);
       }
       refresh();
     });
-    asideBox.appendChild(r);
+    keptTextBox.appendChild(r);
   });
 }
 var pending = [];
@@ -833,7 +838,7 @@ $('addform').addEventListener('submit', async function (e) {
           return s.trim();
         })
         .filter(Boolean),
-      release: rel === NOREL ? '' : rel,
+      release: rel === NO_RELEASE ? '' : rel,
       files: files,
     });
     saveDraft('f-title', '');
@@ -842,11 +847,11 @@ $('addform').addEventListener('submit', async function (e) {
     pending = [];
     $('f-files-n').textContent = '';
     $('f-rep').value = 1;
-    fillSelect($('f-type'), TYPE, 'task');
+    fillSelect($('f-type'), TYPE_LABELS, 'task');
     $('createbox').hidden = true;
     query = '';
     $('q').value = '';
-    selRel = rel;
+    selectedRelease = rel;
     if (filter !== 'open' && filter !== 'all') {
       filter = 'open';
     }

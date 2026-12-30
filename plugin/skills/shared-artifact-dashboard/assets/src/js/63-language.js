@@ -1,7 +1,7 @@
 /* ---------- the language of this viewer ----------
      The texts are chosen while the page loads, so another language loads it again, at the same place */
-function setLang(v) {
-  if (v === LANGUAGES[LG][0]) {
+function setLanguage(v) {
+  if (v === LANGUAGES[languageIndex][0]) {
     return;
   }
   saveSetting('lang', v);
@@ -19,7 +19,7 @@ function setLang(v) {
   location.reload();
 }
 /* the languages as they are listed: the ones from left to right together, then the ones from right to left, whichever is the board's own */
-function langList() {
+function languagesByDirection() {
   var by = function (d) {
     return LANGUAGES.filter(function (l) {
       return l[2] === d;
@@ -37,7 +37,7 @@ function langList() {
   var wide = matchMedia('(min-width:1180px)');
   b.id = 'lang-btn';
   b.append(el('span', 'set-ico lang-ico'));
-  b.title = T('settings.lang') + ': ' + LANGUAGES[LG][1];
+  b.title = T('settings.lang') + ': ' + LANGUAGES[languageIndex][1];
   b.setAttribute('aria-label', b.title);
   b.setAttribute('aria-haspopup', 'menu');
   b.setAttribute('aria-expanded', 'false');
@@ -55,8 +55,9 @@ function langList() {
       return;
     }
     var rc = b.getBoundingClientRect();
-    drop(m, rc);
-    m.style.insetInlineEnd = Math.max(8, Math.min(Math.round(sideOf(rc, 1)), innerWidth - m.offsetWidth - 8)) + 'px';
+    placePanel(m, rc);
+    m.style.insetInlineEnd =
+      Math.max(8, Math.min(Math.round(distanceFromSide(rc, 1)), innerWidth - m.offsetWidth - 8)) + 'px';
   }
   function close() {
     var m = $('lang-menu');
@@ -66,24 +67,24 @@ function langList() {
     }
   }
   function open() {
-    closeVerMenu();
-    closePP();
+    closeReleaseMenu();
+    closeProjectMenu();
     var m = el('div', 'vb-menu lang-menu');
     m.id = 'lang-menu';
     m.setAttribute('role', 'menu');
     m.setAttribute('aria-label', T('settings.lang'));
-    langList().forEach(function (l) {
-      var me = l === LANGUAGES[LG];
+    languagesByDirection().forEach(function (l) {
+      var me = l === LANGUAGES[languageIndex];
       var o = el('button', 'rel' + (me ? ' on' : ''), l[1]);
       o.lang = l[0];
       o.dir = l[2];
       o.dataset.v = l[0];
       o.setAttribute('role', 'menuitemradio');
       o.setAttribute('aria-checked', me ? 'true' : 'false');
-      tap(o, function () {
+      onClick(o, function () {
         close();
         b.focus();
-        setLang(l[0]);
+        setLanguage(l[0]);
       });
       m.append(o);
     });
@@ -92,7 +93,7 @@ function langList() {
     b.setAttribute('aria-expanded', 'true');
     m.querySelector('.on').focus();
   }
-  tap(b, function () {
+  onClick(b, function () {
     if ($('lang-menu')) {
       close();
     } else {
@@ -117,7 +118,7 @@ function langList() {
     } else if (e.key === 'Tab') {
       close();
     } else {
-      arrows(m, e);
+      moveWithArrows(m, e);
     }
   });
   window.addEventListener('resize', put);

@@ -23,7 +23,7 @@ function docEnd(p) {
   return arr && arr.length ? arr[arr.length - 1].endIndex : 0;
 }
 function scheduleMirror() {
-  if (!mcpApi || !MIRROR_DOC || curProj !== PROJ0.id) {
+  if (!mcpApi || !MIRROR_DOC || currentProjectId !== MAIN_PROJECT.id) {
     return;
   }
   clearTimeout(mirrorTimer);
@@ -34,7 +34,7 @@ async function mirrorNow() {
   if (!mcpApi) {
     return;
   }
-  if (mirrorBusy || curProj !== PROJ0.id || !allFresh()) {
+  if (mirrorBusy || currentProjectId !== MAIN_PROJECT.id || !isAllConfirmed()) {
     clearTimeout(mirrorTimer);
     mirrorTimer = setTimeout(mirrorNow, 6000);
     return;
@@ -62,17 +62,17 @@ async function mirrorNow() {
     });
     await mcpApi.callTool('Google Docs', 'update_doc', { documentId: MIRROR_DOC, requests: reqs });
     saveSetting('mirror_sig', sig);
-    step('mirror ok (' + text.length + ' chars)');
-    setSync(T('sync.mirrored', { state: live.items ? T('sync.connected') : T('sync.copy') }));
+    logStep('mirror ok (' + text.length + ' chars)');
+    showSyncState(T('sync.mirrored', { state: liveDocs.items ? T('sync.connected') : T('sync.copy') }));
   } catch (e) {
-    step('mirror ' + ((e && e.code) || 'error') + (e && e.message ? ': ' + String(e.message).slice(0, 80) : ''));
+    logStep('mirror ' + ((e && e.code) || 'error') + (e && e.message ? ': ' + String(e.message).slice(0, 80) : ''));
   }
   mirrorBusy = false;
 }
 function startMirror() {
   window.claude.use('mcp').then(function (m) {
     mcpApi = m;
-    step('use mcp: ' + (m ? 'ok' : 'null'));
+    logStep('use mcp: ' + (m ? 'ok' : 'null'));
     scheduleMirror();
   });
 }

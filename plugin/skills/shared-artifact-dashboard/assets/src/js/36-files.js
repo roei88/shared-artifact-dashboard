@@ -28,7 +28,7 @@ function fileType(f) {
   return f.type || 'application/octet-stream';
 }
 /* a photo from a phone can hold the place and the device: drawing it again leaves only the picture, the right way up */
-async function clean(f) {
+async function removePhotoDetails(f) {
   if (fileType(f) !== 'image/jpeg') {
     return f;
   }
@@ -72,7 +72,7 @@ async function uploadAll(fileList, failed) {
       continue;
     }
     try {
-      var r = await assets.upload(await clean(f), { type: fileType(f) });
+      var r = await assets.upload(await removePhotoDetails(f), { type: fileType(f) });
       out.push((f.up = { id: r.id, name: f.name, type: r.contentType }));
     } catch (e) {
       var why;
@@ -88,10 +88,10 @@ async function uploadAll(fileList, failed) {
 }
 /* files: inside claude.ai a link that opens a new tab is blocked ("this link cannot be opened here"),
      so images open in an in-page viewer and other files download through the downloads capability */
-function isImg(f) {
+function isImage(f) {
   return /^image\//.test(f.type || '');
 }
-function isVid(f) {
+function isVideo(f) {
   return /^video\//.test(f.type || '');
 }
 var blobProbed = {};
@@ -100,25 +100,25 @@ var assetUrl = {};
 function blobUrl(id) {
   return assetUrl[id] || '/_blob/' + encodeURIComponent(id).replace(/\./g, '');
 }
-function askStorage(e) {
+function requestFileAccess(e) {
   if (e) {
     e.preventDefault();
     e.stopPropagation();
   }
   if (!document.requestStorageAccess) {
-    step('storage access: not supported');
+    logStep('storage access: not supported');
     return;
   }
   document.requestStorageAccess().then(
     function () {
-      step('storage access granted');
+      logStep('storage access granted');
       blobProbed = {};
       blobProbeN = 0;
       renderAll();
       toast(T('files.retrying'));
     },
     function (er) {
-      step('storage access refused: ' + ((er && er.name) || '') + ' ' + ((er && er.message) || '').slice(0, 80));
+      logStep('storage access refused: ' + ((er && er.name) || '') + ' ' + ((er && er.message) || '').slice(0, 80));
       toast(T('files.denied'));
     },
   );
@@ -130,10 +130,10 @@ function mediaFailed(node, f, kind) {
     ph.appendChild(el('span', 'fbroken-act', T('files.tap')));
     ph.setAttribute('role', 'button');
     ph.tabIndex = 0;
-    tap(ph, askStorage);
+    onClick(ph, requestFileAccess);
     ph.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
-        askStorage(e);
+        requestFileAccess(e);
       }
     });
   }
@@ -147,18 +147,18 @@ function mediaFailed(node, f, kind) {
   if (++blobProbeN > 3) {
     return;
   }
-  step('media failed ' + kind + ' ' + f.id.slice(0, 8) + ' (' + (f.type || '?') + ')');
+  logStep('media failed ' + kind + ' ' + f.id.slice(0, 8) + ' (' + (f.type || '?') + ')');
   try {
     fetch(blobUrl(f.id), { method: 'GET', cache: 'no-store' }).then(
       function (r) {
-        step('blob probe ' + f.id.slice(0, 8) + ': http ' + r.status + ' ' + (r.headers.get('content-type') || ''));
+        logStep('blob probe ' + f.id.slice(0, 8) + ': http ' + r.status + ' ' + (r.headers.get('content-type') || ''));
       },
       function (e) {
-        step('blob probe ' + f.id.slice(0, 8) + ': network error ' + ((e && e.message) || ''));
+        logStep('blob probe ' + f.id.slice(0, 8) + ': network error ' + ((e && e.message) || ''));
       },
     );
   } catch (e) {
-    step('blob probe throw');
+    logStep('blob probe throw');
   }
 }
 function fileTitle(f) {
@@ -188,10 +188,10 @@ async function downloadFile(f) {
 function renderFiles(files) {
   var box = el('div', 'files');
   var list = files || [];
-  var imgs = list.filter(isImg);
+  var imgs = list.filter(isImage);
   list.forEach(function (f) {
-    var b = el('button', isImg(f) ? 'fimg' : 'ffile');
-    if (isImg(f)) {
+    var b = el('button', isImage(f) ? 'fimg' : 'ffile');
+    if (isImage(f)) {
       var im = document.createElement('img');
       im.addEventListener('error', function () {
         mediaFailed(im, f, 'image');
@@ -207,11 +207,11 @@ function renderFiles(files) {
       b.dataset.fid = f.id;
       b.setAttribute('aria-label', T('files.zoom', { title: t ? ': ' + t : '' }));
       b.title = T('files.zoom_tip');
-      tap(b, function (e) {
+      onClick(b, function (e) {
         e.stopPropagation();
         openViewer(imgs, imgs.indexOf(f), b);
       });
-    } else if (isVid(f)) {
+    } else if (isVideo(f)) {
       b = el('div', 'fvid');
       var v = document.createElement('video');
       v.controls = true;
@@ -226,7 +226,7 @@ function renderFiles(files) {
     } else {
       b.textContent = T('files.file', { name: f.name || T('files.unnamed') });
       b.title = T('files.download_tip');
-      tap(b, function (e) {
+      onClick(b, function (e) {
         e.stopPropagation();
         downloadFile(f);
       });

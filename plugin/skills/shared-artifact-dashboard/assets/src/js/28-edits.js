@@ -3,24 +3,24 @@
      So this device keeps only the FIELDS it changed, with what they were before:
        <storagePrefix>_local3 = {items:{id:{t,n,s:{field:ackTime},d:{field:new},b:{field:[known values]}}}, releases, log, projects, deleted, deletedRel}
      A change by someone else to another field is always shown and never overwritten. */
-var LKEY = CONFIG.storagePrefix + '_local3';
-var LTEXT = { note: 1, desc: 1, answer: 1 };
+var UNSAVED_KEY = CONFIG.storagePrefix + '_local3';
+var MERGED_TEXT_FIELDS = { note: 1, desc: 1, answer: 1 };
 var ACK_MS = 15000;
 var TWICE_MS = 5000;
 /* storage that is full or blocked: the saved copy of the data makes room, and if that is not enough the edits stay in memory */
-var lsMem = null;
-function lsGet() {
+var unsavedInMemory = null;
+function readUnsaved() {
   try {
-    return JSON.parse(lsMem || localStorage.getItem(LKEY) || '{}');
+    return JSON.parse(unsavedInMemory || localStorage.getItem(UNSAVED_KEY) || '{}');
   } catch (e) {
     return {};
   }
 }
-function lsSet(v) {
+function writeUnsaved(v) {
   var j = JSON.stringify(v);
   function put() {
-    localStorage.setItem(LKEY, j);
-    lsMem = null;
+    localStorage.setItem(UNSAVED_KEY, j);
+    unsavedInMemory = null;
   }
   try {
     put();
@@ -29,27 +29,27 @@ function lsSet(v) {
       localStorage.removeItem(CACHE_KEY);
       put();
     } catch (x) {
-      lsMem = j;
+      unsavedInMemory = j;
     }
   }
 }
-function same(a, b) {
-  return canon(a) === canon(b);
+function isSame(a, b) {
+  return canonicalText(a) === canonicalText(b);
 }
-function known(e, k, v) {
+function isKnownValue(e, k, v) {
   return (e.b[k] || []).some(function (x) {
-    return same(x, v);
+    return isSame(x, v);
   });
 }
 /* free text and lists (files, labels) can hold the work of two people; in any other field the later change wins.
      b[k][0] is the last value the database was seen to have: what both sides started from */
-function mergeable(k, v) {
-  return !!LTEXT[k] || Array.isArray(v);
+function canMerge(k, v) {
+  return !!MERGED_TEXT_FIELDS[k] || Array.isArray(v);
 }
 function mergeList(base, mine, theirs) {
   function has(l, x) {
     return l.some(function (y) {
-      return same(y, x);
+      return isSame(y, x);
     });
   }
   if (!Array.isArray(base)) {
@@ -69,9 +69,9 @@ function mergeList(base, mine, theirs) {
     );
 }
 /* theirs already holds what this person changed (every line or entry added is there, every one taken out is not): it was written on top of it, and nothing is to be combined */
-function builtOn(base, mine, theirs) {
+function isBuiltOn(base, mine, theirs) {
   function parts(v) {
-    return Array.isArray(v) ? v.map(canon) : lines(v || '');
+    return Array.isArray(v) ? v.map(canonicalText) : splitLines(v || '');
   }
   function n(l, x) {
     return l.filter(function (y) {
@@ -83,10 +83,10 @@ function builtOn(base, mine, theirs) {
   var H = parts(theirs);
   var moved = true;
   var at = 0;
-  var x = hunk(B, M);
-  var y = hunk(B, H);
+  var x = changedRange(B, M);
+  var y = changedRange(B, H);
   /* a text that is still the common start where this person changed it: they did not see the change, also when they added the same words elsewhere */
-  if (!Array.isArray(mine) && apart(x, y)) {
+  if (!Array.isArray(mine) && rangesAreApart(x, y)) {
     return false;
   }
   if (
@@ -113,21 +113,21 @@ function builtOn(base, mine, theirs) {
 }
 function mergeField(e, k, theirs) {
   var b = (e.b[k] || [])[0];
-  if (builtOn(b, e.d[k], theirs)) {
+  if (isBuiltOn(b, e.d[k], theirs)) {
     return theirs;
   }
-  return LTEXT[k]
-    ? merge3(String(b || ''), String(e.d[k] || ''), String(theirs || '')).text
+  return MERGED_TEXT_FIELDS[k]
+    ? mergeThreeWays(String(b || ''), String(e.d[k] || ''), String(theirs || '')).text
     : mergeList(b, e.d[k], theirs);
 }
 /* real time, but never earlier than what the document already carries (another writer's clock may run ahead) */
 function stampAfter(cur) {
-  var n = now();
+  var n = nowIso();
   var u = cur && cur.updatedAt ? Date.parse(cur.updatedAt) : NaN;
   return !isNaN(u) && u >= Date.parse(n) ? new Date(u + 1).toISOString() : n;
 }
-function remember(col, id, data, cur) {
-  var l = lsGet();
+function rememberEdit(col, id, data, cur) {
+  var l = readUnsaved();
   var m = (l[col] = l[col] || {});
   var e = m[id] || { d: {}, b: {}, s: {} };
   Object.keys(data).forEach(function (k) {
@@ -158,46 +158,46 @@ function remember(col, id, data, cur) {
     e.name = col === 'items' ? keyOf(Object.assign({ id: id }, cur)) + ' ' + (cur.title || '') : cur.name;
   }
   m[id] = e;
-  lsSet(l);
+  writeUnsaved(l);
 }
 /* the database was just read: what it has now is what both sides start from next time */
 function readNow(col, id, cur, ks) {
-  var l = lsGet();
+  var l = readUnsaved();
   var e = (l[col] || {})[id];
   if (!e) {
     return;
   }
   ks.forEach(function (k) {
-    if (k in e.d && !same(cur[k], e.d[k]) && !same((e.b[k] || [])[0], cur[k])) {
+    if (k in e.d && !isSame(cur[k], e.d[k]) && !isSame((e.b[k] || [])[0], cur[k])) {
       e.b[k] = [cur[k] === undefined ? null : cur[k]].concat(e.b[k] || []);
     }
   });
-  lsSet(l);
+  writeUnsaved(l);
 }
-function acked(col, id, data, upto) {
-  var l = lsGet();
+function markSaved(col, id, data, upto) {
+  var l = readUnsaved();
   var e = (l[col] || {})[id];
   var due = [];
   if (!e) {
     return;
   }
-  var ids = covered(e, upto);
+  var ids = coveredEntryIds(e, upto);
   Object.keys(data).forEach(function (k) {
-    if (k in e.d && same(e.d[k], data[k])) {
+    if (k in e.d && isSame(e.d[k], data[k])) {
       e.s[k] = Date.now();
     }
-    settle(e, k, true, ids, due);
+    settleLogEntry(e, k, true, ids, due);
   });
   if (e.n) {
     e.s['*'] = Date.now();
   }
-  lsSet(l);
-  tell(due);
+  writeUnsaved(l);
+  sendLogEntries(due);
 }
 /* refused: the change stays here and may still be saved after a reload, so its words for the log stay too, marked: they are not said when another change takes its place */
 /* what still waits from an earlier visit has no answer to come */
-function noAnswer() {
-  var l = lsGet();
+function countUnanswered() {
+  var l = readUnsaved();
   var n = 0;
   ['items', 'releases', 'projects'].forEach(function (c) {
     Object.keys(l[c] || {}).forEach(function (id) {
@@ -208,16 +208,16 @@ function noAnswer() {
     });
   });
   if (n) {
-    lsSet(l);
+    writeUnsaved(l);
   }
 }
-function refused(col, id, data, upto) {
-  var l = lsGet();
+function markRefused(col, id, data, upto) {
+  var l = readUnsaved();
   var e = (l[col] || {})[id];
   if (!e || !e.log) {
     return;
   }
-  var ids = covered(e, upto);
+  var ids = coveredEntryIds(e, upto);
   e.log.forEach(function (h) {
     if (
       (!ids || ids.indexOf(h.ev.id) >= 0) &&
@@ -228,10 +228,10 @@ function refused(col, id, data, upto) {
       h.no = 1;
     }
   });
-  lsSet(l);
+  writeUnsaved(l);
 }
-function forget(col, id) {
-  var l = lsGet();
+function forgetEdits(col, id) {
+  var l = readUnsaved();
   if (l[col]) {
     delete l[col][id];
   }
@@ -241,50 +241,50 @@ function forget(col, id) {
   if (col === 'releases' && l.deletedRel) {
     delete l.deletedRel[id];
   }
-  lsSet(l);
+  writeUnsaved(l);
 }
 /* a deletion hides the document at once; what still waits for it stays until the deletion is seen in the database, so a deletion that fails loses nothing */
-function tombstoneRel(id) {
-  var l = lsGet();
+function markReleaseDeleted(id) {
+  var l = readUnsaved();
   l.deletedRel = l.deletedRel || {};
-  l.deletedRel[id] = now();
-  lsSet(l);
+  l.deletedRel[id] = nowIso();
+  writeUnsaved(l);
 }
-function tombstone(id) {
-  var l = lsGet();
+function markDeleted(id) {
+  var l = readUnsaved();
   l.deleted = l.deleted || {};
-  l.deleted[id] = now();
-  lsSet(l);
+  l.deleted[id] = nowIso();
+  writeUnsaved(l);
 }
-function deleting(col, id) {
-  var l = lsGet();
+function isDeleting(col, id) {
+  var l = readUnsaved();
   var marks = { items: l.deleted, releases: l.deletedRel }[col];
   return !!(marks || {})[id];
 }
-function untomb(col, id) {
-  var l = lsGet();
+function unmarkDeleted(col, id) {
+  var l = readUnsaved();
   var m = col === 'items' ? l.deleted : l.deletedRel;
   if (m) {
     delete m[id];
   }
-  lsSet(l);
+  writeUnsaved(l);
 }
 /* a text or list that waited for a document somebody else deleted: put aside, shown to the person, written if the document comes back */
-function unsent(e) {
+function unsentTexts(e) {
   return Object.keys(e.d).filter(function (k) {
-    return mergeable(k, e.d[k]) && !e.s[k] && String(e.d[k]).length;
+    return canMerge(k, e.d[k]) && !e.s[k] && String(e.d[k]).length;
   });
 }
 /* only those wait for the document, an answer with its name and time: an old status would come back with it, and nobody was told */
-function asideOf(e, due) {
-  var keep = unsent(e);
+function keptTextOf(e, due) {
+  var keep = unsentTexts(e);
   if (keep.indexOf('answer') >= 0) {
     keep.push('answeredBy', 'answeredAt');
   }
   var n = { t: e.t, name: e.name || e.d.title || e.d.name, d: {}, b: {}, s: {} };
   Object.keys(e.d).forEach(function (k) {
     if (keep.indexOf(k) < 0) {
-      settle(e, k, !!e.s[k], undefined, due);
+      settleLogEntry(e, k, !!e.s[k], undefined, due);
     } else {
       n.d[k] = e.d[k];
       n.b[k] = e.b[k];
@@ -296,7 +296,7 @@ function asideOf(e, due) {
   return n;
 }
 /* a text is already kept for this document: the two are combined */
-function bothAside(was, n) {
+function joinKeptTexts(was, n) {
   if (!was) {
     return n;
   }
@@ -304,7 +304,7 @@ function bothAside(was, n) {
     if (!(k in n.d)) {
       n.d[k] = was.d[k];
       n.b[k] = was.b[k];
-    } else if (mergeable(k, n.d[k])) {
+    } else if (canMerge(k, n.d[k])) {
       n.d[k] = mergeField(was, k, n.d[k]);
       n.b[k] = (was.b[k] || []).concat(n.b[k] || []);
     }
@@ -316,7 +316,7 @@ function bothAside(was, n) {
   return n;
 }
 function logName(id) {
-  var e = logs.concat(live.log || []).filter(function (x) {
+  var e = logs.concat(liveDocs.log || []).filter(function (x) {
     return x.itemId === id && (x.key || x.title);
   })[0];
   return e ? ((e.key || '') + ' ' + (e.title || '')).trim() : '';
@@ -333,37 +333,37 @@ function keptValueText(field, value) {
       })
       .join(', ');
   }
-  return field === 'blockedBy' ? keysText(blockDocs(value)) : value.join(', ');
+  return field === 'blockedBy' ? joinKeys(blockDocs(value)) : value.join(', ');
 }
-function asideList() {
-  var a = lsGet().aside || {};
+function keptTextList() {
+  var a = readUnsaved().aside || {};
   return Object.keys(a).map(function (p) {
     var e = a[p];
     return {
       key: p,
       title: e.name || e.d.title || e.d.name || logName(p.slice(p.indexOf('/') + 1)) || T('aside.unnamed'),
       at: e.t,
-      texts: unsent(e).map(function (k) {
+      texts: unsentTexts(e).map(function (k) {
         var v = e.d[k];
-        return [FIELD[k] ? FIELD[k][0] : k, keptValueText(k, v)];
+        return [LOGGED_FIELDS[k] ? LOGGED_FIELDS[k][0] : k, keptValueText(k, v)];
       }),
     };
   });
 }
-var asideAsked = {}; /* the person is being asked whether to delete it: it stays where it is until the answer */
-function asideDrop(key) {
-  var l = lsGet();
+var keptTextAsked = {}; /* the person is being asked whether to delete it: it stays where it is until the answer */
+function keptTextDrop(key) {
+  var l = readUnsaved();
   if (l.aside) {
     delete l.aside[key];
   }
-  lsSet(l);
+  writeUnsaved(l);
 }
-function merged(col) {
+function withUnsavedEdits(col) {
   var map = {};
-  var all = lsGet();
+  var all = readUnsaved();
   var dead = all.deleted || {};
   var l = all[col] || {};
-  var fresh = !!liveFresh[col];
+  var fresh = !!isConfirmed[col];
   var changed = false;
   var t = Date.now();
   var due = [];
@@ -372,13 +372,13 @@ function merged(col) {
     return fresh && t - Date.parse(at) > 60000;
   }
   var off = { items: dead, releases: all.deletedRel }[col] || {};
-  baseOf(col).forEach(function (d) {
+  docsToShow(col).forEach(function (d) {
     map[d.id] = Object.assign({}, d);
   });
   if (fresh && all.aside) {
     Object.keys(all.aside).forEach(function (p) {
       var id = p.slice(col.length + 1);
-      if (p.indexOf(col + '/') === 0 && map[id] && !l[id] && !asideAsked[p]) {
+      if (p.indexOf(col + '/') === 0 && map[id] && !l[id] && !keptTextAsked[p]) {
         l[id] = all.aside[p];
         delete all.aside[p];
         delete stuck[p];
@@ -409,9 +409,9 @@ function merged(col) {
       else if (e.n && !e.in && !(fresh && e.s['*'] && t - e.s['*'] > ACK_MS)) {
         map[id] = Object.assign({ id: id }, e.d);
       } else if (fresh) {
-        if (unsent(e).length) {
+        if (unsentTexts(e).length) {
           all.aside = all.aside || {};
-          all.aside[col + '/' + id] = bothAside(all.aside[col + '/' + id], asideOf(e, due));
+          all.aside[col + '/' + id] = joinKeptTexts(all.aside[col + '/' + id], keptTextOf(e, due));
         }
         delete l[id];
         changed = true;
@@ -431,11 +431,11 @@ function merged(col) {
       if (
         fresh &&
         e.s[k] &&
-        mergeable(k, e.d[k]) &&
+        canMerge(k, e.d[k]) &&
         t - e.s[k] < TWICE_MS &&
-        !same(v, e.d[k]) &&
-        !known(e, k, v) &&
-        !builtOn((e.b[k] || [])[0], e.d[k], v) &&
+        !isSame(v, e.d[k]) &&
+        !isKnownValue(e, k, v) &&
+        !isBuiltOn((e.b[k] || [])[0], e.d[k], v) &&
         !(
           e.n &&
           (e.b[k] || []).every(function (x) {
@@ -452,38 +452,38 @@ function merged(col) {
         scheduleFlush('two at once');
       }
       if (fresh) {
-        if (same(v, e.d[k])) {
+        if (isSame(v, e.d[k])) {
           discard = e.s[k]
-            ? !(mergeable(k, e.d[k]) && t - e.s[k] < TWICE_MS)
+            ? !(canMerge(k, e.d[k]) && t - e.s[k] < TWICE_MS)
             : !(livePending[col] || busyDocs[col + '/' + id]);
           if (!discard && e.s[k] && !(e.seen || {})[k]) {
             (e.seen = e.seen || {})[k] = 1;
             changed = true;
           }
         } /* this page's own write shows before it is confirmed, and can still fail */
-        else if (e.s[k] && (t - e.s[k] > ACK_MS || !known(e, k, v) || (e.seen || {})[k])) {
+        else if (e.s[k] && (t - e.s[k] > ACK_MS || !isKnownValue(e, k, v) || (e.seen || {})[k])) {
           discard = true;
         } /* it was saved, and later someone changed it again, or took it back */
-        else if (known(e, k, v)) {
-          if (!same(e.b[k][0], v)) {
+        else if (isKnownValue(e, k, v)) {
+          if (!isSame(e.b[k][0], v)) {
             e.b[k].unshift(v);
             changed = true;
           }
-        } else if (!e.s[k] && mergeable(k, e.d[k])) {
+        } else if (!e.s[k] && canMerge(k, e.d[k])) {
           var m = mergeField(e, k, v);
           e.b[k] = [v === undefined ? null : v, e.d[k]];
           e.d[k] = m;
           changed = true;
         } else if (!e.s[k] && !busyDocs[col + '/' + id]) {
           discard = lost = true;
-          step('not kept: ' + col + ' ' + id + '.' + k + ' was changed by someone else');
-          if (FIELD[k]) {
-            toast(T('msg.not_kept', { field: FIELD[k][0], name: cur.title || cur.name }), 9000);
+          logStep('not kept: ' + col + ' ' + id + '.' + k + ' was changed by someone else');
+          if (LOGGED_FIELDS[k]) {
+            toast(T('msg.not_kept', { field: LOGGED_FIELDS[k][0], name: cur.title || cur.name }), 9000);
           }
         }
       }
       if (discard) {
-        settle(e, k, !lost, undefined, due);
+        settleLogEntry(e, k, !lost, undefined, due);
         delete e.d[k];
         delete e.b[k];
         delete e.s[k];
@@ -534,9 +534,9 @@ function merged(col) {
     all[col] = l;
     all.deleted = dead;
     all.deletedRel = deadR;
-    lsSet(all);
+    writeUnsaved(all);
   }
-  tell(due);
+  sendLogEntries(due);
   return Object.keys(map).map(function (k) {
     return map[k];
   });
@@ -544,7 +544,7 @@ function merged(col) {
 /* edits left behind by the previous version of this page (whole documents in <storagePrefix>_local2) become field edits once, then the old key goes away */
 function migrateLocal() {
   var raw = readSetting('local2', null);
-  if (!raw || !liveFresh.items || !liveFresh.releases || !liveFresh.log) {
+  if (!raw || !isConfirmed.items || !isConfirmed.releases || !isConfirmed.log) {
     return;
   }
   var o = {};
@@ -554,7 +554,7 @@ function migrateLocal() {
   } catch (e) {}
   ['items', 'releases'].forEach(function (col) {
     var base = {};
-    (live[col] || []).forEach(function (d) {
+    (liveDocs[col] || []).forEach(function (d) {
       base[d.id] = d;
     });
     Object.keys(o[col] || {}).forEach(function (id) {
@@ -569,33 +569,33 @@ function migrateLocal() {
       }
       var d = {};
       Object.keys(mine).forEach(function (k) {
-        if (k !== 'id' && k.charAt(0) !== '_' && !same(mine[k], cur[k])) {
+        if (k !== 'id' && k.charAt(0) !== '_' && !isSame(mine[k], cur[k])) {
           d[k] = mine[k];
         }
       });
       if (Object.keys(d).length) {
-        remember(col, id, d, cur);
+        rememberEdit(col, id, d, cur);
         n++;
       }
     });
   });
   var have = {};
-  (live.log || []).forEach(function (d) {
+  (liveDocs.log || []).forEach(function (d) {
     have[d.id] = 1;
   });
   Object.keys(o.log || {}).forEach(function (id) {
     if (!have[id]) {
-      remember('log', id, strip(o.log[id]), null);
+      rememberEdit('log', id, withoutViewFields(o.log[id]), null);
       n++;
     }
   });
   try {
     localStorage.removeItem(CONFIG.storagePrefix + '_local2');
   } catch (e) {}
-  step('local copy moved to field level (' + n + ' unsaved)');
+  logStep('local copy moved to field level (' + n + ' unsaved)');
 }
 /* line merge of two edits of one text. Different places: both are kept. Same lines: conflict:true, and a person decides */
-function hunk(a, b) {
+function changedRange(a, b) {
   var p = 0;
   var s = 0;
   while (p < a.length && p < b.length && a[p] === b[p]) {
@@ -606,18 +606,18 @@ function hunk(a, b) {
   }
   return { from: p, to: a.length - s, put: b.slice(p, b.length - s) };
 }
-function lines(t) {
+function splitLines(t) {
   t = String(t == null ? '' : t);
   return t === '' ? [] : t.split('\n');
 }
-function apart(x, y) {
+function rangesAreApart(x, y) {
   return x.to < y.from || y.to < x.from;
 }
 /* two pages that combine the same two texts must come to the same order, or each takes the other's for something new: by the words, not by whose they are */
-function merge3(base, mine, theirs) {
-  var B = lines(base);
-  var x = hunk(B, lines(mine));
-  var y = hunk(B, lines(theirs));
+function mergeThreeWays(base, mine, theirs) {
+  var B = splitLines(base);
+  var x = changedRange(B, splitLines(mine));
+  var y = changedRange(B, splitLines(theirs));
   mine = String(mine);
   theirs = String(theirs);
   if (mine === theirs) {
@@ -635,11 +635,11 @@ function merge3(base, mine, theirs) {
     var p = '\n' + put.join('\n') + '\n';
     return put.join('').trim() !== '' && j.indexOf(p) >= 0 && ('\n' + B.join('\n') + '\n').indexOf(p) < 0;
   }
-  if (!apart(x, y)) {
-    if (holds(lines(theirs), x.put)) {
+  if (!rangesAreApart(x, y)) {
+    if (holds(splitLines(theirs), x.put)) {
       return { text: theirs };
     }
-    if (holds(lines(mine), y.put)) {
+    if (holds(splitLines(mine), y.put)) {
       return { text: mine };
     }
   }
@@ -669,55 +669,55 @@ function merge3(base, mine, theirs) {
   return { text: B.slice(0, a.from).concat(a.put, B.slice(a.to, b.from), b.put, B.slice(b.to)).join('\n') };
 }
 /* a refresh draws everything again, so on a big board a burst of changes from others must leave room between two of them: three times what the last one took */
-var refT = null;
-var refMs = 0;
+var refreshTimer = null;
+var lastRenderMs = 0;
 function scheduleRefresh() {
-  if (refT) {
+  if (refreshTimer) {
     return;
   }
-  refT = setTimeout(
+  refreshTimer = setTimeout(
     function () {
-      refT = null;
+      refreshTimer = null;
       var t = performance.now();
       refresh();
-      afterFirst();
-      refMs = performance.now() - t;
+      restoreAfterFirstData();
+      lastRenderMs = performance.now() - t;
     },
-    Math.max(40, Math.min(2000, refMs * 3)),
+    Math.max(40, Math.min(2000, lastRenderMs * 3)),
   );
 }
 function refresh() {
-  allItems = merged('items').filter(function (i) {
+  allItems = withUnsavedEdits('items').filter(function (i) {
     return !i.migrated;
   });
-  allReleases = merged('releases');
-  allLogs = merged('log');
-  projects = merged('projects');
+  allReleases = withUnsavedEdits('releases');
+  allLogs = withUnsavedEdits('log');
+  projects = withUnsavedEdits('projects');
   if (
-    !projList().some(function (q) {
-      return q.id === curProj;
+    !listProjects().some(function (q) {
+      return q.id === currentProjectId;
     }) &&
-    (live.projects || noDb)
+    (liveDocs.projects || noDb)
   ) {
-    curProj = PROJ0.id;
-    selRel = '';
+    currentProjectId = MAIN_PROJECT.id;
+    selectedRelease = '';
   }
   var inP = function (x) {
-    return projOf(x) === curProj;
+    return projectIdOf(x) === currentProjectId;
   };
   items = allItems.filter(inP);
   releases = allReleases.filter(inP);
   logs = allLogs.filter(inP);
   if (
-    !selRel ||
-    selRel === selAuto ||
-    (selRel !== NOREL &&
+    !selectedRelease ||
+    selectedRelease === selAuto ||
+    (selectedRelease !== NO_RELEASE &&
       !releases.some(function (r) {
-        return r.id === selRel;
+        return r.id === selectedRelease;
       }))
   ) {
-    var a = activeRel();
-    selRel = selAuto = a ? a.id : NOREL;
+    var a = activeRelease();
+    selectedRelease = selAuto = a ? a.id : NO_RELEASE;
   }
   renderAll();
 }

@@ -28,28 +28,28 @@ from board_config import (
 )
 
 
-def h(s):
+def escape_html(s):
     return html.escape(str(s), quote=True)
 
 
-def js(v):
+def to_js(v):
     return json.dumps(v, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
 def egg_rules(rules):
     """The rules as code. A picture of assets/eggs, named by its file, goes into the page once, however many rules use
     it."""
-    names = [n for n in sorted(os.listdir(EGGS)) if n.endswith(".webp") and f'"img":"{n}"' in js(rules)]
+    names = [n for n in sorted(os.listdir(EGGS)) if n.endswith(".webp") and f'"img":"{n}"' in to_js(rules)]
     if not names:
-        return js(rules)
-    code = js(rules)
+        return to_js(rules)
+    code = to_js(rules)
     for i, n in enumerate(names):
         code = code.replace(f'"img":"{n}"', f'"img":p[{i}]')
     pics = []
     for n in names:
         with open(os.path.join(EGGS, n), "rb") as f:
             pics.append("data:image/webp;base64," + base64.b64encode(f.read()).decode())
-    return f"(function(p){{return {code}}})({js(pics)})"
+    return f"(function(p){{return {code}}})({to_js(pics)})"
 
 
 def page_texts(cfg, code):
@@ -82,9 +82,9 @@ def values(cfg, codes, texts, base):
     p, by, ms, known = cfg["project"], cfg["byline"], cfg["members"], languages()
     byline = ""
     if by.get("icon"):
-        byline += f'<img src="{h(by["icon"])}" alt="" width="14" height="14">'
+        byline += f'<img src="{escape_html(by["icon"])}" alt="" width="14" height="14">'
     if by.get("text"):
-        byline += h(by["text"]) + " · "
+        byline += escape_html(by["text"]) + " · "
     config = {
         "storagePrefix": cfg["storage_prefix"],
         "boardUrl": cfg["board_url"],
@@ -105,14 +105,14 @@ def values(cfg, codes, texts, base):
         "namesOfNobody": sorted({own_texts(c).get("person.unknown", "") for c in known} - {""}),
     }
     return {
-        "h:NAME": h(p["name"]),
-        "h:LOGO": h(cfg["logo"] or symbol_icon(p["symbol"])),
+        "h:NAME": escape_html(p["name"]),
+        "h:LOGO": escape_html(cfg["logo"] or symbol_icon(p["symbol"])),
         "BYLINE": byline,
         "DIR": known[cfg["lang"]]["dir"],
         "EGG_HIDDEN": "" if cfg["eggs"].get("rules") else " hidden",
-        "js:CONFIG": js(config),
-        "js:LANGUAGES": js([[c, known[c]["name"], known[c]["dir"]] for c in codes]),
-        "js:TEXTS": js(texts),
+        "js:CONFIG": to_js(config),
+        "js:LANGUAGES": to_js([[c, known[c]["name"], known[c]["dir"]] for c in codes]),
+        "js:TEXTS": to_js(texts),
         "js:BASE_LANGUAGE": str(base),
         "js:EGG_RULES": egg_rules(cfg["eggs"].get("rules", [])),
     }
@@ -160,7 +160,7 @@ def build(cfg, template):
     head, code = template.split('<script id="app">')
     # the markup once more, with its {{t:key}}: 10-state.js puts the viewer's texts in. A page in one language needs
     # none
-    vs["js:PAGE_MARKUP"] = js(fill_in(MARKUP.search(template).group())) if len(codes) > 1 else "''"
+    vs["js:PAGE_MARKUP"] = to_js(fill_in(MARKUP.search(template).group())) if len(codes) > 1 else "''"
     out = translate(fill_in(head), texts[0]) + '<script id="app">' + fill_in(code)
     if set(vs) - used:
         sys.exit(f"the page source no longer uses {sorted(set(vs) - used)}")

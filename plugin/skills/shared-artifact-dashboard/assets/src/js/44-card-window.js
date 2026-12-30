@@ -1,18 +1,18 @@
 /* floating card window: opened from the card's title icon; closes the card on the board first; closing it does not reopen the card */
 var floatId = null;
-var pendingFloat = false;
-function openFloat(i) {
+var pendingTaskWindow = false;
+function openTaskWindow(i) {
   openDetails[i.id] = false;
   var bd = document.querySelector('#items .card.item[data-id="' + i.id + '"]>details');
   if (bd && bd.open) {
     bd.open = false;
   }
   floatId = i.id;
-  renderFloat(true);
+  renderTaskWindow(true);
 }
 var floatInert = [];
 var floatDown = false;
-function closeFloat() {
+function closeTaskWindow() {
   var b = $('fl-back');
   var a = document.activeElement;
   if (b && a && b.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) {
@@ -20,7 +20,7 @@ function closeFloat() {
   }
   var id = floatId;
   floatId = null;
-  pendingFloat = false;
+  pendingTaskWindow = false;
   if (b) {
     b.remove();
   }
@@ -39,7 +39,7 @@ function floatEditing() {
   var a = document.activeElement;
   return !!(b && a && b.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
-function renderFloat(first) {
+function renderTaskWindow(first) {
   if (!floatId) {
     return;
   }
@@ -47,14 +47,14 @@ function renderFloat(first) {
     return x.id === floatId;
   })[0];
   if (!it) {
-    closeFloat();
+    closeTaskWindow();
     return;
   }
   if (!first && floatEditing()) {
-    pendingFloat = true;
+    pendingTaskWindow = true;
     return;
   }
-  pendingFloat = false;
+  pendingTaskWindow = false;
   var back = $('fl-back');
   var old = back && back.querySelector('.fl-dlg');
   var st = old ? old.scrollTop : 0;
@@ -64,9 +64,9 @@ function renderFloat(first) {
     back.addEventListener('pointerdown', function (e) {
       floatDown = e.target === back;
     });
-    tap(back, function (e) {
+    onClick(back, function (e) {
       if (e.target === back && floatDown) {
-        closeFloat();
+        closeTaskWindow();
       }
       floatDown = false;
     });
@@ -86,8 +86,10 @@ function renderFloat(first) {
   dlg.setAttribute('aria-label', keyOf(it) + ' ' + (it.title || ''));
   var hd = el('div', 'fl-head');
   hd.appendChild(el('span', 'key', keyOf(it)));
-  hd.appendChild(el('span', 'pill t-' + it.type, TYPE[it.type] || it.type));
-  hd.appendChild(el('span', 'pill st-' + it.status, it.archived ? T('card.archived') : ST[it.status] || it.status));
+  hd.appendChild(el('span', 'pill t-' + it.type, TYPE_LABELS[it.type] || it.type));
+  hd.appendChild(
+    el('span', 'pill st-' + it.status, it.archived ? T('card.archived') : STATUS_LABELS[it.status] || it.status),
+  );
   var ttl = el('h3', 'fl-title', it.title || '');
   ttl.id = 'fl-title';
   ttl.tabIndex = -1;
@@ -95,10 +97,10 @@ function renderFloat(first) {
   dlg.setAttribute('aria-labelledby', 'fl-title');
   var x = el('button', 'fl-x', '✕');
   x.setAttribute('aria-label', T('card.close_window'));
-  tap(x, closeFloat);
+  onClick(x, closeTaskWindow);
   hd.appendChild(x);
   dlg.appendChild(hd);
-  var card = itemCard(it, true);
+  var card = createCard(it, true);
   Array.prototype.forEach.call(card.querySelectorAll('[id]'), function (e) {
     e.id = 'fl-' + e.id;
   });
@@ -113,10 +115,10 @@ function renderFloat(first) {
   }
 }
 document.addEventListener('focusout', function () {
-  if (pendingFloat) {
+  if (pendingTaskWindow) {
     setTimeout(function () {
-      if (pendingFloat && !floatEditing()) {
-        renderFloat();
+      if (pendingTaskWindow && !floatEditing()) {
+        renderTaskWindow();
       }
     }, 0);
   }
@@ -127,13 +129,13 @@ document.addEventListener(
     if (e.key === 'Escape' && $('fl-back')) {
       e.preventDefault();
       e.stopPropagation();
-      closeFloat();
+      closeTaskWindow();
     }
   },
   true,
 );
-function itemCard(i, fl) {
-  var c = el('div', 'card item' + (OPEN[i.status] ? '' : ' is-done'));
+function createCard(i, fl) {
+  var c = el('div', 'card item' + (OPEN_STATUSES[i.status] ? '' : ' is-done'));
   c.dataset.sev = i.sev || 4;
   c.dataset.key = keyOf(i);
   c.dataset.id = i.id;
@@ -144,9 +146,9 @@ function itemCard(i, fl) {
   var t = el('div', 't');
   var kl = el('div', 'row tight');
   kl.appendChild(el('span', 'key', keyOf(i)));
-  kl.appendChild(el('span', 'pill t-' + i.type, TYPE[i.type] || i.type));
-  if (query && relOf(i) !== selRel) {
-    kl.appendChild(el('span', 'pill', relName(relOf(i))));
+  kl.appendChild(el('span', 'pill t-' + i.type, TYPE_LABELS[i.type] || i.type));
+  if (query && releaseIdOf(i) !== selectedRelease) {
+    kl.appendChild(el('span', 'pill', releaseName(releaseIdOf(i))));
   }
   t.appendChild(kl);
   var h3 = el('h3', 'ttl', i.title || '');
@@ -154,7 +156,7 @@ function itemCard(i, fl) {
   h3.dir = 'auto';
   t.appendChild(h3);
   tr.appendChild(t);
-  var state = ST[i.status] || i.status;
+  var state = STATUS_LABELS[i.status] || i.status;
   if (i.archived) {
     state = T('card.archived');
   } else if (i.type === 'request' && i.answer && i.status === 'new') {
@@ -164,20 +166,20 @@ function itemCard(i, fl) {
   c.appendChild(tr);
   var m = el('div', 'row tight small');
   if (i.type !== 'request') {
-    m.appendChild(el('span', 'pill sev' + (i.sev || 4), SEV[i.sev] || ''));
+    m.appendChild(el('span', 'pill sev' + (i.sev || 4), SEVERITY_LABELS[i.sev] || ''));
   }
   if (i.owner && i.owner !== 'none') {
-    var op0 = el('span', 'pill', OWN[i.owner]);
+    var op0 = el('span', 'pill', OWNER_LABELS[i.owner]);
     op0.title = T('field.owner');
     m.appendChild(op0);
   }
-  var opn = openerOf(i);
+  var opn = openedBy(i);
   if (opn) {
     var op1 = el('span', 'pill opener', T('card.opened_by', { name: opn }));
     op1.title = T('card.opened_tip');
     m.appendChild(op1);
   }
-  var blk = keysText(blockersOf(i));
+  var blk = joinKeys(blockersOf(i));
   if (blk) {
     m.appendChild(el('span', 'pill blk', T('card.blocked', { keys: blk })));
   }
@@ -186,7 +188,7 @@ function itemCard(i, fl) {
     m.appendChild(brc);
   }
   if (i.pkg && i.pkg !== 'general') {
-    m.appendChild(el('span', 'pill', PKG[i.pkg]));
+    m.appendChild(el('span', 'pill', PACKAGE_LABELS[i.pkg]));
   }
   labelsOf(i).forEach(function (l) {
     m.appendChild(el('span', 'pill lbl', l));
@@ -199,7 +201,7 @@ function itemCard(i, fl) {
       el(
         'span',
         'pill' + (isOverdue(i) ? ' late' : ''),
-        (isOverdue(i) ? T('card.overdue') + ' · ' : T('card.due') + ' ') + fmtDate(i.due),
+        (isOverdue(i) ? T('card.overdue') + ' · ' : T('card.due') + ' ') + formatDate(i.due),
       ),
     );
   }
@@ -213,7 +215,7 @@ function itemCard(i, fl) {
     c.appendChild(ans);
     if (String(i.answer).length > 300) {
       var more = el('button', 'link', T('card.show_all'));
-      tap(more, function () {
+      onClick(more, function () {
         ans.classList.toggle('clamp');
         more.textContent = ans.classList.contains('clamp') ? T('card.show_all') : T('card.show_short');
       });
@@ -244,9 +246,9 @@ function itemCard(i, fl) {
     var fo = el('button', 'fl-open', '⤢');
     fo.title = T('card.float');
     fo.setAttribute('aria-label', T('card.float_label', { key: keyOf(i) }));
-    tap(fo, function (e) {
+    onClick(fo, function (e) {
       e.stopPropagation();
-      openFloat(i);
+      openTaskWindow(i);
     });
     tr.appendChild(fo);
   }
@@ -268,7 +270,7 @@ function itemCard(i, fl) {
   tr.classList.add('ttl-toggle');
   tr.title = T('card.toggle_tip');
   var smy = el('summary', 'small', T('card.details'));
-  tap(smy, fill);
+  onClick(smy, fill);
   d.addEventListener('toggle', fill);
   d.appendChild(smy);
   if (d.open) {
@@ -297,26 +299,26 @@ function itemCard(i, fl) {
         o[key] = se.value;
         if (key === 'sev') {
           o[key] = Number(se.value);
-        } else if (key === 'release' && se.value === NOREL) {
+        } else if (key === 'release' && se.value === NO_RELEASE) {
           o[key] = '';
         }
-        patch('items', i.id, o);
+        updateDoc('items', i.id, o);
       });
       l.appendChild(se);
       g.appendChild(l);
     };
-    mk(T('field.status'), ST, i.status, 'status');
-    mk(T('field.type'), TYPE, i.type, 'type');
-    mk(T('field.release'), relMap(i.release), relOf(i), 'release');
-    mk(T('field.sev'), SEV, i.sev, 'sev');
-    mk(T('field.owner'), OWN, i.owner || 'none', 'owner');
+    mk(T('field.status'), STATUS_LABELS, i.status, 'status');
+    mk(T('field.type'), TYPE_LABELS, i.type, 'type');
+    mk(T('field.release'), releaseChoices(i.release), releaseIdOf(i), 'release');
+    mk(T('field.sev'), SEVERITY_LABELS, i.sev, 'sev');
+    mk(T('field.owner'), OWNER_LABELS, i.owner || 'none', 'owner');
     var dl2 = document.createElement('label');
     dl2.htmlFor = 'e-due-' + i.id;
     dl2.textContent = T('field.due');
     dl2.appendChild(
       dateField('e-due-' + i.id, i.due, function (v) {
-        patch('items', i.id, { due: v });
-        toast(T('card.due_set', { key: keyOf(i), date: v ? fmtDate(v) : T('common.removed') }));
+        updateDoc('items', i.id, { due: v });
+        toast(T('card.due_set', { key: keyOf(i), date: v ? formatDate(v) : T('common.removed') }));
       }),
     );
     g.appendChild(dl2);
@@ -329,7 +331,7 @@ function itemCard(i, fl) {
     ri.id = 'e-rep-' + i.id;
     ri.value = i.reporters || 1;
     ri.addEventListener('change', function () {
-      patch('items', i.id, { reporters: Math.max(1, Number(ri.value) || 1) });
+      updateDoc('items', i.id, { reporters: Math.max(1, Number(ri.value) || 1) });
     });
     rl.appendChild(ri);
     g.appendChild(rl);
@@ -365,7 +367,7 @@ function itemCard(i, fl) {
     bi.addEventListener('change', function () {
       var v = bi.value.trim().replace(/\s+/g, ' ');
       if (v !== (i.branch || '')) {
-        patch('items', i.id, { branch: v });
+        updateDoc('items', i.id, { branch: v });
       }
     });
     bl.appendChild(bi);
@@ -379,7 +381,7 @@ function itemCard(i, fl) {
     if (i.type === 'request') {
       d.appendChild(
         textField(i, 'answer', 'e-ans-' + i.id, T('field.answer'), T('action.answer_edited'), function () {
-          return { answeredAt: now(), answeredBy: meName() };
+          return { answeredAt: nowIso(), answeredBy: viewerName() };
         }),
       );
     }
@@ -388,9 +390,9 @@ function itemCard(i, fl) {
     r.style.marginTop = '10px';
     var cls = el('button', 'card-close', '✕ ' + T('card.close'));
     cls.setAttribute('aria-label', T('card.close_label', { key: keyOf(i) }));
-    tap(cls, function () {
+    onClick(cls, function () {
       if (fl) {
-        closeFloat();
+        closeTaskWindow();
         return;
       }
       d.open = false;
@@ -401,7 +403,7 @@ function itemCard(i, fl) {
     });
     if (i.type === 'request' && i.answer) {
       var cv = el('button', 'primary', T('card.task_from_answer'));
-      tap(cv, async function () {
+      onClick(cv, async function () {
         if (!canWrite || !db) {
           toast(T('msg.no_permission'));
           return;
@@ -429,7 +431,7 @@ function itemCard(i, fl) {
       }),
     );
     var ab = el('button', null, i.archived ? T('card.restore') : T('card.archive'));
-    tap(ab, async function () {
+    onClick(ab, async function () {
       if (
         !i.archived &&
         !(await confirmBox({
@@ -441,7 +443,7 @@ function itemCard(i, fl) {
       ) {
         return;
       }
-      patch('items', i.id, { archived: !i.archived }, i.archived ? T('action.restored') : T('action.archived'));
+      updateDoc('items', i.id, { archived: !i.archived }, i.archived ? T('action.restored') : T('action.archived'));
     });
     r.appendChild(ab);
     var del = el('button', 'danger', T('common.delete'));
@@ -449,17 +451,17 @@ function itemCard(i, fl) {
     conf.hidden = true;
     conf.appendChild(el('span', 'small', T('card.delete_title', { key: keyOf(i) })));
     var yes = el('button', 'danger solid', T('common.delete_yes'));
-    tap(yes, function () {
+    onClick(yes, function () {
       removeItem(i);
     });
     var no = el('button', null, T('common.cancel'));
-    tap(no, function () {
+    onClick(no, function () {
       conf.hidden = true;
       del.hidden = false;
     });
     conf.appendChild(yes);
     conf.appendChild(no);
-    tap(del, function () {
+    onClick(del, function () {
       del.hidden = true;
       conf.hidden = false;
     });
@@ -482,7 +484,7 @@ function itemCard(i, fl) {
           el(
             'p',
             'small muted',
-            fmt(e.at) + ' · ' + whoOf(e) + ' · ' + e.action + (e.details ? ' · ' + e.details : ''),
+            formatTime(e.at) + ' · ' + authorOf(e) + ' · ' + e.action + (e.details ? ' · ' + e.details : ''),
           ),
         );
       });
@@ -565,17 +567,17 @@ function loadScript(src, sum) {
     document.head.appendChild(s);
   });
 }
-var sorts = [];
+var sortables = [];
 var dragging = false;
-var lastVK = '';
-var ST_OF = { todo: 'new', doing: 'doing', review: 'fixed', done: 'closed' };
-function dropSorts() {
-  sorts.forEach(function (s) {
+var lastViewKey = '';
+var STATUS_OF_COLUMN = { todo: 'new', doing: 'doing', review: 'fixed', done: 'closed' };
+function removeSortables() {
+  sortables.forEach(function (s) {
     try {
       s.destroy();
     } catch (e) {}
   });
-  sorts = [];
+  sortables = [];
 }
 function renderCounts() {
   var tn = $('tab-tasks-n');
@@ -596,8 +598,8 @@ function renderCounts() {
 /* a render replaces the cards; whoever is reading or tabbing through them stays where they were */
 function keepPlace(box) {
   var k = [viewKey(), sortBy].join('|');
-  var st = { same: k === lastVK, cols: {}, left: 0, pane: 0, f: null };
-  lastVK = k;
+  var st = { same: k === lastViewKey, cols: {}, left: 0, pane: 0, f: null };
+  lastViewKey = k;
   Array.prototype.forEach.call(box.querySelectorAll('.col-b'), function (b) {
     st.cols[b.dataset.col] = b.scrollTop;
   });
@@ -624,7 +626,7 @@ function keepPlace(box) {
   }
   return st;
 }
-function backToPlace(box, st) {
+function restorePlace(box, st) {
   if (st.same) {
     Array.prototype.forEach.call(box.querySelectorAll('.col-b'), function (b) {
       if (st.cols[b.dataset.col]) {

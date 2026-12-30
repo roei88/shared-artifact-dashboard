@@ -636,7 +636,7 @@ var eggs = makeEggs(EGG_RULES, {
   },
   enabled: eggOn,
   log: function (s) {
-    step(s);
+    logStep(s);
   },
   card: function (c) {
     return c.item && document.querySelector('#items [data-id="' + c.item.id + '"]');

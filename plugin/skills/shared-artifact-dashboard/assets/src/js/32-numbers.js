@@ -1,7 +1,7 @@
 /* two people (or a person and an automation) can create at the same moment and get the same number. The page of whoever created one of the
      two settles it: the earlier one keeps the number, the later one takes the next free one. Every page reaches the same answer. */
 function fixNumbers(id) {
-  if (!canWrite || !db || !liveFresh.items) {
+  if (!canWrite || !db || !isConfirmed.items) {
     return;
   }
   var me = allItems.filter(function (x) {
@@ -11,7 +11,7 @@ function fixNumbers(id) {
     return;
   }
   var twins = allItems.filter(function (x) {
-    return projOf(x) === projOf(me) && x.num === me.num;
+    return projectIdOf(x) === projectIdOf(me) && x.num === me.num;
   });
   if (twins.length < 2) {
     return;
@@ -21,14 +21,19 @@ function fixNumbers(id) {
       String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a.id).localeCompare(String(b.id))
     );
   });
-  var top = topNum(projOf(me));
+  var top = highestNumber(projectIdOf(me));
   twins.slice(1).forEach(function (x) {
     var old = keyOf(x);
     top++;
-    numFloors[projOf(me)] = top;
-    patch('items', x.id, { num: top }, T('log.renumbered', { old: old }));
+    numFloors[projectIdOf(me)] = top;
+    updateDoc('items', x.id, { num: top }, T('log.renumbered', { old: old }));
     toast(
-      T('msg.renumbered', { old: old, title: String(x.title || '').slice(0, 40), sym: symOf(projOf(me)), num: top }),
+      T('msg.renumbered', {
+        old: old,
+        title: String(x.title || '').slice(0, 40),
+        sym: symbolOf(projectIdOf(me)),
+        num: top,
+      }),
       7000,
     );
   });
@@ -36,14 +41,14 @@ function fixNumbers(id) {
 /* that page can be gone before it settles it (closed, or reloaded by a new version of the board), and a script never does. So every open page looks
      for two tasks with one number, and after a wait that lets the others go first, settles it. Only when one of them is from the last week: people already
      know older tasks by their number. */
-var twinT = null;
-function twinIn(list) {
+var twinRepairTimer = null;
+function findNumberTwin(list) {
   var by = {};
   var weekAgo = new Date(Date.now() - 6048e5).toISOString();
   var id = '';
   list.forEach(function (x) {
     if (x.num) {
-      var k = projOf(x) + ' ' + x.num;
+      var k = projectIdOf(x) + ' ' + x.num;
       (by[k] = by[k] || []).push(x);
     }
   });
@@ -60,17 +65,17 @@ function twinIn(list) {
   });
   return id;
 }
-function settleTwins() {
-  if (twinT || !twinIn(live.items || [])) {
+function scheduleTwinRepair() {
+  if (twinRepairTimer || !findNumberTwin(liveDocs.items || [])) {
     return;
   }
-  twinT = setTimeout(
+  twinRepairTimer = setTimeout(
     function () {
-      twinT = null;
-      var id = twinIn(allItems);
+      twinRepairTimer = null;
+      var id = findNumberTwin(allItems);
       if (id) {
         fixNumbers(id);
-        settleTwins();
+        scheduleTwinRepair();
       }
     },
     14000 + Math.random() * 10000,
@@ -101,7 +106,7 @@ async function createRelease(name, withTemplate) {
     toast(T('rel.bad_name'));
     return;
   }
-  var id = curProj === PROJ0.id ? nm : curProj + '~' + nm;
+  var id = currentProjectId === MAIN_PROJECT.id ? nm : currentProjectId + '~' + nm;
   if (
     releases.some(function (r) {
       return r.id === id || r.name === nm;
@@ -119,20 +124,20 @@ async function createRelease(name, withTemplate) {
   var r = {
     id: id,
     name: nm,
-    project: curProj,
+    project: currentProjectId,
     status: 'planned',
     order: maxO + 1,
     targetDate: '',
     releasedAt: '',
     notes: '',
-    createdAt: now(),
-    updatedAt: now(),
+    createdAt: nowIso(),
+    updatedAt: nowIso(),
   };
   (function () {
-    var l = lsGet();
+    var l = readUnsaved();
     if (l.deletedRel && l.deletedRel[id]) {
       delete l.deletedRel[id];
-      lsSet(l);
+      writeUnsaved(l);
     }
   })();
   try {
@@ -142,21 +147,21 @@ async function createRelease(name, withTemplate) {
       toast(T('rel.exists'));
       return;
     }
-    forget('releases', id); /* what still waited here was for a deleted version with this name */
-    remember('releases', id, r, null);
+    forgetEdits('releases', id); /* what still waited here was for a deleted version with this name */
+    rememberEdit('releases', id, r, null);
     await retry(function () {
       return db.collection('releases').doc(id).set(o);
     });
-    acked('releases', id, o);
+    markSaved('releases', id, o);
     logEvent(T('action.rel_created'), 'releases', r, '');
   } catch (e) {
-    forget('releases', id);
+    forgetEdits('releases', id);
     refresh();
     toast(T('rel.create_failed'), 9000);
-    step('release set failed ' + ((e && e.code) || ''));
+    logStep('release set failed ' + ((e && e.code) || ''));
     return;
   }
-  selRel = id;
+  selectedRelease = id;
   if (withTemplate) {
     var tpl = CONFIG.releaseTemplate.map(function (t) {
       return [t[0], t[1].split('{v}').join(nm), t[2].split('{v}').join(nm), t[3]];
@@ -170,7 +175,7 @@ async function createRelease(name, withTemplate) {
         );
         made++;
       } catch (e) {
-        step('template item failed ' + ((e && e.code) || ''));
+        logStep('template item failed ' + ((e && e.code) || ''));
       }
     }
     if (made < tpl.length) {
@@ -186,18 +191,18 @@ async function createRelease(name, withTemplate) {
 }
 async function releaseVersion(r, moveTo) {
   var open = itemsOf(r.id).filter(function (i) {
-    return OPEN[i.status] && !i.archived;
+    return OPEN_STATUSES[i.status] && !i.archived;
   });
-  await patch('releases', r.id, { status: 'released', releasedAt: today() }, T('action.rel_released'));
+  await updateDoc('releases', r.id, { status: 'released', releasedAt: today() }, T('action.rel_released'));
   if (moveTo) {
     for (var k = 0; k < open.length; k++) {
-      await patch('items', open[k].id, { release: moveTo }, T('action.moved_next'));
+      await updateDoc('items', open[k].id, { release: moveTo }, T('action.moved_next'));
     }
     var nx = releases.filter(function (x) {
       return x.id === moveTo;
     })[0];
     if (nx && nx.status === 'planned') {
-      await patch('releases', nx.id, { status: 'active' }, T('action.rel_active'));
+      await updateDoc('releases', nx.id, { status: 'active' }, T('action.rel_active'));
     }
   }
 }
@@ -251,13 +256,13 @@ function confirmBox(o) {
         f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
       }
     };
-    tap(yes, function () {
+    onClick(yes, function () {
       done(true);
     });
-    tap(no, function () {
+    onClick(no, function () {
       done(false);
     });
-    tap(back, function (e) {
+    onClick(back, function (e) {
       if (e.target === back) {
         done(false);
       }
@@ -288,27 +293,27 @@ async function archiveRelease(r, on) {
     }
   }
   if (on) {
-    if (selRel === r.id) {
-      var a = activeRel();
-      var nx = relSorted().filter(function (x) {
+    if (selectedRelease === r.id) {
+      var a = activeRelease();
+      var nx = sortedReleases().filter(function (x) {
         return x.status !== 'archived' && x.id !== r.id;
       });
-      selRel = NOREL;
+      selectedRelease = NO_RELEASE;
       if (a && a.id !== r.id) {
-        selRel = a.id;
+        selectedRelease = a.id;
       } else if (nx.length) {
-        selRel = nx[nx.length - 1].id;
+        selectedRelease = nx[nx.length - 1].id;
       }
     }
-    var ok1 = await patch('releases', r.id, { status: 'archived', prevStatus: r.status }, T('action.rel_archived'));
+    var ok1 = await updateDoc('releases', r.id, { status: 'archived', prevStatus: r.status }, T('action.rel_archived'));
     if (ok1 !== false) {
       toast(T('rel.archived', { name: r.name }), 8000);
     }
   } else {
     var back = r.prevStatus && r.prevStatus !== 'archived' ? r.prevStatus : 'released';
-    var ok2 = await patch('releases', r.id, { status: back }, T('action.rel_restored'));
+    var ok2 = await updateDoc('releases', r.id, { status: back }, T('action.rel_restored'));
     if (ok2 !== false) {
-      toast(T('rel.restored', { name: r.name, status: RST[back] }));
+      toast(T('rel.restored', { name: r.name, status: RELEASE_STATUS_LABELS[back] }));
     }
   }
 }
@@ -323,15 +328,15 @@ async function deleteRelease(r, withItems) {
   var n = its.length;
   if (withItems) {
     its.forEach(function (i) {
-      tombstone(i.id);
+      markDeleted(i.id);
     });
   }
-  tombstoneRel(r.id);
-  var a = activeRel();
-  selRel = a && a.id !== r.id ? a.id : NOREL;
+  markReleaseDeleted(r.id);
+  var a = activeRelease();
+  selectedRelease = a && a.id !== r.id ? a.id : NO_RELEASE;
   if (!withItems) {
     for (var k = 0; k < its.length; k++) {
-      await patch('items', its[k].id, { release: '' }, T('action.moved_none'));
+      await updateDoc('items', its[k].id, { release: '' }, T('action.moved_none'));
     }
   }
   refresh();
@@ -355,10 +360,10 @@ async function deleteRelease(r, withItems) {
   } catch (e) {
     if (withItems) {
       its.slice(j || 0).forEach(function (i) {
-        untomb('items', i.id);
+        unmarkDeleted('items', i.id);
       });
     }
-    untomb('releases', r.id);
+    unmarkDeleted('releases', r.id);
     refresh();
     toast(T('rel.delete_failed', { why: (e && e.message) || T('common.error') }), 6000);
   }
@@ -368,7 +373,7 @@ async function removeItem(i) {
     toast(T('msg.no_permission'));
     return;
   }
-  tombstone(i.id);
+  markDeleted(i.id);
   refresh();
   try {
     await db.collection('items').doc(i.id).delete();
@@ -376,7 +381,7 @@ async function removeItem(i) {
     scheduleMirror();
     toast(T('msg.deleted', { key: keyOf(i) }), 5000);
   } catch (e) {
-    untomb('items', i.id);
+    unmarkDeleted('items', i.id);
     refresh();
     toast(T('msg.delete_failed', { key: keyOf(i) }), 6000);
   }

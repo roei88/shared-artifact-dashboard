@@ -44,7 +44,7 @@ def build():
     for mark, value in (("/*DATA*/ {}", json.loads(data)), ("/*FILES*/ {}", files)):
         if script.count(mark) != 1:
             sys.exit(f"demo/database.js needs {mark} once")
-        script = script.replace(mark, build_board.js(value))
+        script = script.replace(mark, build_board.to_js(value))
     cfg = board_config.load_config(demo / "board.config.en.json")
     page = build_board.build(cfg, board_config.read_source(cfg))
     return HEAD + "<script>\n" + script + "</script>\n" + page + "\n</body>\n</html>\n"

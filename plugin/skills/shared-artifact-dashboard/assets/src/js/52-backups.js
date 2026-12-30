@@ -2,12 +2,12 @@
      1. every edit is in the database the moment it is saved; 2. once a day the first open page stores a full compressed copy next to the data
      (collection "backups" + "backup_parts"); 3. a readable copy goes to a Google Doc outside this board; 4. a JSON file on request.
      Copies are compared with the live data and restored item by item. The page itself never carries data. */
-var BK = { daily: 14, weekly: 8, manual: 10, before: 5 };
+var BACKUPS_TO_KEEP = { daily: 14, weekly: 8, manual: 10, before: 5 };
 var BK_PART = 200000;
-var tabId = 't' + uid();
-var bkBusy = false;
-var bkList = null;
-var bkOpen = null;
+var tabId = 't' + newId();
+var backupBusy = false;
+var backupList = null;
+var backupOpen = null;
 function hash(s) {
   var a = 0xdeadbeef;
   var b = 0x41c6ce57;
@@ -20,17 +20,17 @@ function hash(s) {
   b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
-function allFresh() {
+function isAllConfirmed() {
   return ['items', 'releases', 'log', 'projects'].every(function (c) {
-    return liveFresh[c] && live[c];
+    return isConfirmed[c] && liveDocs[c];
   });
 }
-function rawData() {
-  return { items: live.items, releases: live.releases, log: live.log, projects: live.projects };
+function confirmedData() {
+  return { items: liveDocs.items, releases: liveDocs.releases, log: liveDocs.log, projects: liveDocs.projects };
 }
-function dataSig(d) {
+function dataSignature(d) {
   return hash(
-    canon(
+    canonicalText(
       ['items', 'releases', 'projects', 'log'].map(function (c) {
         return (d[c] || []).slice().sort(byId);
       }),
@@ -70,12 +70,12 @@ async function makeBackup(kind) {
   if (!db || !canWrite) {
     throw new Error(T('msg.no_permission'));
   }
-  if (!allFresh()) {
+  if (!isAllConfirmed()) {
     throw new Error(T('load.not_confirmed'));
   }
-  var d = rawData();
-  var sig = dataSig(d);
-  var at = now();
+  var d = confirmedData();
+  var sig = dataSignature(d);
+  var at = nowIso();
   var id = 'b' + at.replace(/[^0-9]/g, '').slice(0, 14) + Math.random().toString(36).slice(2, 5);
   var q = await zip(JSON.stringify(Object.assign({ format: 'board-backup/2', at: at }, d)));
   var n = Math.ceil(q.t.length / BK_PART);
@@ -89,7 +89,7 @@ async function makeBackup(kind) {
     at: at,
     day: today(),
     kind: kind,
-    by: kind === 'auto' ? T('person.auto') : meName(),
+    by: kind === 'auto' ? T('person.auto') : viewerName(),
     sig: sig,
     z: q.z,
     parts: n,
@@ -115,7 +115,7 @@ async function makeBackup(kind) {
     } catch (x) {}
     throw e;
   }
-  step('backup ' + kind + ' ' + id + ' (' + Math.round(q.t.length / 1024) + ' KB)');
+  logStep('backup ' + kind + ' ' + id + ' (' + Math.round(q.t.length / 1024) + ' KB)');
   return Object.assign({ id: id }, meta);
 }
 function week(at) {
@@ -124,7 +124,7 @@ function week(at) {
   t.setDate(t.getDate() - t.getDay());
   return t.getTime();
 }
-function toPrune(list) {
+function backupsToDelete(list) {
   var L = list.slice().sort(function (a, b) {
     return String(b.at).localeCompare(String(a.at));
   });
@@ -134,12 +134,12 @@ function toPrune(list) {
   });
   var wk = {};
   var w = 0;
-  auto.slice(0, BK.daily).forEach(function (m) {
+  auto.slice(0, BACKUPS_TO_KEEP.daily).forEach(function (m) {
     keep[m.id] = 1;
   });
   auto.forEach(function (m) {
     var k = week(m.at);
-    if (!wk[k] && w < BK.weekly) {
+    if (!wk[k] && w < BACKUPS_TO_KEEP.weekly) {
       wk[k] = 1;
       w++;
       keep[m.id] = 1;
@@ -148,14 +148,14 @@ function toPrune(list) {
   L.filter(function (m) {
     return m.kind === 'manual';
   })
-    .slice(0, BK.manual)
+    .slice(0, BACKUPS_TO_KEEP.manual)
     .forEach(function (m) {
       keep[m.id] = 1;
     });
   L.filter(function (m) {
     return m.kind === 'before';
   })
-    .slice(0, BK.before)
+    .slice(0, BACKUPS_TO_KEEP.before)
     .forEach(function (m) {
       keep[m.id] = 1;
     });
@@ -165,17 +165,17 @@ function toPrune(list) {
 }
 async function listBackups() {
   var s = await withTimeout(db.collection('backups').get(), 15000);
-  bkList = s.docs
+  backupList = s.docs
     .map(function (d) {
       return Object.assign({ id: d.id }, d.data());
     })
     .sort(function (a, b) {
       return String(b.at).localeCompare(String(a.at));
     });
-  return bkList;
+  return backupList;
 }
 async function pruneBackups() {
-  var out = toPrune(await listBackups());
+  var out = backupsToDelete(await listBackups());
   for (var k = 0; k < out.length; k++) {
     var m = out[k];
     await db.collection('backups').doc(m.id).delete();
@@ -187,20 +187,20 @@ async function pruneBackups() {
     }
   }
   if (out.length) {
-    step('old backups removed: ' + out.length);
+    logStep('old backups removed: ' + out.length);
     await listBackups();
   }
 }
 /* once a day, by whichever page is open first: a short lease makes sure only one of them does it; nothing is stored when nothing changed */
 async function dailyBackup() {
-  if (bkBusy || !db || !canWrite || !allFresh()) {
+  if (backupBusy || !db || !canWrite || !isAllConfirmed()) {
     return;
   }
   var day = today();
   if (readSetting('bk_day') === day) {
     return;
   }
-  bkBusy = true;
+  backupBusy = true;
   try {
     var ref = db.collection('board_state').doc('backup');
     var got = await ref.acquire({ holder: tabId, ttlMs: 60000 });
@@ -208,24 +208,24 @@ async function dailyBackup() {
       var s = await ref.get();
       var st = (s.exists && s.data()) || {};
       if (st.day !== day) {
-        var sig = dataSig(rawData());
+        var sig = dataSignature(confirmedData());
         if (st.sig !== sig) {
           await makeBackup('auto');
         } else {
-          step('backup skipped - nothing changed since ' + st.day);
+          logStep('backup skipped - nothing changed since ' + st.day);
         }
-        await ref.set({ day: day, sig: sig, at: now() });
+        await ref.set({ day: day, sig: sig, at: nowIso() });
         await pruneBackups();
       }
       saveSetting('bk_day', day);
-      if (bkList) {
+      if (backupList) {
         renderBackups();
       }
     }
   } catch (e) {
-    step('daily backup failed: ' + ((e && e.code) || (e && e.message) || 'error'));
+    logStep('daily backup failed: ' + ((e && e.code) || (e && e.message) || 'error'));
   }
-  bkBusy = false;
+  backupBusy = false;
 }
 async function loadBackup(m) {
   var t = '';
@@ -254,12 +254,12 @@ function cleanBackup(d) {
   return {
     at: d.at || d.exportedAt || '',
     items: d.items.filter(ok).map(function (x) {
-      var c = strip(x);
+      var c = withoutViewFields(x);
       delete c.key;
       return c;
     }),
-    releases: d.releases.filter(ok).map(strip),
-    projects: (d.projects || []).filter(ok).map(strip),
-    log: (d.log || []).filter(ok).map(strip),
+    releases: d.releases.filter(ok).map(withoutViewFields),
+    projects: (d.projects || []).filter(ok).map(withoutViewFields),
+    log: (d.log || []).filter(ok).map(withoutViewFields),
   };
 }

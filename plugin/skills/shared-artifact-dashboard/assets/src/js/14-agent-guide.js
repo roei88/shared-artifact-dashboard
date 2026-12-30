@@ -8,7 +8,7 @@ function keysOf(m) {
     .join(', ');
 }
 function agentDbText() {
-  var P = curP();
+  var P = currentProject();
   return [
     T('guide.db.intro', { name: P.name }),
     T('guide.db.link', { url: BOARD_URL }),
@@ -17,12 +17,14 @@ function agentDbText() {
     T('guide.db.version'),
     '   ' + T('guide.db.text'),
     T('guide.db.time'),
-    T('guide.db.values', { statuses: keysOf(ST), owners: keysOf(OWN), types: keysOf(TYPE) }),
+    T('guide.db.values', { statuses: keysOf(STATUS_LABELS), owners: keysOf(OWNER_LABELS), types: keysOf(TYPE_LABELS) }),
     T('guide.db.log', { symbol: P.symbol }),
     T('guide.db.new', { project: P.id }),
     '   ' +
       T('guide.db.release', {
-        which: activeRel() ? T('guide.db.release_active', { id: activeRel().id }) : T('guide.db.release_missing'),
+        which: activeRelease()
+          ? T('guide.db.release_active', { id: activeRelease().id })
+          : T('guide.db.release_missing'),
       }),
     T('guide.db.files'),
     T('guide.db.request'),

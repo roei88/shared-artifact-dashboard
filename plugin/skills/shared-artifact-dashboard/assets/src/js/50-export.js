@@ -1,53 +1,53 @@
 /* ---------- export & backup ---------- */
 function itemFields(i) {
   return [
-    [T('field.type'), TYPE[i.type]],
-    [T('field.sev'), i.type === 'request' ? '' : SEV[i.sev]],
-    [T('field.status'), ST[i.status]],
-    [T('field.owner'), OWN[i.owner]],
-    [T('field.opened_by'), openerOf(i)],
+    [T('field.type'), TYPE_LABELS[i.type]],
+    [T('field.sev'), i.type === 'request' ? '' : SEVERITY_LABELS[i.sev]],
+    [T('field.status'), STATUS_LABELS[i.status]],
+    [T('field.owner'), OWNER_LABELS[i.owner]],
+    [T('field.opened_by'), openedBy(i)],
     [T('field.branch'), i.branch || ''],
-    [T('field.blockedBy'), keysText(blockersOf(i))],
-    [T('field.pkg'), i.pkg !== 'general' ? PKG[i.pkg] : ''],
+    [T('field.blockedBy'), joinKeys(blockersOf(i))],
+    [T('field.pkg'), i.pkg !== 'general' ? PACKAGE_LABELS[i.pkg] : ''],
     [T('field.labels'), labelsOf(i).join(', ')],
-    [T('field.due'), i.due ? fmtDate(i.due) + (isOverdue(i) ? ' ' + T('export.overdue') : '') : ''],
+    [T('field.due'), i.due ? formatDate(i.due) + (isOverdue(i) ? ' ' + T('export.overdue') : '') : ''],
     [T('field.screen'), i.screen],
     [T('field.device'), i.device],
     [T('files.kind'), i.where],
     [T('field.reporters'), (i.reporters || 1) > 1 ? i.reporters : ''],
-    [T('field.created'), fmt(i.createdAt)],
-    [T('field.updated'), fmt(i.updatedAt)],
+    [T('field.created'), formatTime(i.createdAt)],
+    [T('field.updated'), formatTime(i.updatedAt)],
   ].filter(function (f) {
     return f[1];
   });
 }
 function exportSections() {
   var out = [];
-  relSorted()
+  sortedReleases()
     .reverse()
     .forEach(function (r) {
       out.push([
         r.id,
         T('export.release', {
           name: r.name,
-          status: RST[r.status],
-          due: r.targetDate ? T('export.release_due', { date: fmtDate(r.targetDate) }) : '',
+          status: RELEASE_STATUS_LABELS[r.status],
+          due: r.targetDate ? T('export.release_due', { date: formatDate(r.targetDate) }) : '',
         }),
       ]);
     });
-  out.push([NOREL, T('rel.none')]);
+  out.push([NO_RELEASE, T('rel.none')]);
   return out;
 }
 function exportMd() {
   var L = [
-    '# ' + T('board.title', { name: curP().name }),
+    '# ' + T('board.title', { name: currentProject().name }),
     '',
-    T('export.at', { at: fmt(now()) }) +
+    T('export.at', { at: formatTime(nowIso()) }) +
       (BOARD_URL ? ' · ' + BOARD_URL : '') +
-      (live.items ? '' : ' · ' + T('export.copy', { at: cacheAtText() })),
+      (liveDocs.items ? '' : ' · ' + T('export.copy', { at: cacheAtText() })),
   ];
-  var a = activeRel();
-  var l = liveRel();
+  var a = activeRelease();
+  var l = releasedRelease();
   L.push('', T('export.versions', { dev: a ? a.name : '-', live: l ? l.name : '-' }));
   exportSections().forEach(function (s) {
     var its = itemsOf(s[0]).filter(function (i) {
@@ -58,7 +58,7 @@ function exportMd() {
     }
     var p = progressOf(s[0]);
     L.push('', '## ' + T('export.progress', { name: s[1], done: p.done, total: p.total }));
-    COLS.forEach(function (g) {
+    COLUMNS.forEach(function (g) {
       var gi = its
         .filter(function (i) {
           return g[2].indexOf(i.status) >= 0 && !isWaiting(i);
@@ -99,7 +99,7 @@ function exportMd() {
             keyOf(i) +
             ' ' +
             i.title +
-            (i.owner !== 'none' ? ' (' + T('req.to', { name: OWN[i.owner] }) + ')' : ''),
+            (i.owner !== 'none' ? ' (' + T('req.to', { name: OWNER_LABELS[i.owner] }) + ')' : ''),
         );
       });
     }
@@ -121,9 +121,9 @@ function exportMd() {
     lg.forEach(function (e) {
       L.push(
         '- ' +
-          fmt(e.at) +
+          formatTime(e.at) +
           ' · ' +
-          whoOf(e) +
+          authorOf(e) +
           ' · ' +
           e.action +
           (e.key ? ' ' + e.key : '') +
@@ -142,7 +142,7 @@ function exportTxt() {
       return sp + (x === 'x' ? '[V] ' : '[ ] ');
     });
 }
-function esc(t) {
+function escapeHtml(t) {
   return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
   });
@@ -150,9 +150,9 @@ function esc(t) {
 function exportHtml() {
   var h = [
     '<div class="xp-doc"><h1>' +
-      T('board.title', { name: esc(curP().name) }) +
+      T('board.title', { name: escapeHtml(currentProject().name) }) +
       '</h1><p class="xp-meta">' +
-      T('export.at', { at: esc(fmt(now())) }) +
+      T('export.at', { at: escapeHtml(formatTime(nowIso())) }) +
       '</p>',
   ];
   exportSections().forEach(function (s) {
@@ -163,8 +163,8 @@ function exportHtml() {
       return;
     }
     var p = progressOf(s[0]);
-    h.push('<h2>' + esc(s[1]) + ' · ' + p.done + '/' + p.total + '</h2>');
-    COLS.forEach(function (g) {
+    h.push('<h2>' + escapeHtml(s[1]) + ' · ' + p.done + '/' + p.total + '</h2>');
+    COLUMNS.forEach(function (g) {
       var gi = its
         .filter(function (i) {
           return g[2].indexOf(i.status) >= 0;
@@ -173,24 +173,24 @@ function exportHtml() {
       if (!gi.length) {
         return;
       }
-      h.push('<h3>' + esc(g[1]) + ' (' + gi.length + ')</h3>');
+      h.push('<h3>' + escapeHtml(g[1]) + ' (' + gi.length + ')</h3>');
       gi.forEach(function (i) {
         h.push(
           '<div class="xp-item sev' +
             (i.type === 'request' ? 4 : +i.sev || 4) +
             '"><div class="xp-t"><b>' +
-            esc(keyOf(i)) +
+            escapeHtml(keyOf(i)) +
             '</b> ' +
-            esc(i.title) +
+            escapeHtml(i.title) +
             '</div><div class="xp-f">' +
             itemFields(i)
               .map(function (f) {
-                return esc(f[0]) + ': ' + esc(f[1]);
+                return escapeHtml(f[0]) + ': ' + escapeHtml(f[1]);
               })
               .join(' · ') +
             '</div>' +
-            (i.desc ? '<div class="xp-d">' + esc(i.desc) + '</div>' : '') +
-            (i.answer ? '<div class="xp-d">' + T('export.answer', { text: esc(i.answer) }) + '</div>' : '') +
+            (i.desc ? '<div class="xp-d">' + escapeHtml(i.desc) + '</div>' : '') +
+            (i.answer ? '<div class="xp-d">' + T('export.answer', { text: escapeHtml(i.answer) }) + '</div>' : '') +
             '</div>',
         );
       });
@@ -199,7 +199,7 @@ function exportHtml() {
   h.push('</div>');
   return h.join('');
 }
-function stamp() {
+function timestampForFile() {
   var d = new Date();
   return (
     d.getFullYear() +
@@ -268,7 +268,7 @@ async function exportPdf() {
       return;
     }
     await downloadsApi.save({
-      filename: symOf(curProj).toLowerCase() + '-board_' + stamp() + '.pdf',
+      filename: symbolOf(currentProjectId).toLowerCase() + '-board_' + timestampForFile() + '.pdf',
       data: pdf.output('arraybuffer'),
     });
     msg.textContent = T('export.pdf_saved');
@@ -337,13 +337,13 @@ function backupCsv() {
     [
       T('field.release'),
       function (i) {
-        return relName(i.release || NOREL);
+        return releaseName(i.release || NO_RELEASE);
       },
     ],
     [
       T('field.type'),
       function (i) {
-        return TYPE[i.type];
+        return TYPE_LABELS[i.type];
       },
     ],
     [T('field.title'), 'title'],
@@ -352,32 +352,32 @@ function backupCsv() {
     [
       T('field.sev'),
       function (i) {
-        return SEV[i.sev];
+        return SEVERITY_LABELS[i.sev];
       },
     ],
     [
       T('field.status'),
       function (i) {
-        return ST[i.status];
+        return STATUS_LABELS[i.status];
       },
     ],
     [
       T('field.owner'),
       function (i) {
-        return OWN[i.owner];
+        return OWNER_LABELS[i.owner];
       },
     ],
     [
       T('field.opened_by'),
       function (i) {
-        return openerOf(i);
+        return openedBy(i);
       },
     ],
     [T('field.branch'), 'branch'],
     [
       T('field.blockedBy'),
       function (i) {
-        return keysText(blockersOf(i));
+        return joinKeys(blockersOf(i));
       },
     ],
     [
@@ -389,7 +389,7 @@ function backupCsv() {
     [
       T('field.pkg'),
       function (i) {
-        return PKG[i.pkg];
+        return PACKAGE_LABELS[i.pkg];
       },
     ],
     [T('field.screen'), 'screen'],
@@ -405,13 +405,13 @@ function backupCsv() {
     [
       T('field.created'),
       function (i) {
-        return fmt(i.createdAt);
+        return formatTime(i.createdAt);
       },
     ],
     [
       T('field.updated'),
       function (i) {
-        return fmt(i.updatedAt);
+        return formatTime(i.updatedAt);
       },
     ],
     [T('field.note'), 'note'],
@@ -446,16 +446,16 @@ function backupJson() {
     {
       format: 'board-backup/2',
       url: BOARD_URL,
-      at: now(),
-      exportedBy: meName(),
-      projects: projects.map(strip),
-      releases: allReleases.map(strip),
+      at: nowIso(),
+      exportedBy: viewerName(),
+      projects: projects.map(withoutViewFields),
+      releases: allReleases.map(withoutViewFields),
       items: allItems.map(function (i) {
-        var c = strip(i);
+        var c = withoutViewFields(i);
         c.key = keyOf(i);
         return c;
       }),
-      log: allLogs.map(strip),
+      log: allLogs.map(withoutViewFields),
     },
     null,
     2,

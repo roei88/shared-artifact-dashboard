@@ -10,7 +10,7 @@
   function leave() {
     setTasksTab('items');
   }
-  tap(g, function () {
+  onClick(g, function () {
     if ($('pane-tasks').dataset.tt === 'set') {
       return leave();
     }
@@ -18,7 +18,7 @@
     $('createbox').hidden = true;
     setTasksTab('set');
   });
-  tap($('set-done'), function () {
+  onClick($('set-done'), function () {
     leave();
     g.focus();
   });
@@ -34,7 +34,7 @@
         b.removeAttribute('lang');
       }
       b.setAttribute('aria-pressed', o[0] === current);
-      tap(b, function () {
+      onClick(b, function () {
         [].forEach.call(box.children, function (x) {
           x.setAttribute('aria-pressed', x === b);
         });
@@ -49,11 +49,11 @@
   }
   choice(
     'set-lang',
-    LANGUAGES[LG][0],
-    langList().map(function (l) {
+    LANGUAGES[languageIndex][0],
+    languagesByDirection().map(function (l) {
       return [l[0], l[1], l[0]];
     }),
-    setLang,
+    setLanguage,
   );
   choice(
     'set-mode',
@@ -85,21 +85,21 @@
       relook();
     },
   );
-  tap($('set-proj'), function () {
-    projForm(curP());
+  onClick($('set-proj'), function () {
+    openProjectForm(currentProject());
   });
-  tap($('set-newproj'), function () {
-    projForm(null);
+  onClick($('set-newproj'), function () {
+    openProjectForm(null);
   });
   var t = document.querySelector('.tour');
   var b = $('set-tour');
   b.hidden = !t;
-  tap(b, function () {
+  onClick(b, function () {
     leave();
     g.focus();
     t.click();
   });
-  tap($('set-diag'), function () {
+  onClick($('set-diag'), function () {
     $('tt-diag').click();
   });
 })();

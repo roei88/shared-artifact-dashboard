@@ -10,16 +10,16 @@ function blockDocs(ids) {
     })
     .filter(Boolean);
 }
-function keysText(l) {
+function joinKeys(l) {
   return l.map(keyOf).join(', ');
 }
 function blockersOf(i) {
   function on(x) {
-    return OPEN[x.status] && !x.archived && projOf(x) === projOf(i);
+    return OPEN_STATUSES[x.status] && !x.archived && projectIdOf(x) === projectIdOf(i);
   }
   return on(i) ? blockDocs(i.blockedBy).filter(on) : [];
 }
-function waitsFor(i, id, seen) {
+function isWaitingFor(i, id, seen) {
   if (i.id === id) {
     return true;
   }
@@ -28,7 +28,7 @@ function waitsFor(i, id, seen) {
   }
   seen[i.id] = 1;
   return blockDocs(i.blockedBy).some(function (x) {
-    return waitsFor(x, id, seen);
+    return isWaitingFor(x, id, seen);
   });
 }
 /* the field shows keys. An id that it does not show (a deleted task) stays in the list; what someone else added meanwhile stays too */
@@ -36,7 +36,7 @@ function blockField(i) {
   var l = document.createElement('label');
   var n = document.createElement('input');
   var was = blockDocs(i.blockedBy).filter(function (x) {
-    return projOf(x) === projOf(i);
+    return projectIdOf(x) === projectIdOf(i);
   });
   var ids = was.map(function (x) {
     return x.id;
@@ -45,7 +45,7 @@ function blockField(i) {
   l.htmlFor = n.id = 'e-blk-' + i.id;
   n.type = 'text';
   n.dir = 'ltr';
-  n.value = keysText(was);
+  n.value = joinKeys(was);
   n.addEventListener('change', function () {
     var mine = [];
     var bad = '';
@@ -55,14 +55,14 @@ function blockField(i) {
       .filter(Boolean)
       .forEach(function (k) {
         if (/^\d+$/.test(k)) {
-          k = symOf(projOf(i)) + '-' + k;
+          k = symbolOf(projectIdOf(i)) + '-' + k;
         }
         var x = items.filter(function (y) {
           return keyOf(y) === k;
         })[0];
         if (!x) {
           bad = T('msg.block_unknown', { key: k });
-        } else if (ids.indexOf(x.id) < 0 && waitsFor(x, i.id, {})) {
+        } else if (ids.indexOf(x.id) < 0 && isWaitingFor(x, i.id, {})) {
           bad = T('msg.block_loop', { key: k });
         } else if (mine.indexOf(x.id) < 0) {
           mine.push(x.id);
@@ -71,7 +71,7 @@ function blockField(i) {
     if (bad) {
       toast(bad, 6000);
     } else {
-      patch('items', i.id, { blockedBy: mergeList(ids, mine, freshOf(i).blockedBy) });
+      updateDoc('items', i.id, { blockedBy: mergeList(ids, mine, latestItem(i).blockedBy) });
     }
   });
   l.appendChild(n);

@@ -92,6 +92,26 @@ class Docs(unittest.TestCase):
         ]
         self.assertEqual(bad, [])
 
+    def test_every_named_function_exists(self):
+        sources = [
+            *sorted((SKILL / "assets" / "src" / "js").glob("*.js")),
+            *sorted((SKILL / "scripts").glob("*.[jp][sy]")),
+        ]
+        code = "".join(p.read_text("utf-8") for p in sources)
+        defined = set(re.findall(r"(?:function|def) ([\w$]+)\(", code))
+        defined |= set(
+            re.findall(r"(?:var |const |let )?\b([\w$]+) *[=:] *(?:async )?(?:function\b|\([^()\n]*\) =>)", code)
+        )
+        platform = {"data", "get", "onSnapshot"}  # of the database and its answers
+        named = [SKILL / "references" / n.name for n in sorted((SKILL / "references").glob("*.md"))]
+        bad = [
+            f"{d.relative_to(ROOT).as_posix()}: {name}()"
+            for d in [*named, ROOT / "CONTRIBUTING.md", ROOT / "docs" / "details.md"]
+            for name in re.findall(r"`([\w$]+)\(\)`", d.read_text("utf-8"))
+            if name not in defined | platform
+        ]
+        self.assertEqual(bad, [])
+
     def test_every_version_has_notes_whose_pictures_exist(self):
         notes = ROOT / "docs" / "releases"
         versions = re.findall(r"^## (\d+\.\d+\.\d+) - ", (ROOT / "CHANGELOG.md").read_text("utf-8"), re.M)

@@ -1,23 +1,23 @@
 /* ---------- releases ---------- */
-function relSorted() {
+function sortedReleases() {
   return releases.slice().sort(function (a, b) {
     return (a.order || 0) - (b.order || 0);
   });
 }
-function activeRel() {
-  var a = relSorted().filter(function (r) {
+function activeRelease() {
+  var a = sortedReleases().filter(function (r) {
     return r.status === 'active';
   });
   return a[a.length - 1] || null;
 }
-function liveRel() {
-  var a = relSorted().filter(function (r) {
+function releasedRelease() {
+  var a = sortedReleases().filter(function (r) {
     return r.status === 'released';
   });
   return a[a.length - 1] || null;
 }
-function relName(id) {
-  if (!id || id === NOREL) {
+function releaseName(id) {
+  if (!id || id === NO_RELEASE) {
     return T('rel.none');
   }
   var r = releases.filter(function (x) {
@@ -25,39 +25,39 @@ function relName(id) {
   })[0];
   return r ? T('rel.name', { name: r.name }) : id;
 }
-function newTaskRel() {
+function releaseForNewTask() {
   var r = releases.filter(function (x) {
-    return x.id === selRel;
+    return x.id === selectedRelease;
   })[0];
   if (r && (r.status === 'released' || r.status === 'archived')) {
-    var a = activeRel();
-    return a ? a.id : NOREL;
+    var a = activeRelease();
+    return a ? a.id : NO_RELEASE;
   }
-  return selRel;
+  return selectedRelease;
 }
-function relMap(own) {
+function releaseChoices(own) {
   var m = {};
-  relSorted()
+  sortedReleases()
     .filter(function (r) {
       return r.status !== 'archived' || r.id === own;
     })
     .forEach(function (r) {
-      m[r.id] = T('rel.name_status', { name: r.name, status: RST[r.status] });
+      m[r.id] = T('rel.name_status', { name: r.name, status: RELEASE_STATUS_LABELS[r.status] });
     });
-  m[NOREL] = T('rel.none');
+  m[NO_RELEASE] = T('rel.none');
   return m;
 }
 /* a task whose version was deleted (while someone else was adding it, for example) belongs to no version; otherwise no view would show it */
-function relOf(i) {
+function releaseIdOf(i) {
   return releases.some(function (r) {
     return r.id === i.release;
   })
     ? i.release
-    : NOREL;
+    : NO_RELEASE;
 }
 function itemsOf(rid) {
   return items.filter(function (i) {
-    return relOf(i) === rid;
+    return releaseIdOf(i) === rid;
   });
 }
 function nextName(n) {
@@ -72,9 +72,9 @@ function nextName(n) {
 }
 
 /* ---------- comparing values ---------- */
-function canon(v) {
+function canonicalText(v) {
   if (Array.isArray(v)) {
-    return '[' + v.map(canon).join(',') + ']';
+    return '[' + v.map(canonicalText).join(',') + ']';
   }
   if (v && typeof v === 'object') {
     return (
@@ -85,7 +85,7 @@ function canon(v) {
         })
         .sort()
         .map(function (k) {
-          return JSON.stringify(k) + ':' + canon(v[k]);
+          return JSON.stringify(k) + ':' + canonicalText(v[k]);
         })
         .join(',') +
       '}'

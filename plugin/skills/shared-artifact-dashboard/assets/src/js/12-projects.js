@@ -1,21 +1,21 @@
 /* projects: every task, version and log entry belongs to one project; entries with no project field belong to the first project */
-var LOGO0 = (function () {
+var defaultLogo = (function () {
   var e = document.querySelector('.ovr-top .logo');
   return e ? e.getAttribute('src') : '';
 })();
-var PROJ0 = { id: CONFIG.project.id, name: CONFIG.project.name, symbol: CONFIG.project.symbol, icon: '' };
-var curProj = readSetting('proj', PROJ0.id);
+var MAIN_PROJECT = { id: CONFIG.project.id, name: CONFIG.project.name, symbol: CONFIG.project.symbol, icon: '' };
+var currentProjectId = readSetting('proj', MAIN_PROJECT.id);
 var projects = [];
 var allItems = [];
 var allReleases = [];
 var allLogs = [];
 var noDb = false;
-function projOf(x) {
-  return (x && x.project) || PROJ0.id;
+function projectIdOf(x) {
+  return (x && x.project) || MAIN_PROJECT.id;
 }
-function projList() {
+function listProjects() {
   var map = {};
-  map[PROJ0.id] = Object.assign({}, PROJ0);
+  map[MAIN_PROJECT.id] = Object.assign({}, MAIN_PROJECT);
   projects.forEach(function (q) {
     map[q.id] = Object.assign({}, map[q.id] || {}, q);
   });
@@ -24,27 +24,27 @@ function projList() {
       return map[k];
     })
     .sort(function (a, b) {
-      if (a.id === PROJ0.id) {
+      if (a.id === MAIN_PROJECT.id) {
         return -1;
       }
-      if (b.id === PROJ0.id) {
+      if (b.id === MAIN_PROJECT.id) {
         return 1;
       }
       return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
     });
 }
-function projById(id) {
+function projectById(id) {
   return (
-    projList().filter(function (q) {
+    listProjects().filter(function (q) {
       return q.id === id;
-    })[0] || Object.assign({}, PROJ0)
+    })[0] || Object.assign({}, MAIN_PROJECT)
   );
 }
-function curP() {
-  return projById(curProj);
+function currentProject() {
+  return projectById(currentProjectId);
 }
-function symOf(pid) {
-  return projById(pid).symbol || PROJ0.symbol;
+function symbolOf(pid) {
+  return projectById(pid).symbol || MAIN_PROJECT.symbol;
 }
 function genIcon(q) {
   var cols = ['#1c37b0', '#1f6f86', '#b3203a', '#8a6100', '#47632f', '#211d1b'];
@@ -67,7 +67,7 @@ function genIcon(q) {
     '" font-family="Arial,Helvetica,sans-serif" font-size="' +
     fontSize +
     '" font-weight="700" fill="#fff" text-anchor="middle">' +
-    esc(t.slice(0, 5)) +
+    escapeHtml(t.slice(0, 5)) +
     '</text></svg>';
   return 'data:image/svg+xml,' + encodeURIComponent(svg);
 }
@@ -75,13 +75,13 @@ function iconOf(q) {
   if (/^data:image\//.test(q.icon)) {
     return q.icon;
   }
-  return q.id === PROJ0.id && LOGO0 ? LOGO0 : genIcon(q);
+  return q.id === MAIN_PROJECT.id && defaultLogo ? defaultLogo : genIcon(q);
 }
-var FIELD = {
-  status: [T('field.status'), ST],
-  sev: [T('field.sev'), SEV],
-  owner: [T('field.owner'), OWN],
-  type: [T('field.type'), TYPE],
+var LOGGED_FIELDS = {
+  status: [T('field.status'), STATUS_LABELS],
+  sev: [T('field.sev'), SEVERITY_LABELS],
+  owner: [T('field.owner'), OWNER_LABELS],
+  type: [T('field.type'), TYPE_LABELS],
   release: [T('field.release')],
   reporters: [T('field.reporters')],
   note: [T('field.note')],
@@ -110,7 +110,7 @@ var AGENT = [
   T('guide.browser.9'),
 ].join('\n');
 function agentText() {
-  var P = curP();
+  var P = currentProject();
   return AGENT.replace(/%(NAME|SYM|URL)%/g, function (m, k) {
     if (k === 'NAME') {
       return P.name;

@@ -67,9 +67,9 @@ One rounded element: `[Version 1.2 v][status chip][target date][build][3/14 done
 The board runs inside claude.ai in an iframe whose size changes as the mouse moves (toolbars appear and hide). A menu that closes on `resize` vanishes the moment the user reaches for its button.
 
 ```js
-window.addEventListener('resize',placeVerMenu);           // reposition, do not close
-function renderRelPanel(){var reopen=!!$('vb-menu');renderRelPanel0();
-  if(reopen&&!$('vb-menu')){var pk=document.querySelector('#relpanel .vb-pick');if(pk)toggleVerMenu(pk,true)}}  // redraw keeps it open, without stealing focus
+window.addEventListener('resize',placeReleaseMenu);           // reposition, do not close
+function renderReleasePanel(){var reopen=!!$('vb-menu');drawReleasePanel();
+  if(reopen&&!$('vb-menu')){var pk=document.querySelector('#relpanel .vb-pick');if(pk)toggleReleaseMenu(pk,true)}}  // redraw keeps it open, without stealing focus
 ```
 
 - Append floating menus to `body` with `position:fixed`; compute top/left from the trigger's rect; clamp to the viewport.
@@ -137,7 +137,7 @@ Any action that hides data needs a visible way back, and any action that removes
 - **Editor** (`86-editor.css`), after the colours of Visual Studio Code. Wide screens: the areas are icons with names at the side, the search is in the middle of the title bar, the version is in the bar at the bottom. Words have the colours of code: a key, a type, a label. Stages are dots, like the marks of a changed file. A phone keeps the usual order of the page.
 - `--c1` to `--c4` are light colours: a dark look must set them too, or the list shows pale cards with pale words (test 70).
 - In both, a colour means a stage, a severity or something to press, never decoration.
-- A panel that opens from a button calls `drop()`: it opens upwards when the button is at the bottom.
+- A panel that opens from a button calls `placePanel()`: it opens upwards when the button is at the bottom.
 - Test a layout change in both looks: tests 5 and 15 cover "fields", 67 covers "editor".
 
 ## 11. Direction and language
@@ -145,7 +145,7 @@ Any action that hides data needs a visible way back, and any action that removes
 - The direction comes from `assets/languages.json` (`dir`: `rtl` or `ltr`). Fix no side in the source: use logical properties (`margin-inline-start`, `padding-inline`, `border-inline-start`, `inset-inline-end`) so the layout mirrors by itself.
 - A select's chevron sits at the end of the text: `inset-inline-end`, not `left` or `right`.
 - Keys and symbols (`PRJ-17`, `APP`) get `dir="ltr"` inputs.
-- The language button (`63-language.js`) is always in sight: beside the settings from 1180 px, at the end of the two tabs below that. It has the sign for translation and no flag, and each language stands in its own script with its own `lang` and `dir`, so a person finds it on a page they cannot read. The ones from left to right stand together, then the ones from right to left in rows of their own (`langList()`).
+- The language button (`63-language.js`) is always in sight: beside the settings from 1180 px, at the end of the two tabs below that. It has the sign for translation and no flag, and each language stands in its own script with its own `lang` and `dir`, so a person finds it on a page they cannot read. The ones from left to right stand together, then the ones from right to left in rows of their own (`languagesByDirection()`).
 - Test in both languages with real strings; Hebrew words are shorter in pixels than English but labels get longer.
 
 ## 12. Research sources used

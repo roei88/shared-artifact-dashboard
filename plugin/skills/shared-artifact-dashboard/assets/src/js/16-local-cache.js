@@ -38,11 +38,16 @@ function saveCache() {
     return;
   }
   cacheT = setTimeout(function () {
-    if (!liveFresh.items || !liveFresh.releases || !liveFresh.projects) {
+    if (!isConfirmed.items || !isConfirmed.releases || !isConfirmed.projects) {
       return;
     }
     try {
-      var j = JSON.stringify({ at: now(), items: live.items, releases: live.releases, projects: live.projects });
+      var j = JSON.stringify({
+        at: nowIso(),
+        items: liveDocs.items,
+        releases: liveDocs.releases,
+        projects: liveDocs.projects,
+      });
       if (j.length < 1500000) {
         localStorage.setItem(CACHE_KEY, j);
       }
@@ -60,17 +65,17 @@ var myId = null;
 var canWrite = false;
 var cacheShown = false;
 var loadNote = false;
-var live = { items: null, releases: null, log: null };
-var liveFresh = {};
+var liveDocs = { items: null, releases: null, log: null };
+var isConfirmed = {};
 var livePending = {};
 var staleShown = false;
-function baseOf(col) {
-  var lv = live[col];
+function docsToShow(col) {
+  var lv = liveDocs[col];
   var sd = CACHE[col] || [];
   if (!lv) {
     return sd;
   }
-  if (liveFresh[col] || (snapN[col] || {}).confirmed) {
+  if (isConfirmed[col] || (snapshotCounts[col] || {}).confirmed) {
     return lv;
   } /* once confirmed, never the older saved copy: it still holds what was deleted since */
   var m = {};
@@ -88,27 +93,27 @@ function baseOf(col) {
   });
 }
 function updateSyncState() {
-  var fresh = !!(liveFresh.items && liveFresh.releases);
+  var fresh = !!(isConfirmed.items && isConfirmed.releases);
   var lg = document.querySelector('.ovr-top .logo');
   if (fresh) {
-    if (syncOk()) {
+    if (isSynced()) {
       syncBad = 0;
     }
     if (staleShown) {
       staleShown = false;
-      step('live data confirmed again');
+      logStep('live data confirmed again');
     }
     if (lg) {
       lg.classList.remove('stale');
     }
-    setSync(T('sync.ok'));
+    showSyncState(T('sync.ok'));
   }
 }
 function showStale(why) {
-  if (liveFresh.items && liveFresh.releases) {
+  if (isConfirmed.items && isConfirmed.releases) {
     return;
   }
-  if (!cacheShown && !live.items && !loadNote) {
+  if (!cacheShown && !liveDocs.items && !loadNote) {
     loadNote = true;
     setStatus(T('load.waiting'), T('load.waiting_hint'));
   }
@@ -116,10 +121,10 @@ function showStale(why) {
   if (lg) {
     lg.classList.add('stale');
   }
-  setSync(T('sync.saved_copy'));
+  showSyncState(T('sync.saved_copy'));
   if (!staleShown) {
     staleShown = true;
-    step('stale view (' + why + ')');
+    logStep('stale view (' + why + ')');
   }
 }
 var downloadsApi = null;
@@ -127,13 +132,13 @@ var USER_IDS = CONFIG.userIds;
 var items = [];
 var releases = [];
 var logs = [];
-var selRel = '';
+var selectedRelease = '';
 var selAuto = '';
 var view = 'board';
 var filter = 'open';
 var special = '';
 var typeFilter = '';
-var xf = { own: '', sev: '', pkg: '', src: '' };
+var extraFilters = { own: '', sev: '', pkg: '', src: '' };
 var sortBy = 'manual';
 var query = '';
 var lastNew = null;
@@ -151,9 +156,20 @@ var sticky = {};
 var pendingRender = false;
 var logWho = '';
 function viewKey() {
-  return [filter, special, typeFilter, xf.own, xf.sev, xf.pkg, xf.src, selRel, query, view].join('|');
+  return [
+    filter,
+    special,
+    typeFilter,
+    extraFilters.own,
+    extraFilters.sev,
+    extraFilters.pkg,
+    extraFilters.src,
+    selectedRelease,
+    query,
+    view,
+  ].join('|');
 }
-function xfVal(i, k) {
+function filterValueOf(i, k) {
   if (k === 'own') {
     return i.owner || 'none';
   }
@@ -165,18 +181,18 @@ function xfVal(i, k) {
   }
   return i.source || 'other';
 }
-function xfCount() {
+function countExtraFilters() {
   return ['own', 'sev', 'pkg', 'src'].filter(function (k) {
-    return !!xf[k];
+    return !!extraFilters[k];
   }).length;
 }
-function editingIn(id) {
+function isTypingIn(id) {
   var ae = document.activeElement;
   var box = $(id);
   return !!(ae && box && box.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
 }
-function editing() {
-  return editingIn('items');
+function isTypingInTasks() {
+  return isTypingIn('items');
 }
 
 var pendingPanel = { inbox: false, relpanel: false };
@@ -268,16 +284,16 @@ function el(tag, cls, text) {
   }
   return e;
 }
-function tap(e, fn) {
+function onClick(e, fn) {
   e.addEventListener('click', fn);
 }
-function now() {
+function nowIso() {
   return new Date().toISOString();
 }
-function uid() {
+function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
-function fmt(iso) {
+function formatTime(iso) {
   if (!iso) {
     return '';
   }
@@ -286,18 +302,18 @@ function fmt(iso) {
     return '';
   }
   return T('format.time', {
-    d: p2(d.getDate()),
-    m: p2(d.getMonth() + 1),
+    d: twoDigits(d.getDate()),
+    m: twoDigits(d.getMonth() + 1),
     y: d.getFullYear(),
-    yy: p2(d.getFullYear() % 100),
-    h: p2(d.getHours()),
-    min: p2(d.getMinutes()),
+    yy: twoDigits(d.getFullYear() % 100),
+    h: twoDigits(d.getHours()),
+    min: twoDigits(d.getMinutes()),
   });
 }
-function p2(n) {
+function twoDigits(n) {
   return String(n).padStart(2, '0');
 }
-function fmtDate(ymd) {
+function formatDate(ymd) {
   if (!ymd) {
     return '';
   }
@@ -306,7 +322,7 @@ function fmtDate(ymd) {
 }
 function today() {
   var d = new Date();
-  return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  return d.getFullYear() + '-' + twoDigits(d.getMonth() + 1) + '-' + twoDigits(d.getDate());
 }
 function fillSelect(select, map, def) {
   select.textContent = '';
@@ -350,10 +366,10 @@ function setStatus(title, detail) {
     s.appendChild(el('span', 'small muted', detail));
   }
 }
-var snapN = {};
+var snapshotCounts = {};
 function diagData() {
   var newest = '';
-  (live.items || []).forEach(function (d) {
+  (liveDocs.items || []).forEach(function (d) {
     var u = String(d.updatedAt || '');
     if (u > newest) {
       newest = u;
@@ -364,14 +380,14 @@ function diagData() {
     now: new Date().toISOString(),
     ua: navigator.userAgent.slice(0, 160),
     url: location.href.split('#')[0].slice(0, 80),
-    live: { items: !!live.items, releases: !!live.releases, log: !!live.log },
+    live: { items: !!liveDocs.items, releases: !!liveDocs.releases, log: !!liveDocs.log },
     fresh: {
-      items: !!liveFresh.items,
-      releases: !!liveFresh.releases,
-      log: !!liveFresh.log,
-      projects: !!liveFresh.projects,
+      items: !!isConfirmed.items,
+      releases: !!isConfirmed.releases,
+      log: !!isConfirmed.log,
+      projects: !!isConfirmed.projects,
     },
-    snaps: snapN,
+    snaps: snapshotCounts,
     newestLiveItem: newest,
     cacheAt: CACHE.at,
     sort: sortBy,

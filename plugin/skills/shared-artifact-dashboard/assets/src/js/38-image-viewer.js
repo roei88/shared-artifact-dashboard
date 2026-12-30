@@ -1,6 +1,6 @@
 /* image viewer (lightbox): modal dialog over everything, Escape / close button / click outside the image close it,
      arrow keys and buttons move between the card's images, focus returns to the tile that opened it */
-var lbState = null;
+var viewerState = null;
 function openViewer(imgs, idx, opener) {
   if (!imgs.length) {
     return;
@@ -14,7 +14,7 @@ function openViewer(imgs, idx, opener) {
   var x = el('button', 'lb-x', '✕');
   x.setAttribute('aria-label', T('viewer.close'));
   x.title = T('viewer.close_tip');
-  tap(x, function () {
+  onClick(x, function () {
     closeViewer();
   });
   var fig = el('figure', 'lb-fig');
@@ -31,14 +31,14 @@ function openViewer(imgs, idx, opener) {
   [prev, next, dl].forEach(function (b) {
     b.type = 'button';
   });
-  tap(prev, function () {
-    show(lbState.i - 1);
+  onClick(prev, function () {
+    show(viewerState.i - 1);
   });
-  tap(next, function () {
-    show(lbState.i + 1);
+  onClick(next, function () {
+    show(viewerState.i + 1);
   });
-  tap(dl, function () {
-    downloadFile(lbState.imgs[lbState.i]);
+  onClick(dl, function () {
+    downloadFile(viewerState.imgs[viewerState.i]);
   });
   bar.appendChild(prev);
   bar.appendChild(cnt);
@@ -55,7 +55,7 @@ function openViewer(imgs, idx, opener) {
   back.addEventListener('pointerdown', function (e) {
     down = outside(e.target);
   });
-  tap(back, function (e) {
+  onClick(back, function (e) {
     if (down && outside(e.target)) {
       closeViewer();
     }
@@ -69,10 +69,10 @@ function openViewer(imgs, idx, opener) {
     }
   });
   function show(i) {
-    var n = lbState.imgs.length;
+    var n = viewerState.imgs.length;
     i = ((i % n) + n) % n;
-    lbState.i = i;
-    var f = lbState.imgs[i];
+    viewerState.i = i;
+    var f = viewerState.imgs[i];
     var t = fileTitle(f) || T('viewer.image');
     im.onerror = function () {
       cap.textContent = T('viewer.failed', { title: t });
@@ -85,7 +85,7 @@ function openViewer(imgs, idx, opener) {
     cnt.textContent = n > 1 ? T('viewer.count', { i: i + 1, n: n }) : '';
     prev.hidden = next.hidden = cnt.hidden = n < 2;
   }
-  lbState = {
+  viewerState = {
     imgs: imgs,
     i: idx < 0 ? 0 : idx,
     fid: opener && opener.dataset ? opener.dataset.fid : '',
@@ -96,15 +96,15 @@ function openViewer(imgs, idx, opener) {
   };
   document.body.appendChild(back);
   document.body.classList.add('fl-lock');
-  show(lbState.i);
+  show(viewerState.i);
   x.focus({ preventScroll: true });
 }
 function closeViewer(silent) {
-  var s = lbState;
+  var s = viewerState;
   if (!s) {
     return;
   }
-  lbState = null;
+  viewerState = null;
   s.back.remove();
   s.inert.forEach(function (n) {
     n.inert = false;
@@ -128,7 +128,7 @@ function closeViewer(silent) {
 window.addEventListener(
   'keydown',
   function (e) {
-    if (!lbState) {
+    if (!viewerState) {
       return;
     }
     if (e.key === 'Escape') {
@@ -137,10 +137,10 @@ window.addEventListener(
       closeViewer();
       return;
     }
-    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && lbState.imgs.length > 1) {
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && viewerState.imgs.length > 1) {
       e.preventDefault();
       e.stopPropagation();
-      lbState.show(lbState.i + (e.key.slice(5).toLowerCase() === (RTL ? 'left' : 'right') ? 1 : -1));
+      viewerState.show(viewerState.i + (e.key.slice(5).toLowerCase() === (RTL ? 'left' : 'right') ? 1 : -1));
     }
   },
   true,

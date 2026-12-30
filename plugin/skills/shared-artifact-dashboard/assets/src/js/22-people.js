@@ -1,4 +1,4 @@
-function step(s) {
+function logStep(s) {
   diagState.steps.push(new Date().toISOString().slice(11, 19) + ' ' + s);
   var d = $('diag');
   if (d) {
@@ -15,11 +15,11 @@ function withTimeout(p, ms) {
     }),
   ]);
 }
-function meKey() {
+function viewerKey() {
   return readSetting('me', '');
 }
-function idName(id) {
-  return Object.prototype.hasOwnProperty.call(USER_IDS, id) ? OWN[USER_IDS[id]] : '';
+function nameOfUserId(id) {
+  return Object.prototype.hasOwnProperty.call(USER_IDS, id) ? OWNER_LABELS[USER_IDS[id]] : '';
 }
 var REPO_URL = CONFIG.repoUrl;
 function branchOf(i) {
@@ -55,21 +55,21 @@ function branchChip(i) {
 }
 /* a saved name, or '' when it only says that nobody was named, in whatever language the board had then. The scripts sign as "Claude"; it is shown in the viewer's language */
 var NOBODY = CONFIG.namesOfNobody;
-function named(n) {
+function realName(n) {
   n = String(n || '').trim();
   return NOBODY.indexOf(n) < 0 ? n.replace(/\bClaude\b/, T('person.claude')) : '';
 }
-function openerOf(i) {
-  return named(i.createdBy) || idName(i.by) || '';
+function openedBy(i) {
+  return realName(i.createdBy) || nameOfUserId(i.by) || '';
 }
-function meName() {
-  var k = meKey();
-  return k ? ME[k] : idName(myId) || T('person.unknown');
+function viewerName() {
+  var k = viewerKey();
+  return k ? VIEWER_LABELS[k] : nameOfUserId(myId) || T('person.unknown');
 }
-function whoOf(e) {
-  return named(e && e.who) || idName(e && e.by) || T('person.unknown');
+function authorOf(e) {
+  return realName(e && e.who) || nameOfUserId(e && e.by) || T('person.unknown');
 }
-function setSync(t) {
+function showSyncState(t) {
   var e = $('sync');
   if (e) {
     e.textContent = t;
@@ -79,7 +79,7 @@ function setSync(t) {
     lg.title = T('sync.title', { state: t });
   }
 }
-function strip(o) {
+function withoutViewFields(o) {
   var c = Object.assign({}, o);
   delete c._n;
   delete c._dup;

@@ -349,7 +349,8 @@ def enums(cfg):
     the source."""
     t = load_lang(cfg["lang"])
     src = re.sub(r"\bT\(\s*'([\w.]+)'\s*\)", lambda m: "'" + js_text(t.get(m.group(1), "")) + "'", read_source())
-    e = {k: js_map(src, v) for k, v in {"type": "TYPE", "sev": "SEV", "status": "ST", "release_status": "RST"}.items()}
+    maps = {"type": "TYPE", "sev": "SEVERITY", "status": "STATUS", "release_status": "RELEASE_STATUS"}
+    e = {k: js_map(src, f"{v}_LABELS") for k, v in maps.items()}
     e["owner"] = {"none": t["config.no_owner"], **{m["key"]: m["name"] for m in cfg["members"]}}
     e["pkg"] = cfg["packages"]
     e["source"] = cfg["sources"]

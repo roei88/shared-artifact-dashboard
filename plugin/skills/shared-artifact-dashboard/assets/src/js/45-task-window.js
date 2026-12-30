@@ -1,117 +1,129 @@
-/* floating card window: opened from the card's title icon; closes the card on the board first; closing it does not reopen the card */
+// floating card window: opened from the card's title icon; closes the card on the board first;
+// closing it does not reopen the card
 var floatId = null;
 var pendingTaskWindow = false;
-function openTaskWindow(i) {
-  openDetails[i.id] = false;
-  var bd = document.querySelector('#items .card.item[data-id="' + i.id + '"]>details');
-  if (bd && bd.open) {
-    bd.open = false;
+function openTaskWindow(item) {
+  openDetails[item.id] = false;
+  var details = document.querySelector('#items .card.item[data-id="' + item.id + '"]>details');
+  if (details && details.open) {
+    details.open = false;
   }
-  floatId = i.id;
+  floatId = item.id;
   renderTaskWindow(true);
 }
 var floatInert = [];
 var floatDown = false;
 function closeTaskWindow() {
-  var b = $('fl-back');
-  var a = document.activeElement;
-  if (b && a && b.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) {
-    a.blur();
+  var back = $('fl-back');
+  var focused = document.activeElement;
+  if (back && focused && back.contains(focused) && /^(INPUT|TEXTAREA)$/.test(focused.tagName)) {
+    focused.blur();
   }
   var id = floatId;
   floatId = null;
   pendingTaskWindow = false;
-  if (b) {
-    b.remove();
+  if (back) {
+    back.remove();
   }
   document.body.classList.remove('fl-lock');
-  floatInert.forEach(function (n) {
-    n.inert = false;
+  floatInert.forEach(function (node) {
+    node.inert = false;
   });
   floatInert = [];
-  var btn = id && document.querySelector('#items .card.item[data-id="' + id + '"] .fl-open');
-  if (btn) {
-    btn.focus({ preventScroll: true });
+  var opener = id && document.querySelector('#items .card.item[data-id="' + id + '"] .fl-open');
+  if (opener) {
+    opener.focus({ preventScroll: true });
   }
 }
 function floatEditing() {
-  var b = $('fl-back');
-  var a = document.activeElement;
-  return !!(b && a && b.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  var back = $('fl-back');
+  var focused = document.activeElement;
+  return !!(back && focused && back.contains(focused) && /^(INPUT|TEXTAREA|SELECT)$/.test(focused.tagName));
 }
-function renderTaskWindow(first) {
+// the dark layer behind the window; the rest of the page cannot be reached while it is there
+function addBackdrop() {
+  var back = el('div', 'fl-back');
+  back.id = 'fl-back';
+  back.addEventListener('pointerdown', function (event) {
+    floatDown = event.target === back;
+  });
+  onClick(back, function (event) {
+    if (event.target === back && floatDown) {
+      closeTaskWindow();
+    }
+    floatDown = false;
+  });
+  document.body.appendChild(back);
+  document.body.classList.add('fl-lock');
+  Array.prototype.forEach.call(document.body.children, function (node) {
+    if (node !== back && node.id !== 'toast' && !node.inert) {
+      node.inert = true;
+      floatInert.push(node);
+    }
+  });
+  return back;
+}
+function windowHead(item, title) {
+  var head = el('div', 'fl-head');
+  head.appendChild(el('span', 'key', keyOf(item)));
+  head.appendChild(el('span', 'pill t-' + item.type, TYPE_LABELS[item.type] || item.type));
+  var state = item.archived ? T('card.archived') : STATUS_LABELS[item.status] || item.status;
+  head.appendChild(el('span', 'pill st-' + item.status, state));
+  head.appendChild(title);
+  var close = el('button', 'fl-x', '✕');
+  close.setAttribute('aria-label', T('card.close_window'));
+  onClick(close, closeTaskWindow);
+  head.appendChild(close);
+  return head;
+}
+// the ids of the card in the window must differ from those of the card on the board
+function prefixIds(card) {
+  Array.prototype.forEach.call(card.querySelectorAll('[id]'), function (node) {
+    node.id = 'fl-' + node.id;
+  });
+  Array.prototype.forEach.call(card.querySelectorAll('label[for]'), function (label) {
+    label.htmlFor = 'fl-' + label.htmlFor;
+  });
+}
+function renderTaskWindow(isNew) {
   if (!floatId) {
     return;
   }
-  var it = items.filter(function (x) {
-    return x.id === floatId;
+  var item = items.filter(function (other) {
+    return other.id === floatId;
   })[0];
-  if (!it) {
+  if (!item) {
     closeTaskWindow();
     return;
   }
-  if (!first && floatEditing()) {
+  if (!isNew && floatEditing()) {
     pendingTaskWindow = true;
     return;
   }
   pendingTaskWindow = false;
   var back = $('fl-back');
-  var old = back && back.querySelector('.fl-dlg');
-  var st = old ? old.scrollTop : 0;
+  var shown = back && back.querySelector('.fl-dlg');
+  var scrolled = shown ? shown.scrollTop : 0;
   if (!back) {
-    back = el('div', 'fl-back');
-    back.id = 'fl-back';
-    back.addEventListener('pointerdown', function (e) {
-      floatDown = e.target === back;
-    });
-    onClick(back, function (e) {
-      if (e.target === back && floatDown) {
-        closeTaskWindow();
-      }
-      floatDown = false;
-    });
-    document.body.appendChild(back);
-    document.body.classList.add('fl-lock');
-    Array.prototype.forEach.call(document.body.children, function (n) {
-      if (n !== back && n.id !== 'toast' && !n.inert) {
-        n.inert = true;
-        floatInert.push(n);
-      }
-    });
+    back = addBackdrop();
   }
   back.textContent = '';
-  var dlg = el('div', 'fl-dlg');
-  dlg.setAttribute('role', 'dialog');
-  dlg.setAttribute('aria-modal', 'true');
-  dlg.setAttribute('aria-label', keyOf(it) + ' ' + (it.title || ''));
-  var hd = el('div', 'fl-head');
-  hd.appendChild(el('span', 'key', keyOf(it)));
-  hd.appendChild(el('span', 'pill t-' + it.type, TYPE_LABELS[it.type] || it.type));
-  hd.appendChild(
-    el('span', 'pill st-' + it.status, it.archived ? T('card.archived') : STATUS_LABELS[it.status] || it.status),
-  );
-  var ttl = el('h3', 'fl-title', it.title || '');
-  ttl.id = 'fl-title';
-  ttl.tabIndex = -1;
-  hd.appendChild(ttl);
-  dlg.setAttribute('aria-labelledby', 'fl-title');
-  var x = el('button', 'fl-x', '✕');
-  x.setAttribute('aria-label', T('card.close_window'));
-  onClick(x, closeTaskWindow);
-  hd.appendChild(x);
-  dlg.appendChild(hd);
-  var card = createCard(it, true);
-  Array.prototype.forEach.call(card.querySelectorAll('[id]'), function (e) {
-    e.id = 'fl-' + e.id;
-  });
-  Array.prototype.forEach.call(card.querySelectorAll('label[for]'), function (l) {
-    l.htmlFor = 'fl-' + l.htmlFor;
-  });
-  dlg.appendChild(card);
-  back.appendChild(dlg);
-  dlg.scrollTop = st;
-  if (first) {
-    ttl.focus({ preventScroll: true });
+  var dialog = el('div', 'fl-dlg');
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-label', keyOf(item) + ' ' + (item.title || ''));
+  var title = el('h3', 'fl-title', item.title || '');
+  title.id = 'fl-title';
+  title.tabIndex = -1;
+  dialog.appendChild(windowHead(item, title));
+  dialog.setAttribute('aria-labelledby', 'fl-title');
+  var card = createCard(item, true);
+  prefixIds(card);
+  dialog.appendChild(card);
+  back.appendChild(dialog);
+  dialog.scrollTop = scrolled;
+  if (isNew) {
+    title.focus({ preventScroll: true });
   }
 }
 document.addEventListener('focusout', function () {
@@ -125,10 +137,10 @@ document.addEventListener('focusout', function () {
 });
 document.addEventListener(
   'keydown',
-  function (e) {
-    if (e.key === 'Escape' && $('fl-back')) {
-      e.preventDefault();
-      e.stopPropagation();
+  function (event) {
+    if (event.key === 'Escape' && $('fl-back')) {
+      event.preventDefault();
+      event.stopPropagation();
       closeTaskWindow();
     }
   },

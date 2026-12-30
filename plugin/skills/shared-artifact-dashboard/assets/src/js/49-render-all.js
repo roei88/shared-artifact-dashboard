@@ -1,5 +1,6 @@
 /* Drawing the whole page again, and what is at its top. */
-/* a refresh draws everything again, so on a big board a burst of changes from others must leave room between two of them: three times what the last one took */
+// a refresh draws everything again, so on a big board a burst of changes from others must leave room
+// between two of them: three times what the last one took
 var refreshTimer = null;
 var lastRenderMs = 0;
 function scheduleRefresh() {
@@ -9,114 +10,114 @@ function scheduleRefresh() {
   refreshTimer = setTimeout(
     function () {
       refreshTimer = null;
-      var t = performance.now();
+      var started = performance.now();
       refresh();
       restoreAfterFirstData();
-      lastRenderMs = performance.now() - t;
+      lastRenderMs = performance.now() - started;
     },
     Math.max(40, Math.min(2000, lastRenderMs * 3)),
   );
 }
 function refresh() {
-  allItems = withUnsavedEdits('items').filter(function (i) {
-    return !i.migrated;
+  allItems = withUnsavedEdits('items').filter(function (item) {
+    return !item.migrated;
   });
   allReleases = withUnsavedEdits('releases');
   allLogs = withUnsavedEdits('log');
   projects = withUnsavedEdits('projects');
   if (
-    !listProjects().some(function (q) {
-      return q.id === currentProjectId;
+    !listProjects().some(function (project) {
+      return project.id === currentProjectId;
     }) &&
     (liveDocs.projects || noDb)
   ) {
     currentProjectId = MAIN_PROJECT.id;
     selectedRelease = '';
   }
-  var inP = function (x) {
-    return projectIdOf(x) === currentProjectId;
+  var isHere = function (entry) {
+    return projectIdOf(entry) === currentProjectId;
   };
-  items = allItems.filter(inP);
-  releases = allReleases.filter(inP);
-  logs = allLogs.filter(inP);
+  items = allItems.filter(isHere);
+  releases = allReleases.filter(isHere);
+  logs = allLogs.filter(isHere);
   if (
     !selectedRelease ||
     selectedRelease === selAuto ||
     (selectedRelease !== NO_RELEASE &&
-      !releases.some(function (r) {
-        return r.id === selectedRelease;
+      !releases.some(function (release) {
+        return release.id === selectedRelease;
       }))
   ) {
-    var a = activeRelease();
-    selectedRelease = selAuto = a ? a.id : NO_RELEASE;
+    var active = activeRelease();
+    selectedRelease = selAuto = active ? active.id : NO_RELEASE;
   }
   renderAll();
 }
 function renderHeader() {
-  var a = activeRelease();
-  var l = releasedRelease();
-  var v = $('vline');
-  v.textContent = '';
-  v.appendChild(el('span', 'vchip dev', T('rel.in_dev', { name: a ? a.name : '-' })));
-  v.appendChild(el('span', 'vchip pub', T('rel.live', { name: l ? l.name : '-' })));
-  var P = currentProject();
-  var h1 = document.querySelector('.ovr-top h1');
-  if (h1) {
-    h1.textContent = T('board.title', { name: P.name });
-    h1.title = h1.textContent;
+  var active = activeRelease();
+  var live = releasedRelease();
+  var line = $('vline');
+  line.textContent = '';
+  line.appendChild(el('span', 'vchip dev', T('rel.in_dev', { name: active ? active.name : '-' })));
+  line.appendChild(el('span', 'vchip pub', T('rel.live', { name: live ? live.name : '-' })));
+  var project = currentProject();
+  var heading = document.querySelector('.ovr-top h1');
+  if (heading) {
+    heading.textContent = T('board.title', { name: project.name });
+    heading.title = heading.textContent;
   }
-  var lg = document.querySelector('.ovr-top .logo');
-  if (lg) {
-    var src = iconOf(P);
-    if (lg.getAttribute('src') !== src) {
-      lg.setAttribute('src', src);
+  var logo = document.querySelector('.ovr-top .logo');
+  if (logo) {
+    var source = iconOf(project);
+    if (logo.getAttribute('src') !== source) {
+      logo.setAttribute('src', source);
     }
-    lg.alt = P.name;
+    logo.alt = project.name;
   }
-  var at = $('agent-text');
-  if (at) {
-    at.textContent = agentText();
+  var agentBox = $('agent-text');
+  if (agentBox) {
+    agentBox.textContent = agentText();
   }
-  var adb = $('agent-db-text');
-  if (adb) {
-    adb.textContent = agentDbText();
+  var databaseBox = $('agent-db-text');
+  if (databaseBox) {
+    databaseBox.textContent = agentDbText();
   }
   renderProjectButton();
 }
 function syncViewToggle() {
-  var v = $('view');
-  var p = $('pane-tasks');
-  if (!v || !p) {
+  var switcher = $('view');
+  var pane = $('pane-tasks');
+  if (!switcher || !pane) {
     return;
   }
-  var off = (p.dataset.tt || 'items') !== 'items';
-  v.classList.toggle('is-off', off);
-  v.title = off ? T('view.only_tasks') : '';
-  Array.prototype.forEach.call(v.querySelectorAll('button'), function (b) {
-    b.disabled = off;
-    if (off) {
-      b.setAttribute('aria-disabled', 'true');
+  var isOff = (pane.dataset.tt || 'items') !== 'items';
+  switcher.classList.toggle('is-off', isOff);
+  switcher.title = isOff ? T('view.only_tasks') : '';
+  Array.prototype.forEach.call(switcher.querySelectorAll('button'), function (button) {
+    button.disabled = isOff;
+    if (isOff) {
+      button.setAttribute('aria-disabled', 'true');
     } else {
-      b.removeAttribute('aria-disabled');
+      button.removeAttribute('aria-disabled');
     }
   });
 }
-function setTab(t) {
-  var sh = $('shell');
-  if (!sh) {
+function setTab(tab) {
+  var shell = $('shell');
+  if (!shell) {
     return;
   }
-  if (t !== 'side') {
-    t = 'tasks';
+  if (tab !== 'side') {
+    tab = 'tasks';
   }
-  sh.dataset.tab = t;
-  ['side', 'tasks'].forEach(function (k) {
-    var b = $('tab-' + k);
-    if (b) {
-      b.setAttribute('aria-pressed', k === t ? 'true' : 'false');
+  shell.dataset.tab = tab;
+  ['side', 'tasks'].forEach(function (name) {
+    var button = $('tab-' + name);
+    if (button) {
+      button.setAttribute('aria-pressed', name === tab ? 'true' : 'false');
     }
   });
-  saveSetting('tab', t);
+  saveSetting('tab', tab);
 }
 function renderAll() {
   setTimeout(renderTaskWindow, 0);

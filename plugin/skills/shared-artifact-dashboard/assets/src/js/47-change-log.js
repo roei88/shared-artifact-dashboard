@@ -1,62 +1,72 @@
 /* The log of changes. */
+// the buttons that show the changes of one person only
+function drawLogFilter(entries) {
+  var counts = {};
+  entries.forEach(function (entry) {
+    var author = authorOf(entry);
+    counts[author] = (counts[author] || 0) + 1;
+  });
+  var bar = $('logwho');
+  bar.textContent = '';
+  [['', T('log.all', { n: entries.length })]]
+    .concat(
+      Object.keys(counts).map(function (author) {
+        return [author, author + ' (' + counts[author] + ')'];
+      }),
+    )
+    .forEach(function (choice) {
+      var button = el('button', 'opt', choice[1]);
+      button.setAttribute('aria-pressed', logWho === choice[0] ? 'true' : 'false');
+      onClick(button, function () {
+        logWho = choice[0];
+        renderLog();
+      });
+      bar.appendChild(button);
+    });
+}
+// one change; a change of a task leads to the task
+function logRow(entry) {
+  var isTask = entry.key && entry.col === 'items';
+  var row = el('div', 'log-row' + (isTask ? ' link' : ''));
+  if (isTask) {
+    row.title = T('log.show', { key: entry.key });
+    onClick(row, function () {
+      query = $('q').value = entry.key;
+      setTab('tasks');
+      renderItems();
+    });
+  }
+  row.appendChild(el('span', 'log-at', formatTime(entry.at)));
+  var text = el('span', 'log-txt');
+  text.appendChild(el('b', null, authorOf(entry) + ' · ' + entry.action + ' '));
+  if (entry.key || entry.title) {
+    var named = (entry.key ? entry.key + ' ' : '') + (entry.title ? '"' + entry.title + '"' : '');
+    text.appendChild(document.createTextNode(named));
+  }
+  if (entry.details) {
+    text.appendChild(el('span', 'muted small', ' · ' + entry.details));
+  }
+  row.appendChild(text);
+  return row;
+}
 function renderLog() {
   var box = $('log');
   box.textContent = '';
-  var all = logs.slice().sort(function (a, b) {
-    return String(b.at).localeCompare(String(a.at));
+  var entries = logs.slice().sort(function (first, second) {
+    return String(second.at).localeCompare(String(first.at));
   });
-  var whos = {};
-  all.forEach(function (e) {
-    var w = authorOf(e);
-    whos[w] = (whos[w] || 0) + 1;
-  });
-  var wf = $('logwho');
-  wf.textContent = '';
-  [['', T('log.all', { n: all.length })]]
-    .concat(
-      Object.keys(whos).map(function (w) {
-        return [w, w + ' (' + whos[w] + ')'];
-      }),
-    )
-    .forEach(function (p) {
-      var bt = el('button', 'opt', p[1]);
-      bt.setAttribute('aria-pressed', logWho === p[0] ? 'true' : 'false');
-      onClick(bt, function () {
-        logWho = p[0];
-        renderLog();
-      });
-      wf.appendChild(bt);
-    });
+  drawLogFilter(entries);
   var list = logWho
-    ? all.filter(function (e) {
-        return authorOf(e) === logWho;
+    ? entries.filter(function (entry) {
+        return authorOf(entry) === logWho;
       })
-    : all;
-  $('log-count').textContent = all.length || '';
+    : entries;
+  $('log-count').textContent = entries.length || '';
   if (!list.length) {
     box.appendChild(el('p', 'muted', T('log.empty')));
     return;
   }
-  list.slice(0, 300).forEach(function (e) {
-    var row = el('div', 'log-row' + (e.key && e.col === 'items' ? ' link' : ''));
-    if (e.key && e.col === 'items') {
-      row.title = T('log.show', { key: e.key });
-      onClick(row, function () {
-        query = $('q').value = e.key;
-        setTab('tasks');
-        renderItems();
-      });
-    }
-    row.appendChild(el('span', 'log-at', formatTime(e.at)));
-    var txt = el('span', 'log-txt');
-    txt.appendChild(el('b', null, authorOf(e) + ' · ' + e.action + ' '));
-    if (e.key || e.title) {
-      txt.appendChild(document.createTextNode((e.key ? e.key + ' ' : '') + (e.title ? '"' + e.title + '"' : '')));
-    }
-    if (e.details) {
-      txt.appendChild(el('span', 'muted small', ' · ' + e.details));
-    }
-    row.appendChild(txt);
-    box.appendChild(row);
+  list.slice(0, 300).forEach(function (entry) {
+    box.appendChild(logRow(entry));
   });
 }

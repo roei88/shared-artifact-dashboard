@@ -1,190 +1,190 @@
 /* The list of tasks: drawing it, sorting, dragging, and staying at the same place when it is drawn again. */
 document.addEventListener(
   'click',
-  function (e) {
-    var t = e.target;
-    if (!t || !document.contains(t)) {
+  function (event) {
+    var target = event.target;
+    if (!target || !document.contains(target)) {
       return;
     }
-    var od = openCardDetails();
-    if (!od) {
+    var open = openCardDetails();
+    if (!open) {
       return;
     }
-    if (od.parentNode.contains(t)) {
+    if (open.parentNode.contains(target)) {
       return;
     }
-    if (t.closest && t.closest('#vb-menu,#pp-menu,.pp-back,.cf-back,#toast,#fl-back,#lb-back')) {
+    if (target.closest && target.closest('#vb-menu,#pp-menu,.pp-back,.cf-back,#toast,#fl-back,#lb-back')) {
       return;
     }
     closeOtherCards(null);
   },
   true,
 );
-document.addEventListener('keydown', function (e) {
-  if (e.key !== 'Escape' || e.defaultPrevented) {
+document.addEventListener('keydown', function (event) {
+  if (event.key !== 'Escape' || event.defaultPrevented) {
     return;
   }
   if ($('vb-menu') || $('pp-menu') || $('pp-form')) {
     return;
   }
-  var od = openCardDetails();
-  if (!od) {
+  var open = openCardDetails();
+  if (!open) {
     return;
   }
-  var ae = document.activeElement;
-  if (ae && ae.tagName === 'SELECT') {
+  var focused = document.activeElement;
+  if (focused && focused.tagName === 'SELECT') {
     return;
   }
-  od.open = false;
-  var sm = od.querySelector('summary');
-  if (sm) {
-    sm.focus({ preventScroll: true });
-  }
+  open.open = false;
+  focusSummary(open);
 });
 var sortableLoaded = false;
-/* only the exact file that was checked may run: a changed one is refused by the browser */
+// only the exact file that was checked may run: a changed one is refused by the browser
 function loadScript(src, sum) {
-  return new Promise(function (res, rej) {
-    var s = document.createElement('script');
-    s.integrity = 'sha512-' + sum;
-    s.crossOrigin = 'anonymous';
-    s.referrerPolicy = 'no-referrer';
-    s.src = src;
-    s.onload = res;
-    s.onerror = function () {
-      rej(new Error('load ' + src));
+  return new Promise(function (resolve, reject) {
+    var script = document.createElement('script');
+    script.integrity = 'sha512-' + sum;
+    script.crossOrigin = 'anonymous';
+    script.referrerPolicy = 'no-referrer';
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = function () {
+      reject(new Error('load ' + src));
     };
-    document.head.appendChild(s);
+    document.head.appendChild(script);
   });
 }
 var sortables = [];
 var dragging = false;
 var lastViewKey = '';
 function removeSortables() {
-  sortables.forEach(function (s) {
+  sortables.forEach(function (sortable) {
     try {
-      s.destroy();
-    } catch (e) {}
+      sortable.destroy();
+    } catch (error) {}
   });
   sortables = [];
 }
 function renderCounts() {
-  var tn = $('tab-tasks-n');
-  var sn = $('tab-side-n');
-  var ti = $('tt-items-n');
-  var nIt = document.querySelectorAll('#items .item').length;
-  var nW = document.querySelectorAll('#inbox .ask').length;
-  if (tn) {
-    tn.textContent = '(' + (nIt + nW) + ')';
+  var tasksTab = $('tab-tasks-n');
+  var sideTab = $('tab-side-n');
+  var itemsTab = $('tt-items-n');
+  var shown = document.querySelectorAll('#items .item').length;
+  var waiting = document.querySelectorAll('#inbox .ask').length;
+  if (tasksTab) {
+    tasksTab.textContent = '(' + (shown + waiting) + ')';
   }
-  if (ti) {
-    ti.textContent = nIt;
+  if (itemsTab) {
+    itemsTab.textContent = shown;
   }
-  if (sn) {
-    sn.textContent = '';
+  if (sideTab) {
+    sideTab.textContent = '';
   }
 }
-/* a render replaces the cards; whoever is reading or tabbing through them stays where they were */
+// a render replaces the cards; whoever is reading or tabbing through them stays where they were
 function keepPlace(box) {
-  var k = [viewKey(), sortBy].join('|');
-  var st = { same: k === lastViewKey, cols: {}, left: 0, pane: 0, f: null };
-  lastViewKey = k;
-  Array.prototype.forEach.call(box.querySelectorAll('.col-b'), function (b) {
-    st.cols[b.dataset.col] = b.scrollTop;
+  var key = [viewKey(), sortBy].join('|');
+  var place = { same: key === lastViewKey, cols: {}, left: 0, pane: 0, focus: null };
+  lastViewKey = key;
+  Array.prototype.forEach.call(box.querySelectorAll('.col-b'), function (column) {
+    place.cols[column.dataset.col] = column.scrollTop;
   });
-  var bd = box.querySelector('.board');
-  var pn = $('pane-tasks');
-  var a = document.activeElement;
-  if (bd) {
-    st.left = bd.scrollLeft;
+  var board = box.querySelector('.board');
+  var pane = $('pane-tasks');
+  var focused = document.activeElement;
+  if (board) {
+    place.left = board.scrollLeft;
   }
-  if (pn) {
-    st.pane = pn.scrollTop;
+  if (pane) {
+    place.pane = pane.scrollTop;
   }
-  if (a && box.contains(a) && a.closest) {
-    var c = a.closest('[data-id]');
-    if (c) {
-      var sel = '';
-      if (a.tagName === 'SUMMARY') {
-        sel = 'summary';
-      } else if (a.classList.length) {
-        sel = '.' + a.classList[0];
+  if (focused && box.contains(focused) && focused.closest) {
+    var card = focused.closest('[data-id]');
+    if (card) {
+      var selector = '';
+      if (focused.tagName === 'SUMMARY') {
+        selector = 'summary';
+      } else if (focused.classList.length) {
+        selector = '.' + focused.classList[0];
       }
-      st.f = { id: c.dataset.id, sel: sel };
+      place.focus = { id: card.dataset.id, selector: selector };
     }
   }
-  return st;
+  return place;
 }
-function restorePlace(box, st) {
-  if (st.same) {
-    Array.prototype.forEach.call(box.querySelectorAll('.col-b'), function (b) {
-      if (st.cols[b.dataset.col]) {
-        b.scrollTop = st.cols[b.dataset.col];
+function restorePlace(box, place) {
+  if (place.same) {
+    Array.prototype.forEach.call(box.querySelectorAll('.col-b'), function (column) {
+      if (place.cols[column.dataset.col]) {
+        column.scrollTop = place.cols[column.dataset.col];
       }
     });
-    var bd = box.querySelector('.board');
-    var pn = $('pane-tasks');
-    if (bd && st.left) {
-      bd.scrollLeft = st.left;
+    var board = box.querySelector('.board');
+    var pane = $('pane-tasks');
+    if (board && place.left) {
+      board.scrollLeft = place.left;
     }
-    if (pn && pn.scrollTop !== st.pane) {
-      pn.scrollTop = st.pane;
+    if (pane && pane.scrollTop !== place.pane) {
+      pane.scrollTop = place.pane;
     }
   }
-  if (st.f && st.f.sel) {
-    var c = box.querySelector('[data-id="' + st.f.id + '"]');
-    var t = c && c.querySelector(st.f.sel);
-    if (t) {
-      t.focus({ preventScroll: true });
+  if (place.focus && place.focus.selector) {
+    var card = box.querySelector('[data-id="' + place.focus.id + '"]');
+    var target = card && card.querySelector(place.focus.selector);
+    if (target) {
+      target.focus({ preventScroll: true });
     }
   }
 }
-/* where a card was dropped = its rank: halfway between its new neighbours. One field, one write, the same order for everyone */
+// the rank halfway between the new neighbours. When there is no room left between them,
+// every card of the column gets a whole number again
+function rankAtDrop(current, id, ids) {
+  var itemById = {};
+  items.forEach(function (item) {
+    itemById[item.id] = item;
+  });
+  var place = ids.indexOf(id);
+  var before = itemById[ids[place - 1]];
+  var after = itemById[ids[place + 1]];
+  var low = before ? rankOf(before) : null;
+  var high = after ? rankOf(after) : null;
+  var rank = rankOf(current);
+  if (before && after && high - low < 1e-6) {
+    var base = rankOf(itemById[ids[0]]);
+    ids.forEach(function (other, i) {
+      if (other !== id && itemById[other] && rankOf(itemById[other]) !== base + i) {
+        updateDoc('items', other, { rank: base + i }, '', { quiet: true });
+      }
+    });
+    return base + place;
+  }
+  if (before && after) {
+    return rank > low && rank < high ? rank : (low + high) / 2;
+  }
+  if (before) {
+    return rank > low ? rank : low + 1;
+  }
+  if (after) {
+    return rank < high ? rank : high - 1;
+  }
+  return rank;
+}
+// where a card was dropped = its rank. One field, one write, the same order for everyone
 function dropCard(id, from, to, ids) {
-  var cur = items.filter(function (x) {
-    return x.id === id;
+  var current = items.filter(function (item) {
+    return item.id === id;
   })[0];
-  if (!cur) {
+  if (!current) {
     return;
   }
   var data = {};
-  var by = {};
-  items.forEach(function (x) {
-    by[x.id] = x;
-  });
   if (from !== to) {
     data.status = STATUS_OF_COLUMN[to];
   }
   if (sortBy === 'manual') {
-    var k = ids.indexOf(id);
-    var p = by[ids[k - 1]];
-    var n = by[ids[k + 1]];
-    var a = p ? rankOf(p) : null;
-    var b = n ? rankOf(n) : null;
-    var r = rankOf(cur);
-    if (p && n && b - a < 1e-6) {
-      var base = rankOf(by[ids[0]]);
-      ids.forEach(function (x, j) {
-        if (x !== id && by[x] && rankOf(by[x]) !== base + j) {
-          updateDoc('items', x, { rank: base + j }, '', { quiet: true });
-        }
-      });
-      r = base + k;
-    } else if (p && n) {
-      if (!(r > a && r < b)) {
-        r = (a + b) / 2;
-      }
-    } else if (p) {
-      if (!(r > a)) {
-        r = a + 1;
-      }
-    } else if (n) {
-      if (!(r < b)) {
-        r = b - 1;
-      }
-    }
-    if (r !== rankOf(cur)) {
-      data.rank = r;
+    var rank = rankAtDrop(current, id, ids);
+    if (rank !== rankOf(current)) {
+      data.rank = rank;
     }
   }
   if (data.status) {
@@ -195,13 +195,36 @@ function dropCard(id, from, to, ids) {
     renderItems();
   }
 }
+function afterDrag(move) {
+  var id = move.item.dataset.id;
+  var from = move.from.dataset.col;
+  var to = move.to.dataset.col;
+  var ids = Array.prototype.map.call(move.to.querySelectorAll('.item'), function (node) {
+    return node.dataset.id;
+  });
+  var moved = from !== to || move.oldDraggableIndex !== move.newDraggableIndex;
+  // let the library finish with the old cards before they are replaced
+  setTimeout(function () {
+    dragging = false;
+    if (moved && canWrite && db) {
+      dropCard(id, from, to, ids);
+      return;
+    }
+    if (moved) {
+      toast(T('msg.no_connection'));
+    }
+    if (moved || pendingRender) {
+      renderItems();
+    }
+  }, 0);
+}
 function attachSorts(board) {
-  var man = sortBy === 'manual';
-  Array.prototype.forEach.call(board.querySelectorAll('.col-b'), function (b) {
+  var isManual = sortBy === 'manual';
+  Array.prototype.forEach.call(board.querySelectorAll('.col-b'), function (column) {
     sortables.push(
-      window.Sortable.create(b, {
+      window.Sortable.create(column, {
         group: 'cols',
-        sort: man,
+        sort: isManual,
         animation: 150,
         handle: '.title-row',
         draggable: '.item',
@@ -211,32 +234,63 @@ function attachSorts(board) {
         onStart: function () {
           dragging = true;
         },
-        onEnd: function (ev) {
-          var id = ev.item.dataset.id;
-          var from = ev.from.dataset.col;
-          var to = ev.to.dataset.col;
-          var ids = Array.prototype.map.call(ev.to.querySelectorAll('.item'), function (n) {
-            return n.dataset.id;
-          });
-          var moved = from !== to || ev.oldDraggableIndex !== ev.newDraggableIndex;
-          /* let the library finish with the old cards before they are replaced */
-          setTimeout(function () {
-            dragging = false;
-            if (moved && canWrite && db) {
-              dropCard(id, from, to, ids);
-            } else {
-              if (moved) {
-                toast(T('msg.no_connection'));
-              }
-              if (moved || pendingRender) {
-                renderItems();
-              }
-            }
-          }, 0);
-        },
+        onEnd: afterDrag,
       }),
     );
   });
+}
+function boardColumns(list) {
+  var board = el('div', 'board');
+  COLUMNS.forEach(function (column) {
+    var cards = list.filter(function (item) {
+      return column[2].indexOf(item.status) >= 0;
+    });
+    var box = el('div', 'col');
+    var head = el('div', 'col-h');
+    head.appendChild(el('b', null, column[1]));
+    head.appendChild(el('span', 'muted small', String(cards.length)));
+    box.appendChild(head);
+    var body = el('div', 'col-b');
+    body.dataset.col = column[0];
+    cards.forEach(function (item) {
+      var card = createCard(item);
+      card.classList.add('mini');
+      body.appendChild(card);
+    });
+    if (!cards.length) {
+      body.appendChild(el('p', 'muted small empty-col', T('empty.column')));
+    }
+    box.appendChild(body);
+    board.appendChild(box);
+  });
+  return board;
+}
+// the library for dragging comes once, when the board is first shown
+function loadSortable(box) {
+  sortableLoaded = true;
+  loadScript(
+    'https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js',
+    'TelkP3PCMJv+viMWynjKcvLsQzx6dJHvIGhfqzFtZKgAjKM1YPqcwzzDEoTc/BHjf43PcPzTQOjuTr4YdE8lNQ==',
+  )
+    .then(function () {
+      renderItems();
+    })
+    .catch(function () {
+      sortableLoaded = false;
+      logStep('sortable load failed');
+      box.onpointermove = function (event) {
+        var isDrag = !window.Sortable && event.buttons && event.pointerType === 'mouse';
+        if (isDrag && event.target.closest('.mini .title-row')) {
+          toast(T('msg.no_drag'));
+        }
+      };
+    });
+}
+function emptyText() {
+  if (query) {
+    return T('empty.filter');
+  }
+  return filter === 'archive' ? T('empty.archive') : T('empty.tasks');
 }
 function renderItems() {
   if (isTypingInTasks() || dragging) {
@@ -248,72 +302,28 @@ function renderItems() {
   var place = keepPlace(box);
   removeSortables();
   box.textContent = '';
-  box.classList.toggle('is-board', view === 'board'); /* search keeps the chosen view (columns stay columns) */
+  box.classList.toggle('is-board', view === 'board'); // search keeps the chosen view (columns stay columns)
   var list = items.filter(passesFilters).sort(SORTS[sortBy] || SORTS.manual);
   if (view === 'board') {
-    var board = el('div', 'board');
-    COLUMNS.forEach(function (col) {
-      var its = list.filter(function (i) {
-        return col[2].indexOf(i.status) >= 0;
-      });
-      var c = el('div', 'col');
-      var h = el('div', 'col-h');
-      h.appendChild(el('b', null, col[1]));
-      h.appendChild(el('span', 'muted small', String(its.length)));
-      c.appendChild(h);
-      var body = el('div', 'col-b');
-      body.dataset.col = col[0];
-      its.forEach(function (i) {
-        var cd = createCard(i);
-        cd.classList.add('mini');
-        body.appendChild(cd);
-      });
-      if (!its.length) {
-        body.appendChild(el('p', 'muted small empty-col', T('empty.column')));
-      }
-      c.appendChild(body);
-      board.appendChild(c);
-    });
+    var board = boardColumns(list);
     box.appendChild(board);
     restorePlace(box, place);
     renderCounts();
     if (window.Sortable) {
       attachSorts(board);
     } else if (!sortableLoaded) {
-      sortableLoaded = true;
-      loadScript(
-        'https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js',
-        'TelkP3PCMJv+viMWynjKcvLsQzx6dJHvIGhfqzFtZKgAjKM1YPqcwzzDEoTc/BHjf43PcPzTQOjuTr4YdE8lNQ==',
-      )
-        .then(function () {
-          renderItems();
-        })
-        .catch(function () {
-          sortableLoaded = false;
-          logStep('sortable load failed');
-          box.onpointermove = function (e) {
-            if (!window.Sortable && e.buttons && e.pointerType === 'mouse' && e.target.closest('.mini .title-row')) {
-              toast(T('msg.no_drag'));
-            }
-          };
-        });
+      loadSortable(box);
     }
     return;
   }
   if (!list.length) {
-    var nothing = T('empty.tasks');
-    if (query) {
-      nothing = T('empty.filter');
-    } else if (filter === 'archive') {
-      nothing = T('empty.archive');
-    }
-    box.appendChild(el('div', 'empty', nothing));
+    box.appendChild(el('div', 'empty', emptyText()));
   } else {
-    var l = el('div', 'list');
-    list.forEach(function (i) {
-      l.appendChild(createCard(i));
+    var rows = el('div', 'list');
+    list.forEach(function (item) {
+      rows.appendChild(createCard(item));
     });
-    box.appendChild(l);
+    box.appendChild(rows);
     restorePlace(box, place);
   }
   renderCounts();

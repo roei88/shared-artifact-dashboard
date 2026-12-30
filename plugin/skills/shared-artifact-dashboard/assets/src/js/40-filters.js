@@ -13,80 +13,80 @@ function viewKey() {
     view,
   ].join('|');
 }
-function filterValueOf(i, k) {
-  if (k === 'own') {
-    return i.owner || 'none';
+function filterValueOf(item, name) {
+  if (name === 'own') {
+    return item.owner || 'none';
   }
-  if (k === 'sev') {
-    return String(i.sev || 3);
+  if (name === 'sev') {
+    return String(item.sev || 3);
   }
-  if (k === 'pkg') {
-    return i.pkg || 'general';
+  if (name === 'pkg') {
+    return item.pkg || 'general';
   }
-  return i.source || 'other';
+  return item.source || 'other';
 }
 function countExtraFilters() {
-  return ['own', 'sev', 'pkg', 'src'].filter(function (k) {
-    return !!extraFilters[k];
+  return ['own', 'sev', 'pkg', 'src'].filter(function (name) {
+    return !!extraFilters[name];
   }).length;
 }
-function isOverdue(i) {
-  return i.due && OPEN_STATUSES[i.status] && !i.archived && i.due < today();
+function isOverdue(item) {
+  return item.due && OPEN_STATUSES[item.status] && !item.archived && item.due < today();
 }
-function isAnswered(i) {
-  return i.type === 'request' && !!(i.answer && String(i.answer).trim()) && !i.archived;
+function isAnswered(item) {
+  return item.type === 'request' && !!(item.answer && String(item.answer).trim()) && !item.archived;
 }
-function isWaiting(i) {
+function isWaiting(item) {
   return (
-    i.type === 'request' &&
-    !(i.answer && String(i.answer).trim()) &&
-    !i.archived &&
-    i.status !== 'closed' &&
-    i.status !== 'wont'
+    item.type === 'request' &&
+    !(item.answer && String(item.answer).trim()) &&
+    !item.archived &&
+    item.status !== 'closed' &&
+    item.status !== 'wont'
   );
 }
 function defaultFilter() {
   return view === 'board' ? 'all' : 'open';
 }
 function renderFilters() {
-  var ts = $('flt-type');
-  var ss = $('flt-st');
-  var so = $('sort');
-  if (ts.value !== typeFilter) {
-    ts.value = typeFilter;
+  var typeBox = $('flt-type');
+  var statusBox = $('flt-st');
+  var sortBox = $('sort');
+  if (typeBox.value !== typeFilter) {
+    typeBox.value = typeFilter;
   }
-  ts.parentNode.classList.toggle('on', !!typeFilter);
-  if (ss.value !== filter) {
-    ss.value = filter;
+  typeBox.parentNode.classList.toggle('on', !!typeFilter);
+  if (statusBox.value !== filter) {
+    statusBox.value = filter;
   }
-  ss.parentNode.classList.toggle('on', filter !== defaultFilter() || !!special);
-  if (so.value !== sortBy) {
-    so.value = sortBy;
+  statusBox.parentNode.classList.toggle('on', filter !== defaultFilter() || !!special);
+  if (sortBox.value !== sortBy) {
+    sortBox.value = sortBy;
   }
-  so.parentNode.classList.toggle('on', sortBy !== 'manual');
-  ['own', 'sev', 'pkg', 'src'].forEach(function (k) {
-    var e = $('flt-' + k);
-    if (e.value !== extraFilters[k]) {
-      e.value = extraFilters[k];
+  sortBox.parentNode.classList.toggle('on', sortBy !== 'manual');
+  ['own', 'sev', 'pkg', 'src'].forEach(function (name) {
+    var box = $('flt-' + name);
+    if (box.value !== extraFilters[name]) {
+      box.value = extraFilters[name];
     }
-    e.parentNode.classList.toggle('on', !!extraFilters[k]);
+    box.parentNode.classList.toggle('on', !!extraFilters[name]);
   });
-  var xn = countExtraFilters();
-  $('flt-clear').hidden = !(typeFilter || special || xn || filter !== defaultFilter());
-  var v = $('view');
-  v.textContent = '';
+  var count = countExtraFilters();
+  $('flt-clear').hidden = !(typeFilter || special || count || filter !== defaultFilter());
+  var switcher = $('view');
+  switcher.textContent = '';
   [
     ['list', T('view.list')],
     ['board', T('view.board')],
-  ].forEach(function (p) {
-    var b = el('button', 'opt', p[1]);
-    b.setAttribute('aria-pressed', view === p[0] ? 'true' : 'false');
-    onClick(b, function () {
-      if (b.disabled) {
+  ].forEach(function (choice) {
+    var button = el('button', 'opt', choice[1]);
+    button.setAttribute('aria-pressed', view === choice[0] ? 'true' : 'false');
+    onClick(button, function () {
+      if (button.disabled) {
         return;
       }
-      if (view !== p[0]) {
-        view = p[0];
+      if (view !== choice[0]) {
+        view = choice[0];
         filter = view === 'board' ? 'all' : 'open';
         special = '';
       }
@@ -95,115 +95,121 @@ function renderFilters() {
       setTasksTab('items');
       renderAll();
     });
-    v.appendChild(b);
+    switcher.appendChild(button);
   });
   syncViewToggle();
 }
-function matches(i, q) {
-  if (!q) {
+function matches(item, text) {
+  if (!text) {
     return true;
   }
-  q = q.toLowerCase();
+  text = text.toLowerCase();
   return [
-    keyOf(i),
-    i.title,
-    i.desc,
-    i.screen,
-    i.device,
-    i.note,
-    i.answer,
-    PACKAGE_LABELS[i.pkg],
-    TYPE_LABELS[i.type],
-    labelsOf(i).join(' '),
-  ].some(function (v) {
+    keyOf(item),
+    item.title,
+    item.desc,
+    item.screen,
+    item.device,
+    item.note,
+    item.answer,
+    PACKAGE_LABELS[item.pkg],
+    TYPE_LABELS[item.type],
+    labelsOf(item).join(' '),
+  ].some(function (value) {
     return (
-      String(v || '')
+      String(value || '')
         .toLowerCase()
-        .indexOf(q) >= 0
+        .indexOf(text) >= 0
     );
   });
 }
-function passesFilters(i) {
-  if (sticky[i.id] && sticky[i.id] === viewKey() && !i.archived) {
+function passesFilters(item) {
+  if (sticky[item.id] && sticky[item.id] === viewKey() && !item.archived) {
     return true;
   }
   if (query) {
-    if (!matches(i, query)) {
+    if (!matches(item, query)) {
       return false;
     }
-  } else if (releaseIdOf(i) !== selectedRelease) {
+  } else if (releaseIdOf(item) !== selectedRelease) {
     return false;
   }
-  if (typeFilter && i.type !== typeFilter) {
+  if (typeFilter && item.type !== typeFilter) {
     return false;
   }
   if (
-    ['own', 'sev', 'pkg', 'src'].some(function (k) {
-      return extraFilters[k] && filterValueOf(i, k) !== extraFilters[k];
+    ['own', 'sev', 'pkg', 'src'].some(function (name) {
+      return extraFilters[name] && filterValueOf(item, name) !== extraFilters[name];
     })
   ) {
     return false;
   }
   if (special === 'blocker') {
-    return !i.archived && OPEN_STATUSES[i.status] && Number(i.sev) === 1 && i.type !== 'request';
+    return !item.archived && OPEN_STATUSES[item.status] && Number(item.sev) === 1 && item.type !== 'request';
   }
   if (special === 'late') {
-    return isOverdue(i);
+    return isOverdue(item);
   }
   if (filter === 'archive') {
-    return !!i.archived;
+    return !!item.archived;
   }
-  if (i.archived) {
+  if (item.archived) {
     return false;
   }
-  if (isWaiting(i) && !query) {
+  if (isWaiting(item) && !query) {
     return false;
   }
   if (filter === 'all') {
     return true;
   }
   if (filter === 'open') {
-    return i.status !== 'closed' && i.status !== 'wont';
+    return item.status !== 'closed' && item.status !== 'wont';
   }
   if (filter === 'review') {
-    return i.status === 'fixed';
+    return item.status === 'fixed';
   }
-  return i.status === 'closed' || i.status === 'wont';
+  return item.status === 'closed' || item.status === 'wont';
 }
-function numberOf(i) {
-  return i.num || i._n || 0;
+function numberOf(item) {
+  return item.num || item._n || 0;
 }
 /* the shared manual order: rank is written when someone drags a card; until then a card stands by its number */
-function rankOf(i) {
-  return typeof i.rank === 'number' && isFinite(i.rank) ? i.rank : numberOf(i);
+function rankOf(item) {
+  return typeof item.rank === 'number' && isFinite(item.rank) ? item.rank : numberOf(item);
 }
 var SORTS = {
-  manual: function (a, b) {
-    return rankOf(a) - rankOf(b) || numberOf(a) - numberOf(b);
+  manual: function (first, second) {
+    return rankOf(first) - rankOf(second) || numberOf(first) - numberOf(second);
   },
-  urgency: function (a, b) {
+  urgency: function (first, second) {
     return (
-      (isOverdue(b) ? 1 : 0) - (isOverdue(a) ? 1 : 0) ||
-      (a.sev || 4) - (b.sev || 4) ||
-      String(a.due || '9999').localeCompare(String(b.due || '9999')) ||
-      (b.reporters || 1) - (a.reporters || 1) ||
-      (a.num || a._n) - (b.num || b._n)
+      (isOverdue(second) ? 1 : 0) - (isOverdue(first) ? 1 : 0) ||
+      (first.sev || 4) - (second.sev || 4) ||
+      String(first.due || '9999').localeCompare(String(second.due || '9999')) ||
+      (second.reporters || 1) - (first.reporters || 1) ||
+      (first.num || first._n) - (second.num || second._n)
     );
   },
-  sev: function (a, b) {
-    return (a.sev || 4) - (b.sev || 4) || (b.reporters || 1) - (a.reporters || 1) || (a.num || a._n) - (b.num || b._n);
-  },
-  due: function (a, b) {
+  sev: function (first, second) {
     return (
-      String(a.due || '9999').localeCompare(String(b.due || '9999')) ||
-      (a.sev || 4) - (b.sev || 4) ||
-      numberOf(a) - numberOf(b)
+      (first.sev || 4) - (second.sev || 4) ||
+      (second.reporters || 1) - (first.reporters || 1) ||
+      (first.num || first._n) - (second.num || second._n)
     );
   },
-  updated: function (a, b) {
-    return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || numberOf(b) - numberOf(a);
+  due: function (first, second) {
+    return (
+      String(first.due || '9999').localeCompare(String(second.due || '9999')) ||
+      (first.sev || 4) - (second.sev || 4) ||
+      numberOf(first) - numberOf(second)
+    );
   },
-  key: function (a, b) {
-    return (a.num || a._n) - (b.num || b._n);
+  updated: function (first, second) {
+    return (
+      String(second.updatedAt || '').localeCompare(String(first.updatedAt || '')) || numberOf(second) - numberOf(first)
+    );
+  },
+  key: function (first, second) {
+    return (first.num || first._n) - (second.num || second._n);
   },
 };

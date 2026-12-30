@@ -4,76 +4,82 @@
 function blockDocs(ids) {
   return (Array.isArray(ids) ? ids : [])
     .map(function (id) {
-      return allItems.filter(function (x) {
-        return x.id === id;
+      return allItems.filter(function (other) {
+        return other.id === id;
       })[0];
     })
     .filter(Boolean);
 }
-function joinKeys(l) {
-  return l.map(keyOf).join(', ');
+function joinKeys(list) {
+  return list.map(keyOf).join(', ');
 }
-function blockersOf(i) {
-  function on(x) {
-    return OPEN_STATUSES[x.status] && !x.archived && projectIdOf(x) === projectIdOf(i);
+function blockersOf(item) {
+  function counts(other) {
+    return OPEN_STATUSES[other.status] && !other.archived && projectIdOf(other) === projectIdOf(item);
   }
-  return on(i) ? blockDocs(i.blockedBy).filter(on) : [];
+  return counts(item) ? blockDocs(item.blockedBy).filter(counts) : [];
 }
-function isWaitingFor(i, id, seen) {
-  if (i.id === id) {
+function isWaitingFor(item, id, seen) {
+  if (item.id === id) {
     return true;
   }
-  if (seen[i.id]) {
+  if (seen[item.id]) {
     return false;
   }
-  seen[i.id] = 1;
-  return blockDocs(i.blockedBy).some(function (x) {
-    return isWaitingFor(x, id, seen);
+  seen[item.id] = 1;
+  return blockDocs(item.blockedBy).some(function (other) {
+    return isWaitingFor(other, id, seen);
   });
 }
-/* the field shows keys. An id that it does not show (a deleted task) stays in the list; what someone else added meanwhile stays too */
-function blockField(i) {
-  var l = document.createElement('label');
-  var n = document.createElement('input');
-  var was = blockDocs(i.blockedBy).filter(function (x) {
-    return projectIdOf(x) === projectIdOf(i);
+// the tasks that the typed keys name, or what is wrong with one of them
+function readBlockers(item, typed, shownIds) {
+  var found = [];
+  var problem = '';
+  typed
+    .toUpperCase()
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .forEach(function (key) {
+      if (/^\d+$/.test(key)) {
+        key = symbolOf(projectIdOf(item)) + '-' + key;
+      }
+      var task = items.filter(function (other) {
+        return keyOf(other) === key;
+      })[0];
+      if (!task) {
+        problem = T('msg.block_unknown', { key: key });
+      } else if (shownIds.indexOf(task.id) < 0 && isWaitingFor(task, item.id, {})) {
+        problem = T('msg.block_loop', { key: key });
+      } else if (found.indexOf(task.id) < 0) {
+        found.push(task.id);
+      }
+    });
+  return { ids: found, problem: problem };
+}
+// the field shows keys. An id that it does not show (a deleted task) stays in the list;
+// what someone else added meanwhile stays too
+function blockField(item) {
+  var label = document.createElement('label');
+  var input = document.createElement('input');
+  var shown = blockDocs(item.blockedBy).filter(function (other) {
+    return projectIdOf(other) === projectIdOf(item);
   });
-  var ids = was.map(function (x) {
-    return x.id;
+  var shownIds = shown.map(function (other) {
+    return other.id;
   });
-  l.textContent = T('field.blockedBy');
-  l.htmlFor = n.id = 'e-blk-' + i.id;
-  n.type = 'text';
-  n.dir = 'ltr';
-  n.value = joinKeys(was);
-  n.addEventListener('change', function () {
-    var mine = [];
-    var bad = '';
-    n.value
-      .toUpperCase()
-      .split(/[\s,]+/)
-      .filter(Boolean)
-      .forEach(function (k) {
-        if (/^\d+$/.test(k)) {
-          k = symbolOf(projectIdOf(i)) + '-' + k;
-        }
-        var x = items.filter(function (y) {
-          return keyOf(y) === k;
-        })[0];
-        if (!x) {
-          bad = T('msg.block_unknown', { key: k });
-        } else if (ids.indexOf(x.id) < 0 && isWaitingFor(x, i.id, {})) {
-          bad = T('msg.block_loop', { key: k });
-        } else if (mine.indexOf(x.id) < 0) {
-          mine.push(x.id);
-        }
-      });
-    if (bad) {
-      toast(bad, 6000);
+  label.textContent = T('field.blockedBy');
+  label.htmlFor = input.id = 'e-blk-' + item.id;
+  input.type = 'text';
+  input.dir = 'ltr';
+  input.value = joinKeys(shown);
+  input.addEventListener('change', function () {
+    var read = readBlockers(item, input.value, shownIds);
+    if (read.problem) {
+      toast(read.problem, 6000);
     } else {
-      updateDoc('items', i.id, { blockedBy: mergeList(ids, mine, latestItem(i).blockedBy) });
+      updateDoc('items', item.id, { blockedBy: mergeList(shownIds, read.ids, latestItem(item).blockedBy) });
     }
   });
-  l.appendChild(n);
-  return l;
+  label.appendChild(input);
+  return label;
 }

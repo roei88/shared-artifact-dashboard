@@ -89,7 +89,9 @@ class Lang(unittest.TestCase):
 
     def test_every_language_has_a_place_for_every_text(self):
         r = subprocess.run(
-            ["node", str(Path(__file__).parent / "lang_files.js"), "--check"], capture_output=True, encoding="utf-8"
+            ["node", str(Path(__file__).resolve().parents[1] / "tools" / "sync_languages.js"), "--check"],
+            capture_output=True,
+            encoding="utf-8",
         )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 

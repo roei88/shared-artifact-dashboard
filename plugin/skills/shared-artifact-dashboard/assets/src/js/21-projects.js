@@ -5,11 +5,6 @@ var defaultLogo = (function () {
 })();
 var MAIN_PROJECT = { id: CONFIG.project.id, name: CONFIG.project.name, symbol: CONFIG.project.symbol, icon: '' };
 var currentProjectId = readSetting('proj', MAIN_PROJECT.id);
-var projects = [];
-var allItems = [];
-var allReleases = [];
-var allLogs = [];
-var noDb = false;
 function projectIdOf(x) {
   return (x && x.project) || MAIN_PROJECT.id;
 }
@@ -76,45 +71,4 @@ function iconOf(q) {
     return q.icon;
   }
   return q.id === MAIN_PROJECT.id && defaultLogo ? defaultLogo : genIcon(q);
-}
-var LOGGED_FIELDS = {
-  status: [T('field.status'), STATUS_LABELS],
-  sev: [T('field.sev'), SEVERITY_LABELS],
-  owner: [T('field.owner'), OWNER_LABELS],
-  type: [T('field.type'), TYPE_LABELS],
-  release: [T('field.release')],
-  reporters: [T('field.reporters')],
-  note: [T('field.note')],
-  due: [T('field.due')],
-  archived: [T('field.archived')],
-  answer: [T('field.answer')],
-  files: [T('field.files')],
-  title: [T('field.title')],
-  desc: [T('field.desc')],
-  labels: [T('field.labels')],
-  branch: [T('field.branch')],
-  blockedBy: [T('field.blockedBy')],
-  targetDate: [T('field.targetDate')],
-  name: [T('field.name')],
-};
-var AGENT = [
-  T('guide.browser.1', { name: '%NAME%' }),
-  T('guide.browser.2', { url: '%URL%' }),
-  '',
-  T('guide.browser.3'),
-  T('guide.browser.4'),
-  T('guide.browser.5'),
-  T('guide.browser.6'),
-  T('guide.browser.7', { privacy: T('hint.privacy') }),
-  T('guide.browser.8', { sym: '%SYM%' }),
-  T('guide.browser.9'),
-].join('\n');
-function agentText() {
-  var P = currentProject();
-  return AGENT.replace(/%(NAME|SYM|URL)%/g, function (m, k) {
-    if (k === 'NAME') {
-      return P.name;
-    }
-    return k === 'SYM' ? P.symbol : BOARD_URL;
-  });
 }

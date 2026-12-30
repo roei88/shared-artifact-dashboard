@@ -132,7 +132,7 @@ Any action that hides data needs a visible way back, and any action that removes
 
 **The settings** (`62-settings.js`, `#lp-set` in `page.html`) are one page behind the gear button in the top line. What a person looks for first is at the top: language, light or dark, look. Then what belongs to this person and browser, and last what changes for everyone (the project). Each part says whom it affects. A new choice of this kind goes there, not into Diagnostics or a menu of its own.
 
-- `10-state.js` puts two classes on the root: `dk` (dark) and `ed` (the look "editor"). Write a dark rule once, under `.dk`; never repeat it for the media query.
+- `11-theme.js` puts two classes on the root: `dk` (dark) and `ed` (the look "editor"). Write a dark rule once, under `.dk`; never repeat it for the media query.
 - **Fields** (`10-base.css`, `85-look.css`). Light: white ground and one flat colour field for each stage (`--c1` to `--c4`); in the list the card itself carries the colour. Dark: charcoal with a touch of green (`#121513`, panels `#1c211e`), green for what can be pressed; the stage is a line over its column, and a card has the colour of its severity at its side. No brown surfaces. Secular One for the few large words, Assistant for the rest.
 - **Editor** (`86-editor.css`), after the colours of Visual Studio Code. Wide screens: the areas are icons with names at the side, the search is in the middle of the title bar, the version is in the bar at the bottom. Words have the colours of code: a key, a type, a label. Stages are dots, like the marks of a changed file. A phone keeps the usual order of the page.
 - `--c1` to `--c4` are light colours: a dark look must set them too, or the list shows pale cards with pale words (test 70).
@@ -145,7 +145,7 @@ Any action that hides data needs a visible way back, and any action that removes
 - The direction comes from `assets/languages.json` (`dir`: `rtl` or `ltr`). Fix no side in the source: use logical properties (`margin-inline-start`, `padding-inline`, `border-inline-start`, `inset-inline-end`) so the layout mirrors by itself.
 - A select's chevron sits at the end of the text: `inset-inline-end`, not `left` or `right`.
 - Keys and symbols (`PRJ-17`, `APP`) get `dir="ltr"` inputs.
-- The language button (`63-language.js`) is always in sight: beside the settings from 1180 px, at the end of the two tabs below that. It has the sign for translation and no flag, and each language stands in its own script with its own `lang` and `dir`, so a person finds it on a page they cannot read. The ones from left to right stand together, then the ones from right to left in rows of their own (`languagesByDirection()`).
+- The language button (`63-language-button.js`) is always in sight: beside the settings from 1180 px, at the end of the two tabs below that. It has the sign for translation and no flag, and each language stands in its own script with its own `lang` and `dir`, so a person finds it on a page they cannot read. The ones from left to right stand together, then the ones from right to left in rows of their own (`languagesByDirection()`).
 - Test in both languages with real strings; Hebrew words are shorter in pixels than English but labels get longer.
 
 ## 12. Research sources used

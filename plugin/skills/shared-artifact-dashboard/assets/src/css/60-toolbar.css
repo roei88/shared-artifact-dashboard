@@ -1,3 +1,4 @@
+/* The row of controls above the tasks, and choosing a project. */
 /* one-line tasks toolbar - tabs, uniform filter dropdowns, search (~27 chars), new task, view toggle */
 .thead .ltabs {
   min-width: 0;

@@ -1,6 +1,6 @@
 // The places for translations: one file for each language of assets/languages.json, with every key of en.json in the same order. An empty text waits for its translation.
-//   node tests/lang_files.js            adds what is missing, removes what English no longer has, and says how far each language is
-//   node tests/lang_files.js --check    writes nothing; exit code 1 when a file is not as this script writes it
+//   node tools/sync_languages.js            adds what is missing, removes what English no longer has, and says how far each language is
+//   node tools/sync_languages.js --check    writes nothing; exit code 1 when a file is not as this script writes it
 const fs = require('fs');
 const path = require('path');
 const at = process.argv.indexOf('--in');
@@ -62,6 +62,6 @@ for (const code of Object.keys(languages)) {
   );
 }
 if (check && old) {
-  console.log('run: node tests/lang_files.js');
+  console.log('run: node tools/sync_languages.js');
   process.exit(1);
 }

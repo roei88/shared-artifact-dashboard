@@ -1,3 +1,4 @@
+/* Colours and type of the page, light and dark, and the parts that every area uses. */
 /* Layout: warm background with optional decorations behind, then the version frame, requests and the issue board (Jira-style keys, create, search) */
 /* the light look: white ground, one flat colour field for each stage of the work, ink text and one cobalt for what can be pressed.
    A colour means a stage or a severity, never decoration; to change the look, change these two lists. The other look is in 86-editor.css */

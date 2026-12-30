@@ -336,17 +336,3 @@ async function openBackups() {
     backupMessage(T('backup.list_failed', { why: (e && e.code) || T('common.error') }));
   }
 }
-
-function renderAll() {
-  setTimeout(renderTaskWindow, 0);
-  renderAside();
-  numberItems();
-  renderHeader();
-  renderReleasePanel();
-  renderInbox();
-  renderFilters();
-  renderItems();
-  renderLog();
-  renderCounts();
-  logStep('render ' + items.length);
-}

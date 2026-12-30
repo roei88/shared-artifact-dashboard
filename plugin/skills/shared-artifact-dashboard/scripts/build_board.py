@@ -158,7 +158,7 @@ def build(cfg, template):
         return re.sub(r"\{\{([A-Za-z:_]+)\}\}", put, s)  # one pass: text from the config is never expanded again
 
     head, code = template.split('<script id="app">')
-    # the markup once more, with its {{t:key}}: 10-state.js puts the viewer's texts in. A page in one language needs
+    # the markup once more, with its {{t:key}}: 10-language.js puts the viewer's texts in. A page in one language needs
     # none
     vs["js:PAGE_MARKUP"] = to_js(fill_in(MARKUP.search(template).group())) if len(codes) > 1 else "''"
     out = translate(fill_in(head), texts[0]) + '<script id="app">' + fill_in(code)

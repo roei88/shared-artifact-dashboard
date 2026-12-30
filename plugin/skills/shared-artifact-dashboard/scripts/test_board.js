@@ -4,7 +4,7 @@
 // Add one numbered test per behaviour you change. A test must be able to fail: break the feature once and see it.
 const fs = require('fs'); const path = require('path');
 const { launch, loadData } = require('./board_browser.js');
-const { makeQueue, defaults, SHORT } = require('./test_queue.js');
+const { makeQueue, defaults, SHORT } = require('./run_queue.js');
 const args = process.argv.slice(2); const option = name => { const at = args.indexOf(name); return at < 0 ? '' : args.splice(at, 2)[1]; }; const own = option('--src'); const only = option('--only'); const built = args[0];
 if (!built || own === undefined || only === undefined) { console.log('usage: node test_board.js <built.html> [data folder] [--src <folder>] [--only <numbers>]'); process.exit(2); }
 // the page says which language it was built in; what the tests look for on it comes from that language's file

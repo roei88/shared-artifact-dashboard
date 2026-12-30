@@ -1,3 +1,4 @@
+/* The top frame with the version, the compact task cards, and the menu of the versions. */
 /* one full-width version frame on top, all tabs in the tasks frame */
 #frames > [data-frame='side'] {
   grid-column: 1 !important;

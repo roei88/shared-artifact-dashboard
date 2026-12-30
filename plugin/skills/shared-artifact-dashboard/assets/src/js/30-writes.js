@@ -1,4 +1,7 @@
 /* ---------- writes ---------- */
+function newId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
 function describeChanges(before, data) {
   return Object.keys(data)
     .filter(function (k) {
@@ -321,35 +324,6 @@ function eggCheck(col, cur, data) {
       eggs.fire('change', { col: col, field: k, from: cur[k], to: data[k], item: next })
     );
   });
-}
-/* the highest number the project ever used, also by tasks that only the log remembers: numbers are not used again */
-var numFloors = {};
-function highestNumber(pid) {
-  var top = numFloors[pid] || 0;
-  var loc = readUnsaved().items || {};
-  var rx = new RegExp('^' + symbolOf(pid).replace(/[^A-Za-z0-9]/g, '') + '-(\\d+)');
-  function see(n) {
-    if (n > top) {
-      top = n;
-    }
-  }
-  allItems.forEach(function (x) {
-    if (projectIdOf(x) === pid) {
-      see(x.num || 0);
-    }
-  });
-  Object.keys(loc).forEach(function (k) {
-    if (loc[k].d && projectIdOf(loc[k].d) === pid) {
-      see(loc[k].d.num || 0);
-    }
-  });
-  logs.concat(liveDocs.log || []).forEach(function (e) {
-    var m = rx.exec(e.key || '');
-    if (m) {
-      see(+m[1]);
-    }
-  });
-  return top;
 }
 async function createItem(doc, action) {
   /* the numbers of deleted tasks are only in the log: wait for it, 4 seconds at most */

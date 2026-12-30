@@ -1,3 +1,4 @@
+/* The language button and its menu. */
 .lang-ico {
   --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h12M9 3v2M5 9c1 3 4 5 7 6M13 5c-1 5-5 9-9 10M12 21l4.500-10L21 21M13.600 17.500h5.800'/%3E%3C/svg%3E");
 }

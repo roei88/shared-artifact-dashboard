@@ -1,4 +1,6 @@
+/* The panels: requests, floating menus and windows, settings, backups, kept texts. */
 /* inbox v01: aligned request cards, waiting/answered sub-tabs, disabled view toggle */
+/* panel: the requests tab */
 .inbox-panel .inbox-seg {
   display: flex;
   gap: 6px;
@@ -559,6 +561,7 @@ a.pill.branch:focus-visible {
 .sgrp .fdd select {
   padding-inline-start: 9px !important;
 }
+/* panel: dragging a card */
 .sortable-ghost {
   opacity: 0.45;
   outline: 2px dashed var(--brand-deep);
@@ -593,6 +596,7 @@ a.pill.branch:focus-visible {
   font-size: 0.88rem;
   line-height: 1.5;
 }
+/* panel: a text that was typed and not saved */
 .draft-note {
   display: flex;
   gap: 10px;
@@ -630,6 +634,7 @@ a.pill.branch:focus-visible {
 .bk-list:empty {
   display: none;
 }
+/* panel: backups */
 .bk-list {
   display: flex;
   flex-direction: column;
@@ -722,6 +727,7 @@ a.pill.branch:focus-visible {
 .dk #bk2-diff .danger {
   color: #2a0d07;
 }
+/* panel: texts that were kept */
 .aside-box {
   display: flex;
   flex-direction: column;

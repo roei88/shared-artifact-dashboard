@@ -1,8 +1,8 @@
-// The queue that runs the page tests side by side (scripts/test_queue.js), without a browser.
+// The queue that runs the page tests side by side (scripts/run_queue.js), without a browser.
 //   node tests/test_queue.js
 const path = require('path');
 const { makeQueue, defaults } = require(
-  path.join(__dirname, '../plugin/skills/shared-artifact-dashboard/scripts/test_queue.js'),
+  path.join(__dirname, '../plugin/skills/shared-artifact-dashboard/scripts/run_queue.js'),
 );
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

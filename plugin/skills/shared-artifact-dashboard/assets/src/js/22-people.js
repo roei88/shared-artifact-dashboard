@@ -1,20 +1,4 @@
-function logStep(s) {
-  diagState.steps.push(new Date().toISOString().slice(11, 19) + ' ' + s);
-  var d = $('diag');
-  if (d) {
-    d.textContent = JSON.stringify(diagData(), null, 1);
-  }
-}
-function withTimeout(p, ms) {
-  return Promise.race([
-    p,
-    new Promise(function (_, rej) {
-      setTimeout(function () {
-        rej({ code: 'timeout' });
-      }, ms);
-    }),
-  ]);
-}
+/* Who the people of the board are, and how each is named. */
 function viewerKey() {
   return readSetting('me', '');
 }
@@ -68,23 +52,6 @@ function viewerName() {
 }
 function authorOf(e) {
   return realName(e && e.who) || nameOfUserId(e && e.by) || T('person.unknown');
-}
-function showSyncState(t) {
-  var e = $('sync');
-  if (e) {
-    e.textContent = t;
-  }
-  var lg = document.querySelector('.ovr-top .logo');
-  if (lg) {
-    lg.title = T('sync.title', { state: t });
-  }
-}
-function withoutViewFields(o) {
-  var c = Object.assign({}, o);
-  delete c._n;
-  delete c._dup;
-  delete c._base;
-  return c;
 }
 function labelsOf(i) {
   return Array.isArray(i.labels) ? i.labels : [];

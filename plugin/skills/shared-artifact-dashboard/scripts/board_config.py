@@ -250,7 +250,7 @@ CALL = re.compile(r"\bT\((?:\s*'([^'\\]+)')?")
 
 
 def check_calls(src, t):
-    """every T('key') of the page has a text. T() itself is in 10-state.js and reads the texts of the viewer's
+    """every T('key') of the page has a text. T() itself is in 10-language.js and reads the texts of the viewer's
     language."""
     for m in CALL.finditer(src):
         if not m.group(1):
@@ -264,7 +264,7 @@ def escape(s):
 
 
 def translate(markup, t):
-    """{{t:key}} -> its text; 10-state.js does the same when the viewer reads another language"""
+    """{{t:key}} -> its text; 10-language.js does the same when the viewer reads another language"""
     return re.sub(
         r"\{\{t:([\w.]+)\}\}",
         lambda m: escape(t[m.group(1)]) if m.group(1) in t else fail(f"no text for {m.group(1)!r}"),
@@ -273,7 +273,7 @@ def translate(markup, t):
 
 
 def fill(t, key, **values):
-    """a text of the board with its {names} filled in, for the scripts; T() in 10-state.js is the same for the page"""
+    """a text of the board with its {names} filled in, for the scripts; T() in 10-language.js does it in the page"""
     if key + ".one" in t:
         key += ".one" if values["n"] == 1 else ".other"
     return VAR.sub(lambda m: str(values[m.group(1)]), t[key])

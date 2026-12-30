@@ -4,7 +4,7 @@ Usage inside a patch script (write the script to a file, then run it):
 
     import sys; sys.path.insert(0, '<skill>/scripts')
     from patch_util import Patch
-    p = Patch('src/js/60-controls.js', backup_tag='v12')   # copies to 60-controls.js.v12.bak first
+    p = Patch('src/js/60-toolbar.js', backup_tag='v12')   # copies to 60-toolbar.js.v12.bak first
     p.rep("old exact text", "new text")             # asserts the text occurs exactly once (count=1)
     p.rep("x", "y", count=3)                        # or exactly N times
     p.save()                                        # nothing is written until save()

@@ -33,7 +33,7 @@ For a change of Markdown files only, it is enough to run `py -m unittest tests/t
 
 - The plugin is generic. No real board's data in any file; `tests/test_repo_clean.py` checks part of this, so look yourself too.
 - What differs between boards goes into the config, not the template.
-- No text that people see stands in the source. Give it a key in `assets/lang/en.json` and `assets/lang/he.json`, then run `node tests/lang_files.js`, which makes a place for it in the other languages. A translation of any part is welcome: see "Translating" in `references/architecture.md`.
+- No text that people see stands in the source. Give it a key in `assets/lang/en.json` and `assets/lang/he.json`, then run `node tools/sync_languages.js`, which makes a place for it in the other languages. A translation of any part is welcome: see "Translating" in `references/architecture.md`.
 - A change of behaviour comes with a test that you saw fail without it. Do not loosen a test to make it pass.
 - Size limits (`tests/test_size.py`): 48 KiB for a source file of the page, 192 KiB for any other file, 512 KiB for the built page (the platform takes 16 MiB; this keeps the page quick to load and to read), and 256 KiB more for the pictures of a ready egg.
 - Layout changes: run `measure_layout.js`, look at 1280 to 1920 and at 390 px, light and dark, in both languages, and give the numbers before and after.

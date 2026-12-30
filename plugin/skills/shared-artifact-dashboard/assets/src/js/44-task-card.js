@@ -1,139 +1,98 @@
-/* floating card window: opened from the card's title icon; closes the card on the board first; closing it does not reopen the card */
-var floatId = null;
-var pendingTaskWindow = false;
-function openTaskWindow(i) {
-  openDetails[i.id] = false;
-  var bd = document.querySelector('#items .card.item[data-id="' + i.id + '"]>details');
-  if (bd && bd.open) {
-    bd.open = false;
-  }
-  floatId = i.id;
-  renderTaskWindow(true);
-}
-var floatInert = [];
-var floatDown = false;
-function closeTaskWindow() {
-  var b = $('fl-back');
-  var a = document.activeElement;
-  if (b && a && b.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) {
-    a.blur();
-  }
-  var id = floatId;
-  floatId = null;
-  pendingTaskWindow = false;
-  if (b) {
-    b.remove();
-  }
-  document.body.classList.remove('fl-lock');
-  floatInert.forEach(function (n) {
-    n.inert = false;
-  });
-  floatInert = [];
-  var btn = id && document.querySelector('#items .card.item[data-id="' + id + '"] .fl-open');
-  if (btn) {
-    btn.focus({ preventScroll: true });
-  }
-}
-function floatEditing() {
-  var b = $('fl-back');
-  var a = document.activeElement;
-  return !!(b && a && b.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
-}
-function renderTaskWindow(first) {
-  if (!floatId) {
+/* A task on the board: its card, its details, removing it. */
+async function removeItem(i) {
+  if (!canWrite || !db) {
+    toast(T('msg.no_permission'));
     return;
   }
-  var it = items.filter(function (x) {
-    return x.id === floatId;
-  })[0];
-  if (!it) {
-    closeTaskWindow();
-    return;
-  }
-  if (!first && floatEditing()) {
-    pendingTaskWindow = true;
-    return;
-  }
-  pendingTaskWindow = false;
-  var back = $('fl-back');
-  var old = back && back.querySelector('.fl-dlg');
-  var st = old ? old.scrollTop : 0;
-  if (!back) {
-    back = el('div', 'fl-back');
-    back.id = 'fl-back';
-    back.addEventListener('pointerdown', function (e) {
-      floatDown = e.target === back;
-    });
-    onClick(back, function (e) {
-      if (e.target === back && floatDown) {
-        closeTaskWindow();
-      }
-      floatDown = false;
-    });
-    document.body.appendChild(back);
-    document.body.classList.add('fl-lock');
-    Array.prototype.forEach.call(document.body.children, function (n) {
-      if (n !== back && n.id !== 'toast' && !n.inert) {
-        n.inert = true;
-        floatInert.push(n);
-      }
-    });
-  }
-  back.textContent = '';
-  var dlg = el('div', 'fl-dlg');
-  dlg.setAttribute('role', 'dialog');
-  dlg.setAttribute('aria-modal', 'true');
-  dlg.setAttribute('aria-label', keyOf(it) + ' ' + (it.title || ''));
-  var hd = el('div', 'fl-head');
-  hd.appendChild(el('span', 'key', keyOf(it)));
-  hd.appendChild(el('span', 'pill t-' + it.type, TYPE_LABELS[it.type] || it.type));
-  hd.appendChild(
-    el('span', 'pill st-' + it.status, it.archived ? T('card.archived') : STATUS_LABELS[it.status] || it.status),
-  );
-  var ttl = el('h3', 'fl-title', it.title || '');
-  ttl.id = 'fl-title';
-  ttl.tabIndex = -1;
-  hd.appendChild(ttl);
-  dlg.setAttribute('aria-labelledby', 'fl-title');
-  var x = el('button', 'fl-x', '✕');
-  x.setAttribute('aria-label', T('card.close_window'));
-  onClick(x, closeTaskWindow);
-  hd.appendChild(x);
-  dlg.appendChild(hd);
-  var card = createCard(it, true);
-  Array.prototype.forEach.call(card.querySelectorAll('[id]'), function (e) {
-    e.id = 'fl-' + e.id;
-  });
-  Array.prototype.forEach.call(card.querySelectorAll('label[for]'), function (l) {
-    l.htmlFor = 'fl-' + l.htmlFor;
-  });
-  dlg.appendChild(card);
-  back.appendChild(dlg);
-  dlg.scrollTop = st;
-  if (first) {
-    ttl.focus({ preventScroll: true });
+  markDeleted(i.id);
+  refresh();
+  try {
+    await db.collection('items').doc(i.id).delete();
+    logEvent(T('action.deleted'), 'items', i, '');
+    scheduleMirror();
+    toast(T('msg.deleted', { key: keyOf(i) }), 5000);
+  } catch (e) {
+    unmarkDeleted('items', i.id);
+    refresh();
+    toast(T('msg.delete_failed', { key: keyOf(i) }), 6000);
   }
 }
-document.addEventListener('focusout', function () {
-  if (pendingTaskWindow) {
-    setTimeout(function () {
-      if (pendingTaskWindow && !floatEditing()) {
-        renderTaskWindow();
-      }
-    }, 0);
-  }
-});
-document.addEventListener(
-  'keydown',
-  function (e) {
-    if (e.key === 'Escape' && $('fl-back')) {
-      e.preventDefault();
-      e.stopPropagation();
-      closeTaskWindow();
+/* expanded card: the item's fields as bold-labelled sub-sections; an empty field shows nothing, not even its label */
+function cardInfo(i) {
+  var box = el('div', 'cinfo');
+  var has = function (v) {
+    return v != null && String(v).trim() !== '';
+  };
+  var block = function (label, text, cls) {
+    if (!has(text)) {
+      return;
     }
-  },
-  true,
-);
+    var s = el('section', 'ci-sec ' + (cls || ''));
+    s.appendChild(el('h4', 'ci-h', label));
+    s.appendChild(bidiP('ci-b', String(text).trim()));
+    box.appendChild(s);
+  };
+  block(T('field.desc'), i.desc, 'ci-desc');
+  var pairs = [
+    [T('field.screen'), i.screen],
+    [T('field.device'), i.device],
+    [T('files.kind'), i.where, 'ltr'],
+    [T('field.source'), (i.source && i.source !== 'other' && SOURCE_LABELS[i.source]) || ''],
+  ].filter(function (p) {
+    return has(p[1]);
+  });
+  if (pairs.length) {
+    var g = el('dl', 'ci-grid');
+    pairs.forEach(function (p) {
+      g.appendChild(el('dt', 'ci-h', p[0]));
+      var dd = el('dd', 'ci-v', String(p[1]).trim());
+      if (p[2]) {
+        dd.dir = p[2];
+      }
+      g.appendChild(dd);
+    });
+    box.appendChild(g);
+  }
+  block(T('field.notes'), i.note, 'ci-note');
+  if (i.files && i.files.length) {
+    var fs = el('section', 'ci-sec ci-files ci-more');
+    fs.appendChild(el('h4', 'ci-h', T('card.files_n', { n: i.files.length })));
+    fs.appendChild(renderFiles(i.files));
+    box.appendChild(fs);
+  }
+  var dates = [
+    i.createdAt &&
+      T('card.opened', {
+        at: formatTime(i.createdAt),
+        by: openedBy(i) ? ' ' + T('common.by', { name: openedBy(i) }) : '',
+      }),
+    i.updatedAt && T('card.updated', { at: formatTime(i.updatedAt) }),
+    realName(i.answeredBy) && T('card.answered_by', { name: i.answeredBy }),
+  ].filter(Boolean);
+  if (dates.length) {
+    var ds = el('section', 'ci-sec ci-dates ci-more');
+    ds.appendChild(el('h4', 'ci-h', T('card.dates')));
+    ds.appendChild(el('p', 'ci-b', dates.join(' · ')));
+    box.appendChild(ds);
+  }
+  var UNF = window.__ciUnf || (window.__ciUnf = {});
+  var tg = el('button', 'ci-tog');
+  var setF = function (f) {
+    box.classList.toggle('ci-folded', f);
+    tg.textContent = f ? T('card.more') + ' ▾' : T('card.less') + ' ▴';
+    tg.setAttribute('aria-expanded', f ? 'false' : 'true');
+  };
+  setF(!UNF[i.id]);
+  var flip = function (e) {
+    e.stopPropagation();
+    var f = !box.classList.contains('ci-folded');
+    UNF[i.id] = !f;
+    setF(f);
+  };
+  onClick(tg, flip);
+  box.insertBefore(tg, box.querySelector('.ci-note,.ci-more'));
+  return box;
+}
 function createCard(i, fl) {
   var c = el('div', 'card item' + (OPEN_STATUSES[i.status] ? '' : ' is-done'));
   c.dataset.sev = i.sev || 4;
@@ -492,7 +451,6 @@ function createCard(i, fl) {
     }
   }
 }
-
 function closeOtherCards(keep) {
   Object.keys(openDetails).forEach(function (k) {
     if (k !== keep) {
@@ -508,145 +466,4 @@ function closeOtherCards(keep) {
 }
 function openCardDetails() {
   return document.querySelector('#items .card.item>details[open]');
-}
-document.addEventListener(
-  'click',
-  function (e) {
-    var t = e.target;
-    if (!t || !document.contains(t)) {
-      return;
-    }
-    var od = openCardDetails();
-    if (!od) {
-      return;
-    }
-    if (od.parentNode.contains(t)) {
-      return;
-    }
-    if (t.closest && t.closest('#vb-menu,#pp-menu,.pp-back,.cf-back,#toast,#fl-back,#lb-back')) {
-      return;
-    }
-    closeOtherCards(null);
-  },
-  true,
-);
-document.addEventListener('keydown', function (e) {
-  if (e.key !== 'Escape' || e.defaultPrevented) {
-    return;
-  }
-  if ($('vb-menu') || $('pp-menu') || $('pp-form')) {
-    return;
-  }
-  var od = openCardDetails();
-  if (!od) {
-    return;
-  }
-  var ae = document.activeElement;
-  if (ae && ae.tagName === 'SELECT') {
-    return;
-  }
-  od.open = false;
-  var sm = od.querySelector('summary');
-  if (sm) {
-    sm.focus({ preventScroll: true });
-  }
-});
-var sortableLoaded = false;
-/* only the exact file that was checked may run: a changed one is refused by the browser */
-function loadScript(src, sum) {
-  return new Promise(function (res, rej) {
-    var s = document.createElement('script');
-    s.integrity = 'sha512-' + sum;
-    s.crossOrigin = 'anonymous';
-    s.referrerPolicy = 'no-referrer';
-    s.src = src;
-    s.onload = res;
-    s.onerror = function () {
-      rej(new Error('load ' + src));
-    };
-    document.head.appendChild(s);
-  });
-}
-var sortables = [];
-var dragging = false;
-var lastViewKey = '';
-var STATUS_OF_COLUMN = { todo: 'new', doing: 'doing', review: 'fixed', done: 'closed' };
-function removeSortables() {
-  sortables.forEach(function (s) {
-    try {
-      s.destroy();
-    } catch (e) {}
-  });
-  sortables = [];
-}
-function renderCounts() {
-  var tn = $('tab-tasks-n');
-  var sn = $('tab-side-n');
-  var ti = $('tt-items-n');
-  var nIt = document.querySelectorAll('#items .item').length;
-  var nW = document.querySelectorAll('#inbox .ask').length;
-  if (tn) {
-    tn.textContent = '(' + (nIt + nW) + ')';
-  }
-  if (ti) {
-    ti.textContent = nIt;
-  }
-  if (sn) {
-    sn.textContent = '';
-  }
-}
-/* a render replaces the cards; whoever is reading or tabbing through them stays where they were */
-function keepPlace(box) {
-  var k = [viewKey(), sortBy].join('|');
-  var st = { same: k === lastViewKey, cols: {}, left: 0, pane: 0, f: null };
-  lastViewKey = k;
-  Array.prototype.forEach.call(box.querySelectorAll('.col-b'), function (b) {
-    st.cols[b.dataset.col] = b.scrollTop;
-  });
-  var bd = box.querySelector('.board');
-  var pn = $('pane-tasks');
-  var a = document.activeElement;
-  if (bd) {
-    st.left = bd.scrollLeft;
-  }
-  if (pn) {
-    st.pane = pn.scrollTop;
-  }
-  if (a && box.contains(a) && a.closest) {
-    var c = a.closest('[data-id]');
-    if (c) {
-      var sel = '';
-      if (a.tagName === 'SUMMARY') {
-        sel = 'summary';
-      } else if (a.classList.length) {
-        sel = '.' + a.classList[0];
-      }
-      st.f = { id: c.dataset.id, sel: sel };
-    }
-  }
-  return st;
-}
-function restorePlace(box, st) {
-  if (st.same) {
-    Array.prototype.forEach.call(box.querySelectorAll('.col-b'), function (b) {
-      if (st.cols[b.dataset.col]) {
-        b.scrollTop = st.cols[b.dataset.col];
-      }
-    });
-    var bd = box.querySelector('.board');
-    var pn = $('pane-tasks');
-    if (bd && st.left) {
-      bd.scrollLeft = st.left;
-    }
-    if (pn && pn.scrollTop !== st.pane) {
-      pn.scrollTop = st.pane;
-    }
-  }
-  if (st.f && st.f.sel) {
-    var c = box.querySelector('[data-id="' + st.f.id + '"]');
-    var t = c && c.querySelector(st.f.sel);
-    if (t) {
-      t.focus({ preventScroll: true });
-    }
-  }
 }

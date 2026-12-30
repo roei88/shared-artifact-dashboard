@@ -1,3 +1,144 @@
+/* The list of tasks: drawing it, sorting, dragging, and staying at the same place when it is drawn again. */
+document.addEventListener(
+  'click',
+  function (e) {
+    var t = e.target;
+    if (!t || !document.contains(t)) {
+      return;
+    }
+    var od = openCardDetails();
+    if (!od) {
+      return;
+    }
+    if (od.parentNode.contains(t)) {
+      return;
+    }
+    if (t.closest && t.closest('#vb-menu,#pp-menu,.pp-back,.cf-back,#toast,#fl-back,#lb-back')) {
+      return;
+    }
+    closeOtherCards(null);
+  },
+  true,
+);
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape' || e.defaultPrevented) {
+    return;
+  }
+  if ($('vb-menu') || $('pp-menu') || $('pp-form')) {
+    return;
+  }
+  var od = openCardDetails();
+  if (!od) {
+    return;
+  }
+  var ae = document.activeElement;
+  if (ae && ae.tagName === 'SELECT') {
+    return;
+  }
+  od.open = false;
+  var sm = od.querySelector('summary');
+  if (sm) {
+    sm.focus({ preventScroll: true });
+  }
+});
+var sortableLoaded = false;
+/* only the exact file that was checked may run: a changed one is refused by the browser */
+function loadScript(src, sum) {
+  return new Promise(function (res, rej) {
+    var s = document.createElement('script');
+    s.integrity = 'sha512-' + sum;
+    s.crossOrigin = 'anonymous';
+    s.referrerPolicy = 'no-referrer';
+    s.src = src;
+    s.onload = res;
+    s.onerror = function () {
+      rej(new Error('load ' + src));
+    };
+    document.head.appendChild(s);
+  });
+}
+var sortables = [];
+var dragging = false;
+var lastViewKey = '';
+function removeSortables() {
+  sortables.forEach(function (s) {
+    try {
+      s.destroy();
+    } catch (e) {}
+  });
+  sortables = [];
+}
+function renderCounts() {
+  var tn = $('tab-tasks-n');
+  var sn = $('tab-side-n');
+  var ti = $('tt-items-n');
+  var nIt = document.querySelectorAll('#items .item').length;
+  var nW = document.querySelectorAll('#inbox .ask').length;
+  if (tn) {
+    tn.textContent = '(' + (nIt + nW) + ')';
+  }
+  if (ti) {
+    ti.textContent = nIt;
+  }
+  if (sn) {
+    sn.textContent = '';
+  }
+}
+/* a render replaces the cards; whoever is reading or tabbing through them stays where they were */
+function keepPlace(box) {
+  var k = [viewKey(), sortBy].join('|');
+  var st = { same: k === lastViewKey, cols: {}, left: 0, pane: 0, f: null };
+  lastViewKey = k;
+  Array.prototype.forEach.call(box.querySelectorAll('.col-b'), function (b) {
+    st.cols[b.dataset.col] = b.scrollTop;
+  });
+  var bd = box.querySelector('.board');
+  var pn = $('pane-tasks');
+  var a = document.activeElement;
+  if (bd) {
+    st.left = bd.scrollLeft;
+  }
+  if (pn) {
+    st.pane = pn.scrollTop;
+  }
+  if (a && box.contains(a) && a.closest) {
+    var c = a.closest('[data-id]');
+    if (c) {
+      var sel = '';
+      if (a.tagName === 'SUMMARY') {
+        sel = 'summary';
+      } else if (a.classList.length) {
+        sel = '.' + a.classList[0];
+      }
+      st.f = { id: c.dataset.id, sel: sel };
+    }
+  }
+  return st;
+}
+function restorePlace(box, st) {
+  if (st.same) {
+    Array.prototype.forEach.call(box.querySelectorAll('.col-b'), function (b) {
+      if (st.cols[b.dataset.col]) {
+        b.scrollTop = st.cols[b.dataset.col];
+      }
+    });
+    var bd = box.querySelector('.board');
+    var pn = $('pane-tasks');
+    if (bd && st.left) {
+      bd.scrollLeft = st.left;
+    }
+    if (pn && pn.scrollTop !== st.pane) {
+      pn.scrollTop = st.pane;
+    }
+  }
+  if (st.f && st.f.sel) {
+    var c = box.querySelector('[data-id="' + st.f.id + '"]');
+    var t = c && c.querySelector(st.f.sel);
+    if (t) {
+      t.focus({ preventScroll: true });
+    }
+  }
+}
 /* where a card was dropped = its rank: halfway between its new neighbours. One field, one write, the same order for everyone */
 function dropCard(id, from, to, ids) {
   var cur = items.filter(function (x) {
@@ -176,66 +317,4 @@ function renderItems() {
     restorePlace(box, place);
   }
   renderCounts();
-}
-
-function renderLog() {
-  var box = $('log');
-  box.textContent = '';
-  var all = logs.slice().sort(function (a, b) {
-    return String(b.at).localeCompare(String(a.at));
-  });
-  var whos = {};
-  all.forEach(function (e) {
-    var w = authorOf(e);
-    whos[w] = (whos[w] || 0) + 1;
-  });
-  var wf = $('logwho');
-  wf.textContent = '';
-  [['', T('log.all', { n: all.length })]]
-    .concat(
-      Object.keys(whos).map(function (w) {
-        return [w, w + ' (' + whos[w] + ')'];
-      }),
-    )
-    .forEach(function (p) {
-      var bt = el('button', 'opt', p[1]);
-      bt.setAttribute('aria-pressed', logWho === p[0] ? 'true' : 'false');
-      onClick(bt, function () {
-        logWho = p[0];
-        renderLog();
-      });
-      wf.appendChild(bt);
-    });
-  var list = logWho
-    ? all.filter(function (e) {
-        return authorOf(e) === logWho;
-      })
-    : all;
-  $('log-count').textContent = all.length || '';
-  if (!list.length) {
-    box.appendChild(el('p', 'muted', T('log.empty')));
-    return;
-  }
-  list.slice(0, 300).forEach(function (e) {
-    var row = el('div', 'log-row' + (e.key && e.col === 'items' ? ' link' : ''));
-    if (e.key && e.col === 'items') {
-      row.title = T('log.show', { key: e.key });
-      onClick(row, function () {
-        query = $('q').value = e.key;
-        setTab('tasks');
-        renderItems();
-      });
-    }
-    row.appendChild(el('span', 'log-at', formatTime(e.at)));
-    var txt = el('span', 'log-txt');
-    txt.appendChild(el('b', null, authorOf(e) + ' · ' + e.action + ' '));
-    if (e.key || e.title) {
-      txt.appendChild(document.createTextNode((e.key ? e.key + ' ' : '') + (e.title ? '"' + e.title + '"' : '')));
-    }
-    if (e.details) {
-      txt.appendChild(el('span', 'muted small', ' · ' + e.details));
-    }
-    row.appendChild(txt);
-    box.appendChild(row);
-  });
 }

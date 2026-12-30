@@ -892,7 +892,7 @@ class OwnSource(unittest.TestCase):
         self.assertNotIn(b"Waiting room", self.build())
 
     def test_values_come_from_the_copy(self):
-        self.edit(os.path.join("js", "10-state.js"), "var SEVERITY_LABELS = {", "var SEVERITY_LABELS = {7:'Someday',")
+        self.edit(os.path.join("js", "12-labels.js"), "var SEVERITY_LABELS = {", "var SEVERITY_LABELS = {7:'Someday',")
         f = {}
         for c in ("items", "log", "releases"):
             f[c] = os.path.join(self.dir, c)

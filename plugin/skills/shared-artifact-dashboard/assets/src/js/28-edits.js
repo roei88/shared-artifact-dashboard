@@ -61,6 +61,8 @@
     baseOf(col).forEach(function(d){map[d.id]=Object.assign({},d)});
     if(fresh&&all.aside)Object.keys(all.aside).forEach(function(p){var id=p.slice(col.length+1);if(p.indexOf(col+'/')===0&&map[id]&&!l[id]&&!asideAsked[p]){l[id]=all.aside[p];delete all.aside[p];delete stuck[p];changed=true}});
     Object.keys(l).forEach(function(id){var e=l[id],cur=map[id];
+      /* a new version with the name of one this person deleted: the change was meant for the old one */
+      if(cur&&col==='releases'&&off[id]&&String(cur.createdAt||'')>String(off[id])){delete l[id];changed=true;return}
       if(cur&&fresh&&!livePending[col]&&e.n&&!e.in){e.in=1;changed=true}   /* the new document was there: when it is missing later, somebody deleted it */
       if(!cur){if(fresh&&off[id]){if(!livePending[col]||over(off[id])){delete l[id];changed=true}}   /* this person's own deletion shows before it is confirmed, and can still fail */
         else if(e.n&&!e.in&&!(fresh&&e.s['*']&&t-e.s['*']>ACK_MS))map[id]=Object.assign({id:id},e.d);else if(fresh){if(unsent(e).length){all.aside=all.aside||{};all.aside[col+'/'+id]=bothAside(all.aside[col+'/'+id],asideOf(e,due))}delete l[id];changed=true}return}

@@ -1158,6 +1158,23 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(id && now === was && !local, '120 a new task that somebody deletes seconds later leaves nothing behind ' + JSON.stringify({ was, now, local }));
   });
 
+  // ---- found by the twelfth review ----
+  const relId = Object.keys(data.releases)[0], again10 = { ...data, releases: { ...data.releases, [relId]: { ...data.releases[relId], targetDate: '', createdAt: new Date(Date.now() - 5000).toISOString() } } };
+  t('120', { data: again10 }, async p => {
+    // this person deleted the version while a date for it waited; a teammate made a new one with the same name
+    await before(p, (k, id) => { if (localStorage.getItem('r12')) return; localStorage.setItem('r12', '1'); localStorage.setItem(k, JSON.stringify({ releases: { [id]: { t: Date.now() - 60000, name: id, d: { targetDate: '2031-03-03' }, b: { targetDate: [''] }, s: {} } }, deletedRel: { [id]: new Date(Date.now() - 20000).toISOString() } })); }, LS, relId);
+    await p.until(cards); await sleep(6000); const v = await val(p, 'releases', relId, 'targetDate'), left = (await kept(p)).includes('2031-03-03');
+    ok(v === '' && !left, '120 a change that waited for a deleted version is not written to a new one with the same name ' + JSON.stringify({ v, left }));
+  });
+  t('124', {}, async p => {
+    // the network comes and goes: the answers are still on their way when it is gone again
+    await p.until(cards); await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']]);
+    await p.run(async () => { const db = await window.claude.use('db'), old = db.collection; db.collection = c => { const C = old(c); return { ...C, get: async () => { const s = await C.get(); await new Promise(ok => setTimeout(ok, 500)); return s; } }; };
+      window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online')); setTimeout(() => window.dispatchEvent(new Event('offline')), 150); });
+    await sleep(3000); const off = await p.run(s => document.getElementById('sync').textContent !== s, T['sync.ok']); await p.run(() => window.dispatchEvent(new Event('online'))); const back = await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']], 8000);
+    ok(off && back, '124 answers that arrive after the network is gone again do not make the board "connected" ' + JSON.stringify({ off, back }));
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

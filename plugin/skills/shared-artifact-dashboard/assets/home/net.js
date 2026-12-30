@@ -31,12 +31,13 @@
     }
     return value;
   }
-  const document_ = (id, data) => {
+  // a document that was read from the home also carries its version, for a write that depends on it
+  const document_ = (id, data, version) => {
     const copy = data && freeze(structuredClone(data));
-    return { id, exists: !!data, data: () => copy };
+    return { id, exists: !!data, data: () => copy, version };
   };
   function snapshot(entries, fromCache) {
-    const docs = entries.map(([id, data]) => document_(id, data));
+    const docs = entries.map(([id, data, version]) => document_(id, data, version));
     return { docs, size: docs.length, metadata: { fromCache, hasPendingWrites: false } };
   }
   const stored = (col) => snapshot([...(store.get(col) || [])], !fresh);
@@ -321,10 +322,11 @@
       id,
       get: async () => {
         const found = (await query('path', path)).docs[0];
-        return document_(id, found && found.data);
+        return document_(id, found && found.data, found && found.version);
       },
-      set: (data) => send([{ op: 'set', path, data }]),
-      update: (data) => send([{ op: 'update', path, data }]),
+      // only on a home, a second argument: {ifVersion} or {strict: true}, and the home refuses with "conflict"
+      set: (data, only) => send([{ op: 'set', path, data, ...only }]),
+      update: (data, only) => send([{ op: 'update', path, data, ...only }]),
       delete: () => send([{ op: 'delete', path }]),
       acquire: ({ holder, ttlMs, data } = {}) => post('/api/lease', { name: path, holder, ttlMs, data }),
     };
@@ -341,7 +343,7 @@
       get: async () => {
         const answer = await query('col', col);
         return snapshot(
-          answer.docs.map((d) => [d.path.slice(col.length + 1), d.data]),
+          answer.docs.map((d) => [d.path.slice(col.length + 1), d.data, d.version]),
           false,
         );
       },

@@ -3,6 +3,7 @@
 module.exports = (t, tools) => {
   const {
     T,
+    again,
     before,
     cards,
     change,
@@ -523,6 +524,123 @@ module.exports = (t, tools) => {
       half && r.s1 === data.items.s1.title && r.s2 && r.logs === 2,
       '179 a restore that stopped half way goes on when the button is pressed again, and tells each task once ' +
         JSON.stringify({ half, r }),
+    );
+  });
+
+  const kept = (p) =>
+    p.run(() => {
+      const k = Object.keys(localStorage).find((x) => x.endsWith('_local3'));
+      const e = ((JSON.parse(localStorage.getItem(k) || '{}').items || {}).s1 || {}).d || {};
+      return {
+        waiting: e.note || '',
+        stored: window.__m.store.items.s1.d.note || '',
+        title: window.__m.store.items.s1.d.title,
+      };
+    });
+  const typeNote = async (p) => {
+    await compare(p);
+    await p.click('#tt-items');
+    await failing(p, true);
+    await change(p, 'e-note-s1', 'my unrelated note');
+    await sleep(500);
+    await p.click('#tt-tools');
+    await failing(p, false);
+  };
+  t('204', {}, async (p) => {
+    await typeNote(p);
+    const had = await kept(p);
+    await restore(p);
+    const r = await kept(p);
+    ok(
+      r.waiting === 'my unrelated note' || r.stored === 'my unrelated note',
+      '204 what this person wrote in another field and is not saved yet stays after a restore ' +
+        JSON.stringify({ had, r }),
+    );
+  });
+  t('205', {}, async (p) => {
+    await typeNote(p);
+    const had = await kept(p);
+    await hook(p, 'items', () => Promise.reject({ code: 'invalid_argument' }));
+    await restore(p);
+    await sleep(5000);
+    const r = await kept(p);
+    ok(
+      r.waiting === 'my unrelated note',
+      '205 a restore that is refused takes nothing away from what is not saved yet ' + JSON.stringify({ had, r }),
+    );
+  });
+  t('206', {}, async (p) => {
+    await compare(p);
+    await hook(p, 'items', async (real, op, d, id) => {
+      if (id === 's1' && !window.__x) {
+        window.__x = 1;
+        setTimeout(() => {
+          const m = window.__m;
+          m.store.items.s1.d = { ...m.store.items.s1.d, title: 'theirs' };
+        }, 200);
+        return Promise.reject({ code: 'unavailable' });
+      }
+      return real();
+    });
+    await restore(p);
+    await sleep(4000);
+    const r = await kept(p);
+    ok(
+      r.title === 'theirs',
+      '206 a teammate changes the task before a second try: the restore stops there ' + JSON.stringify(r),
+    );
+  });
+
+  // this person's note waits to be saved, stands in the comparison and is chosen
+  const waitingNote = async (p) => {
+    await p.until(cards);
+    await p.click('#tt-tools');
+    await p.click('#bk2-now');
+    await p.until(() => document.querySelectorAll('#bk2-list .bk-row').length === 1);
+    await p.click('#tt-items');
+    await failing(p, true);
+    await change(p, 'e-note-s1', 'my note that waits');
+    await sleep(500);
+    await p.click('#tt-tools');
+    await p.click('#bk2-list .bk-row button');
+    await p.until(() => document.querySelectorAll('#bk2-diff .bk-d').length === 1);
+    await p.click('#bk2-all');
+    await failing(p, false);
+  };
+  t('207', {}, async (p) => {
+    await waitingNote(p);
+    await hook(p, 'items', () => Promise.reject({ code: 'invalid_argument' }));
+    await restore(p);
+    await p.until(() => document.getElementById('bk2-msg').textContent.includes('invalid_argument'), [], 10000);
+    const r = await kept(p);
+    await again(p);
+    const sent = await saved(p, 's1', 'note', 'my note that waits', 60000);
+    ok(
+      r.waiting === 'my note that waits' && r.stored === '' && sent,
+      '207 a refused restore of a field that waits to be saved: the text is there again, and is sent after a reload ' +
+        JSON.stringify({ r, sent }),
+    );
+  });
+  t('208', {}, async (p) => {
+    await waitingNote(p);
+    await hook(p, 'items', async (real, op, d) => {
+      if ('note' in d && d.note === '') {
+        window.__onItsWay = true;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+      return Promise.reject({ code: 'invalid_argument' });
+    });
+    await p.click('#bk2-diff .danger.solid');
+    await p.click('.cf-dlg .danger.solid');
+    const onItsWay = await p.until(() => window.__onItsWay, [], 8000);
+    await p.click('#tt-items');
+    await change(p, 'e-note-s1', 'typed meanwhile');
+    await p.until(() => document.getElementById('bk2-msg').textContent.includes('invalid_argument'), [], 15000);
+    const r = await kept(p);
+    ok(
+      onItsWay && r.waiting === 'typed meanwhile',
+      '208 what is typed in the field while the refused restore is on its way stays, not the older text ' +
+        JSON.stringify({ onItsWay, r }),
     );
   });
 };

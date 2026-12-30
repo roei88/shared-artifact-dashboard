@@ -513,4 +513,67 @@ test('oauth in a real browser: the button on the consent page arrives at the add
   }
 });
 
+// a comparison of a copy on the screen, with the first task's title and one line chosen. The first write of the restore
+// waits in the page until __go
+async function heldRestore(h, missing) {
+  await fill(h);
+  const p = await open(h, await ownerLink(h));
+  await p.click('#tt-tools');
+  await p.click('#bk2-now');
+  assert.ok(await p.until(() => document.querySelectorAll('#bk2-list .bk-row').length === 1, [], 10000), 'a copy');
+  await h.write([
+    missing ? { op: 'delete', path: firstItem } : { op: 'update', path: firstItem, data: { title: 'later' } },
+  ]);
+  await home.sleep(1000);
+  await p.click('#bk2-list .bk-row button');
+  assert.ok(await p.until(() => document.querySelectorAll('#bk2-diff .bk-d').length === 1, [], 10000), 'one line');
+  await p.click('#bk2-all');
+  await p.run((path2) => {
+    const real = window.fetch;
+    window.fetch = async (url, options) => {
+      if (url === '/api/write' && !window.__held && options.body.includes(`"${path2}"`)) {
+        window.__held = options.body;
+        await new Promise((r) => (window.__go = r));
+      }
+      return real(url, options);
+    };
+  }, firstItem);
+  await p.click('#bk2-diff .danger.solid');
+  await p.click('.cf-dlg .danger.solid');
+  assert.ok(await p.until(() => !!window.__go, [], 15000), 'the write is on its way');
+  return p;
+}
+const said = (p) => p.run(() => document.getElementById('bk2-msg').textContent);
+const saidNow = (p, key) =>
+  p.until(
+    (t) => document.getElementById('bk2-msg').textContent.includes(t),
+    [TEXT[key].split('}').pop().trim()],
+    15000,
+  );
+
+test('restore: a teammate changes the same field between the read and the write; theirs stays', async (h) => {
+  const p = await heldRestore(h);
+  await rename(h, 'theirs');
+  await p.run(() => window.__go());
+  assert.ok(await saidNow(p, 'restore.changed'), await said(p));
+  assert.equal((await h.one(firstItem)).data.title, 'theirs');
+});
+
+test('restore: a teammate brings the missing task back between the read and the write; theirs stays', async (h) => {
+  const p = await heldRestore(h, true);
+  await h.write([{ op: 'set', path: firstItem, data: { ...data.items[itemId], title: 'theirs' } }]);
+  await p.run(() => window.__go());
+  assert.ok(await saidNow(p, 'restore.changed'), await said(p));
+  assert.equal((await h.one(firstItem)).data.title, 'theirs');
+});
+
+test('restore: a teammate changes another field in that moment; both stay', async (h) => {
+  const p = await heldRestore(h);
+  await h.write([{ op: 'update', path: firstItem, data: { note: 'theirs' } }]);
+  await p.run(() => window.__go());
+  assert.ok(await p.until(() => !document.querySelector('#bk2-diff .bk-d'), [], 15000), await said(p));
+  const now = (await h.one(firstItem)).data;
+  assert.deepEqual([now.title, now.note], [data.items[itemId].title, 'theirs']);
+});
+
 home.run(tests, process.argv[2], {}, () => browser && browser.close());

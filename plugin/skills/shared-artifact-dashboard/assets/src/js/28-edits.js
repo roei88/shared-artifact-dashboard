@@ -29,6 +29,8 @@
     Object.keys(data).forEach(function(k){if(k==='id'||k.charAt(0)==='_')return;var was=[];/* a further change to what was saved a moment ago starts from the saved value */
       if(e.s[k])e.b[k]=[e.d[k]].concat((e.seen||{})[k]?[]:e.b[k]||[]);else if(k in e.d)was.push(e.d[k]);was.push(cur&&cur[k]!==undefined?cur[k]:null);if(k!=='updatedAt')e.b[k]=(e.b[k]||[]).concat(was);e.d[k]=data[k];delete e.s[k];if(e.seen)delete e.seen[k]});
     e.t=Date.now();delete stuck[col+'/'+id];if(!cur)e.n=1;else if(col!=='log')e.name=col==='items'?keyOf(Object.assign({id:id},cur))+' '+(cur.title||''):cur.name;m[id]=e;lsSet(l)}
+  /* the database was just read: what it has now is what both sides start from next time */
+  function readNow(col,id,cur,ks){var l=lsGet(),e=(l[col]||{})[id];if(!e)return;ks.forEach(function(k){if(k in e.d&&!same(cur[k],e.d[k])&&!same((e.b[k]||[])[0],cur[k]))e.b[k]=[cur[k]===undefined?null:cur[k]].concat(e.b[k]||[])});lsSet(l)}
   function acked(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id],due=[];if(!e)return;var ids=covered(e,upto);Object.keys(data).forEach(function(k){if(k in e.d&&same(e.d[k],data[k]))e.s[k]=Date.now();settle(e,k,true,ids,due)});if(e.n)e.s['*']=Date.now();lsSet(l);tell(due)}
   /* refused: the change stays here and may still be saved after a reload, so its words for the log stay too, marked: they are not said when another change takes its place */
   /* what still waits from an earlier visit has no answer to come */
@@ -59,7 +61,9 @@
     baseOf(col).forEach(function(d){map[d.id]=Object.assign({},d)});
     if(fresh&&all.aside)Object.keys(all.aside).forEach(function(p){var id=p.slice(col.length+1);if(p.indexOf(col+'/')===0&&map[id]&&!l[id]&&!asideAsked[p]){l[id]=all.aside[p];delete all.aside[p];delete stuck[p];changed=true}});
     Object.keys(l).forEach(function(id){var e=l[id],cur=map[id];
-      if(!cur){if(fresh&&off[id]){delete l[id];changed=true}else if(e.n&&!(fresh&&e.s['*']&&t-e.s['*']>ACK_MS))map[id]=Object.assign({id:id},e.d);else if(fresh){if(unsent(e).length){all.aside=all.aside||{};all.aside[col+'/'+id]=bothAside(all.aside[col+'/'+id],asideOf(e,due))}delete l[id];changed=true}return}
+      if(cur&&fresh&&!livePending[col]&&e.n&&!e.in){e.in=1;changed=true}   /* the new document was there: when it is missing later, somebody deleted it */
+      if(!cur){if(fresh&&off[id]){if(!livePending[col]||over(off[id])){delete l[id];changed=true}}   /* this person's own deletion shows before it is confirmed, and can still fail */
+        else if(e.n&&!e.in&&!(fresh&&e.s['*']&&t-e.s['*']>ACK_MS))map[id]=Object.assign({id:id},e.d);else if(fresh){if(unsent(e).length){all.aside=all.aside||{};all.aside[col+'/'+id]=bothAside(all.aside[col+'/'+id],asideOf(e,due))}delete l[id];changed=true}return}
       var shown=false;
       Object.keys(e.d).forEach(function(k){if(k==='updatedAt')return;var drop=false,lost=false,v=cur[k];
         /* two people who both read and then both wrote: the later write took the other one's line away. A saved text or list is watched
@@ -74,8 +78,8 @@
         cur[k]=e.d[k];shown=true});
       if(!Object.keys(e.d).some(function(k){return k!=='updatedAt'})){delete l[id];changed=true}
       else if(shown&&String(e.d.updatedAt||'')>String(cur.updatedAt||''))cur.updatedAt=e.d.updatedAt});
-    if(col==='items')Object.keys(dead).forEach(function(id){if((fresh&&!map[id])||over(dead[id])){delete dead[id];changed=true}else delete map[id]});
-    var deadR=all.deletedRel||{};if(col==='releases')Object.keys(deadR).forEach(function(id){var cur=map[id];if((fresh&&!cur)||over(deadR[id])||(cur&&String(cur.createdAt||'')>String(deadR[id]||''))){delete deadR[id];changed=true}else delete map[id]});
+    if(col==='items')Object.keys(dead).forEach(function(id){if((fresh&&!livePending[col]&&!map[id])||over(dead[id])){delete dead[id];changed=true}else delete map[id]});
+    var deadR=all.deletedRel||{};if(col==='releases')Object.keys(deadR).forEach(function(id){var cur=map[id];if((fresh&&!livePending[col]&&!cur)||over(deadR[id])||(cur&&String(cur.createdAt||'')>String(deadR[id]||''))){delete deadR[id];changed=true}else delete map[id]});
     if(changed){all[col]=l;all.deleted=dead;all.deletedRel=deadR;lsSet(all)}
     tell(due);
     return Object.keys(map).map(function(k){return map[k]});

@@ -25,7 +25,7 @@
   function pendingWrites(){var l=lsGet(),out=[],t=Date.now();
     ['projects','releases','items','log'].forEach(function(col){if(!liveFresh[col])return;var base={};(live[col]||[]).forEach(function(d){base[d.id]=d});var m=l[col]||{};
       Object.keys(m).forEach(function(id){var e=m[id],cur=base[id];if(t-(e.t||0)<20000||stuck[col+'/'+id]||deleting(col,id))return;
-        if(!cur){if(e.n&&!e.s['*'])out.push({col:col,id:id,data:Object.assign({},e.d),set:true,upto:lastHeld(e)});return}
+        if(!cur){if(e.n&&!e.in&&!e.s['*'])out.push({col:col,id:id,data:Object.assign({},e.d),set:true,upto:lastHeld(e)});return}
         var d=unsaved(e,cur);if(Object.keys(d).length)out.push({col:col,id:id,data:d,upto:lastHeld(e)})})});
     return out}
   /* the fields of a local entry that still need saving over the current document: only where nobody else changed that field; text and lists are combined */
@@ -34,7 +34,7 @@
   async function resend(w){var ref=db.collection(w.col).doc(w.id),e=(lsGet()[w.col]||{})[w.id];if(!e)return false;
     if(w.set){if(e.s['*'])return false;w.data=Object.assign({},e.d);delete w.data.id;w.upto=lastHeld(e);await withTimeout(ref.set(w.data),15000)}
     else{var sn=await withTimeout(ref.get(),15000);e=(lsGet()[w.col]||{})[w.id];if(!e||!sn.exists||deleting(w.col,w.id))return false;var cur=sn.data(),d=unsaved(e,cur);if(!Object.keys(d).length)return false;w.upto=lastHeld(e);
-      w.data=d;remember(w.col,w.id,d,cur);if(!(Object.keys(d).length===1&&'rank' in d))d.updatedAt=stampAfter(cur);await withTimeout(ref.update(d),15000)}
+      w.data=d;remember(w.col,w.id,d,cur);readNow(w.col,w.id,cur,Object.keys(d));if(!(Object.keys(d).length===1&&'rank' in d))d.updatedAt=stampAfter(cur);await withTimeout(ref.update(d),15000)}
     acked(w.col,w.id,w.data,w.upto);return true}
   async function flushLocal(why){if(flushBusy||!db||!canWrite)return;var p=pendingWrites();if(!p.length)return;flushBusy=true;step('resending '+p.length+' unsaved change(s) ('+why+')');var done=0;
     /* in line with the other writes to the same document: a newer change waits its turn, and what is seen before the answer is not taken for saved */

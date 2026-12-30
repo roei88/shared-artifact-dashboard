@@ -38,7 +38,7 @@
   /* text and lists: first read what is there now, so a change that has not reached this screen yet is combined and not overwritten */
   async function sendUpdate(col,id,data){var ref=db.collection(col).doc(id),ks=Object.keys(data).filter(function(k){return mergeable(k,data[k])});
     if(ks.length){var sn=await withTimeout(ref.get(),15000),e=(lsGet()[col]||{})[id],d={};if(sn.exists&&e){var cur=sn.data();ks.forEach(function(k){if(!(k in e.d))return;var v=same(cur[k],e.d[k])||known(e,k,cur[k])?e.d[k]:mergeField(e,k,cur[k]);if(!same(v,data[k]))d[k]=v});
-      if(Object.keys(d).length){remember(col,id,d,cur);Object.assign(data,d)}}}
+      if(Object.keys(d).length){remember(col,id,d,cur);Object.assign(data,d)}readNow(col,id,cur,ks)}}
     await withTimeout(ref.update(data),15000)}
   /* opt.quiet: a change of order only - no log entry and no new "updated" time */
   /* a save that can never succeed (a document too big, a full database) is not sent again by itself: only after the next change to it, or a reload */

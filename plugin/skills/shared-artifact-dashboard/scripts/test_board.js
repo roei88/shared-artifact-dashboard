@@ -1136,6 +1136,28 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(seen, '124 a connection that starts with this person\'s own change is asked again a moment later');
   });
 
+  // ---- found by the eleventh review ----
+  t('120', {}, async p => {
+    // like the platform: the deletion shows at once, marked as pending, and is taken back when it fails
+    await p.until(cards); await hook(p, 'items', async (real, op, d, id) => { const m = window.__m; if (window.__good) return real(); if (op !== 'delete') throw { code: 'unavailable' };
+      const s = m.snapOf(Object.keys(m.store.items).filter(k => k !== id).map(k => ({ id: k, d: m.store.items[k].d }))); s.metadata = { fromCache: false, hasPendingWrites: true }; m.emit('items', false, s); await new Promise(r => setTimeout(r, 500)); window.__tried = 1; m.emit('items'); throw { code: 'unavailable' }; });
+    await change(p, 'e-note-s2', 'waits for a save'); await sleep(600); await remove(p, 's2'); await p.until(() => window.__tried, [], 10000); await sleep(6000);
+    await p.run(() => { window.__good = 1; window.dispatchEvent(new Event('online')); }); const there = await saved(p, 's2', 'note', 'waits for a save', 40000);
+    ok(there, '120 a waiting text stays when the person deletes its task and the deletion fails after it already showed');
+  });
+  t('121', { data: { ...data, items: { ...data.items, s2: { ...data.items.s2, note: 'A' } } } }, async p => {
+    await p.until(cards); await openCard(p, 'e-note-s2'); await other(p, 's2', { note: 'A\nT' }, true); await changeNow(p, 'e-note-s2', 'A\nM'); await saved(p, 's2', 'note', 'A\nT\nM'); await sleep(1000); await other(p, 's2', { note: 'A\nT\nE' }); await sleep(7000);
+    const v = await val(p, 'items', 's2', 'note'); ok(v.split('\n').sort().join() === 'A,E,M,T', '121 three saves within a few seconds: each line stays once ' + JSON.stringify(v));
+  });
+  t('120', {}, async p => {
+    // what is left of such a task has no version, so it is not in the version on the screen: look at what the page still holds
+    await p.until(cards); const had = await p.run(() => Object.keys(window.__m.store.items)), rel = () => p.run(() => [...document.querySelectorAll('#relpanel, #rels, [id^="rel"]')].map(e => e.textContent).join('|')); const was = await rel();
+    await p.click('#btn-create'); await p.type('#f-title', 'short life'); await p.click('#f-submit');
+    const id = await p.until(had => Object.keys(window.__m.store.items).find(k => !had.includes(k)), [had]); await p.until(() => document.querySelector('#items').textContent.includes('short life')); await sleep(1200); await gone(p, id); await sleep(1500);
+    const now = await rel(), local = await p.run((k, id) => { const e = ((JSON.parse(localStorage.getItem(k) || '{}').items) || {})[id]; return e ? Object.keys(e.d) : null; }, LS, id);
+    ok(id && now === was && !local, '120 a new task that somebody deletes seconds later leaves nothing behind ' + JSON.stringify({ was, now, local }));
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

@@ -18,10 +18,12 @@
     /* a move also writes the order: the log waits for the fields it names, and for the others only when it names none */
     (named.length?named:ks).forEach(function(k){parts[k]=FIELD[k]?changeText(cur,data,k):''});if(!ks.length)return false;
     (e.log=e.log||[]).push({ev:ev,parts:parts,done:[]});lsSet(l);return true}
-  /* field k is now known to be in the database (saved), or will never be. upto: only changes up to that one ('': none). Entries with nothing left to wait for go to due */
-  function settle(e,k,saved,upto,due){var past=upto==='',last=null;if(!e.log)return;
-    if(!past){var there=e.log.some(function(h){if(k in h.parts)last=h;return h.ev.id===upto});if(upto&&!there)return}   /* already told, when the change was seen: what waits now came after it */
-    e.log=e.log.filter(function(h){if(past)return true;past=h.ev.id===upto;
+  /* the held changes that a write carried: those up to upto ('': none; none given: all). One that is no longer held was told when it was seen, and what waits now came after it.
+     Worked out once per write, before any field is settled: settling takes entries away */
+  function covered(e,upto){if(!upto&&upto!=='')return null;var ids=(e.log||[]).map(function(h){return h.ev.id});return ids.slice(0,ids.indexOf(upto)+1)}
+  /* field k is now known to be in the database (saved), or will never be. ids: only these changes. Entries with nothing left to wait for go to due */
+  function settle(e,k,saved,ids,due){if(!e.log)return;function mine(h){return !ids||ids.indexOf(h.ev.id)>=0}var last=e.log.filter(function(h){return mine(h)&&k in h.parts}).pop();
+    e.log=e.log.filter(function(h){if(!mine(h))return true;
       if(k in h.parts){if(saved&&(!h.no||h===last))h.done.push(h.parts[k]);delete h.parts[k]}
       if(Object.keys(h.parts).length)return true;
       if(h.done.length)due.push(Object.assign({},h.ev,{details:h.done.filter(Boolean).join(' · ')}));return false})}

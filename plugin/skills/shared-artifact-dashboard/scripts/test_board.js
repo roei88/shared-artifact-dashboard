@@ -997,6 +997,22 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(v.includes('c\na\nb') && v.includes('d'), '121 another order of the lines is not lost when a teammate adds one ' + JSON.stringify(v));
   });
 
+  // ---- found by the fifth review ----
+  t('122', {}, async p => {
+    // three changes to one task go out together, and the task is deleted a moment later
+    await p.until(cards); await failing(p, true); await change(p, 'e-status-s2', 'approved'); await change(p, 'e-note-s2', 'IN-BETWEEN'); await change(p, 'e-status-s2', 'fixed'); await sleep(500); await failing(p, false);
+    const sent = await p.until(() => window.__m.store.items.s2.d.note === 'IN-BETWEEN', [], 60000); await sleep(400); await gone(p, 's2'); await sleep(8000);
+    const note = await told(p, 'IN-BETWEEN'), status = await told(p, T['status.fixed']);
+    ok(sent && note.length === 1 && status.length === 1, '122 several changes to one task that are sent again together each have their entry ' + JSON.stringify({ sent, note, status }));
+  });
+  t('120', {}, async p => {
+    await p.until(cards); await hook(p, 'items', (real, op, d) => d && d.note === 'no room yet' && !window.__room ? Promise.reject({ code: 'quota_exceeded' }) : real());
+    await change(p, 'e-note-s2', 'no room yet'); await sleep(800); await gone(p, 's2'); const line = await p.until(() => !!document.querySelector('#aside .aside-row'));
+    await p.run(d => { window.__room = 1; window.__m.store.items.s2 = { v: 9, d }; window.__m.emit('items'); }, data.items.s2);
+    const written = await p.until(() => window.__m.store.items.s2.d.note === 'no room yet', [], 45000);
+    ok(line && written, '120 a kept text that was refused before is also written when its task is back ' + JSON.stringify({ line, written }));
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

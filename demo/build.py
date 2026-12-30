@@ -41,7 +41,7 @@ def build():
     if "@asset:" in data:
         sys.exit("the demo data names a file that is not made here")
     script = (ROOT / "demo" / "database.js").read_text("utf-8")
-    for mark, value in (("/*DATA*/{}", json.loads(data)), ("/*FILES*/{}", files)):
+    for mark, value in (("/*DATA*/ {}", json.loads(data)), ("/*FILES*/ {}", files)):
         if script.count(mark) != 1:
             sys.exit(f"demo/database.js needs {mark} once")
         script = script.replace(mark, build_board.js(value))

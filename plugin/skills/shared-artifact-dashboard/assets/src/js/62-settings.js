@@ -1,18 +1,105 @@
-  /* ---------- settings ----------
+/* ---------- settings ----------
      One page for what a person sets first. Everything here is kept in this browser, except the project, which is for everyone. */
-  (function(){
-    var g=el('button','set-btn');g.id='tt-set';g.title=T('settings.tip');g.setAttribute('aria-controls','lp-set');g.append(el('span','set-ico'),el('span',null,T('settings.title')));$('btn-create').after(g);
-    function leave(){setTasksTab('items')}
-    tap(g,function(){if($('pane-tasks').dataset.tt==='set')return leave();setTab('tasks');$('createbox').hidden=true;setTasksTab('set')});tap($('set-done'),function(){leave();g.focus()});
-    function keep(k,v){try{localStorage.setItem('{{LS}}_'+k,v)}catch(e){}}
-    /* a row of choices: [value, words]; the chosen one is pressed */
-    function choice(id,now,opts,set){var box=$(id);opts.forEach(function(o){var b=el('button','opt',o[1]);b.type='button';b.dataset.v=o[0];b.lang=o[2]||'';if(!o[2])b.removeAttribute('lang');b.setAttribute('aria-pressed',o[0]===now);
-      tap(b,function(){[].forEach.call(box.children,function(x){x.setAttribute('aria-pressed',x===b)});set(o[0])});box.append(b)})}
-    function relook(){lookNow();window.dispatchEvent(new Event('resize'))}
-    /* the texts are chosen while the page loads, so another language loads it again, at the same place */
-    choice('set-lang',LANGS[LG][0],LANGS.map(function(l){return [l[0],l[1],l[0]]}),function(v){if(v===LANGS[LG][0])return;keep('lang',v);var mine={};try{Object.keys(localStorage).forEach(function(k){if(k.indexOf('{{LS}}_')===0&&k!==CACHE_KEY)mine[k]=localStorage.getItem(k)})}catch(e){}
-      window.name='board:'+JSON.stringify({lang:v,name:window.name,ui:uiState(),keep:mine});location.reload()});
-    choice('set-mode',MODE,[['light',T('look.light')],['dark',T('look.dark')],['auto',T('look.same')],['device',T('look.device')]],function(v){MODE=v;keep('mode',v);relook()});
-    choice('set-look',LOOK,[['fields',T('look.fields')],['green',T('look.green')],['editor',T('look.editor')],['auto',T('look.auto')]],function(v){LOOK=v;keep('look',v);relook()});
-    tap($('set-proj'),function(){projForm(curP())});tap($('set-newproj'),function(){projForm(null)});
-    var t=document.querySelector('.tour'),b=$('set-tour');b.hidden=!t;tap(b,function(){leave();g.focus();t.click()});tap($('set-diag'),function(){$('tt-diag').click()})})();
+(function () {
+  var settingsButton = el('button', 'set-btn');
+  settingsButton.id = 'tt-set';
+  settingsButton.title = T('settings.tip');
+  settingsButton.setAttribute('aria-controls', 'lp-set');
+  settingsButton.append(el('span', 'set-ico'), el('span', null, T('settings.title')));
+  $('btn-create').after(settingsButton);
+  function leave() {
+    setTasksTab('items');
+  }
+  onClick(settingsButton, function () {
+    if ($('pane-tasks').dataset.tt === 'set') {
+      return leave();
+    }
+    setTab('tasks');
+    $('createbox').hidden = true;
+    setTasksTab('set');
+  });
+  onClick($('set-done'), function () {
+    leave();
+    settingsButton.focus();
+  });
+  /* a row of choices: [value, words]; the chosen one is pressed */
+  function choice(id, current, opts, set) {
+    var box = $(id);
+    opts.forEach(function (option) {
+      var button = el('button', 'opt', option[1]);
+      button.type = 'button';
+      button.dataset.v = option[0];
+      button.lang = option[2] || '';
+      if (!option[2]) {
+        button.removeAttribute('lang');
+      }
+      button.setAttribute('aria-pressed', option[0] === current);
+      onClick(button, function () {
+        [].forEach.call(box.children, function (other) {
+          other.setAttribute('aria-pressed', other === button);
+        });
+        set(option[0]);
+      });
+      box.append(button);
+    });
+  }
+  function relook() {
+    lookNow();
+    window.dispatchEvent(new Event('resize'));
+  }
+  choice(
+    'set-lang',
+    LANGUAGES[languageIndex][0],
+    languagesByDirection().map(function (language) {
+      return [language[0], language[1], language[0]];
+    }),
+    setLanguage,
+  );
+  choice(
+    'set-mode',
+    MODE,
+    [
+      ['light', T('look.light')],
+      ['dark', T('look.dark')],
+      ['auto', T('look.same')],
+      ['device', T('look.device')],
+    ],
+    function (value) {
+      MODE = value;
+      saveSetting('mode', value);
+      relook();
+    },
+  );
+  choice(
+    'set-look',
+    LOOK,
+    [
+      ['fields', T('look.fields')],
+      ['green', T('look.green')],
+      ['editor', T('look.editor')],
+      ['auto', T('look.auto')],
+    ],
+    function (value) {
+      LOOK = value;
+      saveSetting('look', value);
+      relook();
+    },
+  );
+  onClick($('set-proj'), function () {
+    openProjectForm(currentProject());
+  });
+  onClick($('set-newproj'), function () {
+    openProjectForm(null);
+  });
+  var tour = document.querySelector('.tour');
+  var tourButton = $('set-tour');
+  tourButton.hidden = !tour;
+  onClick(tourButton, function () {
+    leave();
+    settingsButton.focus();
+    tour.click();
+  });
+  onClick($('set-diag'), function () {
+    $('tt-diag').click();
+  });
+})();

@@ -1,0 +1,409 @@
+/* Choosing a project, and the form that makes or edits one. */
+function renderProjectButton() {
+  var button = $('pp-btn');
+  if (!button) {
+    return;
+  }
+  var project = currentProject();
+  button.textContent = '';
+  var image = document.createElement('img');
+  image.src = iconOf(project);
+  image.alt = '';
+  button.appendChild(image);
+  button.appendChild(el('span', 'pp-k', T('project.label')));
+  button.appendChild(el('b', 'pp-sym', project.symbol));
+  button.title = T('project.pick_tip', { name: project.name, symbol: project.symbol });
+  button.setAttribute('aria-label', T('project.pick_label', { name: project.name, symbol: project.symbol }));
+}
+function closeProjectMenu() {
+  var menu = $('pp-menu');
+  if (menu) {
+    menu.remove();
+  }
+  var button = $('pp-btn');
+  if (button) {
+    button.setAttribute('aria-expanded', 'false');
+  }
+}
+function placeProjectMenu() {
+  var menu = $('pp-menu');
+  var button = $('pp-btn');
+  if (!menu || !button) {
+    return;
+  }
+  var rect = button.getBoundingClientRect();
+  menu.style.top = Math.round(rect.bottom + 4) + 'px';
+  menu.style.insetInline =
+    'auto ' + Math.max(8, Math.min(Math.round(distanceFromSide(rect, 1)), innerWidth - menu.offsetWidth - 8)) + 'px';
+}
+function toggleProjectMenu() {
+  if ($('pp-menu')) {
+    closeProjectMenu();
+    return;
+  }
+  closeReleaseMenu();
+  var menu = el('div', 'vb-menu pp-menu');
+  menu.id = 'pp-menu';
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', T('project.all'));
+  listProjects().forEach(function (project) {
+    var entry = el('button', 'rel pp-it' + (project.id === currentProjectId ? ' on' : ''));
+    entry.setAttribute('role', 'menuitemradio');
+    entry.setAttribute('aria-checked', project.id === currentProjectId ? 'true' : 'false');
+    var image = document.createElement('img');
+    image.src = iconOf(project);
+    image.alt = '';
+    entry.appendChild(image);
+    entry.appendChild(el('b', null, project.name));
+    entry.appendChild(
+      el(
+        'span',
+        'rs',
+        project.symbol +
+          ' · ' +
+          T('count.tasks', {
+            n: allItems.filter(function (item) {
+              return projectIdOf(item) === project.id && !item.archived;
+            }).length,
+          }),
+      ),
+    );
+    onClick(entry, function () {
+      closeProjectMenu();
+      switchProject(project.id);
+    });
+    menu.appendChild(entry);
+  });
+  var addButton = el('button', 'rel add', T('project.add'));
+  addButton.setAttribute('role', 'menuitem');
+  onClick(addButton, function () {
+    closeProjectMenu();
+    openProjectForm(null);
+  });
+  menu.appendChild(addButton);
+  var editButton = el('button', 'rel pp-edit', T('project.edit_name', { name: currentProject().name }));
+  editButton.setAttribute('role', 'menuitem');
+  onClick(editButton, function () {
+    closeProjectMenu();
+    openProjectForm(currentProject());
+  });
+  menu.appendChild(editButton);
+  document.body.appendChild(menu);
+  placeProjectMenu();
+  $('pp-btn').setAttribute('aria-expanded', 'true');
+  var first = menu.querySelector('.rel.on') || menu.firstChild;
+  if (first) {
+    first.focus();
+  }
+}
+document.addEventListener('click', function (event) {
+  var menu = $('pp-menu');
+  if (menu && !menu.contains(event.target) && !(event.target.closest && event.target.closest('#pp-btn'))) {
+    closeProjectMenu();
+  }
+});
+document.addEventListener('keydown', function (event) {
+  var menu = $('pp-menu');
+  if (!menu) {
+    return;
+  }
+  if (event.key === 'Escape') {
+    closeProjectMenu();
+    var button = $('pp-btn');
+    if (button) {
+      button.focus();
+    }
+    return;
+  }
+  moveWithArrows(menu, event);
+});
+window.addEventListener('resize', placeProjectMenu);
+function switchProject(id) {
+  if (id === currentProjectId) {
+    return;
+  }
+  currentProjectId = id;
+  saveSetting('proj', id);
+  selectedRelease = '';
+  newRel = null;
+  typeFilter = '';
+  special = '';
+  extraFilters = { own: '', sev: '', pkg: '', src: '' };
+  query = '';
+  var search = $('q');
+  if (search) {
+    search.value = '';
+  }
+  var createBox = $('createbox');
+  if (createBox) {
+    createBox.hidden = true;
+  }
+  refresh();
+  toast(T('project.switched', { name: currentProject().name }));
+}
+function shrinkIcon(file) {
+  return new Promise(function (res, rej) {
+    var reader = new FileReader();
+    reader.onerror = function () {
+      rej(new Error('read'));
+    };
+    reader.onload = function () {
+      var image = new Image();
+      image.onerror = function () {
+        rej(new Error('image'));
+      };
+      image.onload = function () {
+        var side = 96;
+        var canvas = document.createElement('canvas');
+        canvas.width = side;
+        canvas.height = side;
+        var context = canvas.getContext('2d');
+        var scale = Math.max(side / image.width, side / image.height);
+        var width = image.width * scale;
+        var height = image.height * scale;
+        context.drawImage(image, (side - width) / 2, (side - height) / 2, width, height);
+        res(canvas.toDataURL('image/png'));
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+function addFormLabel(form, text) {
+  var label = document.createElement('label');
+  label.textContent = text;
+  form.appendChild(label);
+  return label;
+}
+function addNameField(form, project) {
+  var name = document.createElement('input');
+  name.type = 'text';
+  name.id = 'pp-name';
+  name.maxLength = 40;
+  name.required = true;
+  name.value = project ? project.name : '';
+  addFormLabel(form, T('project.name_label')).appendChild(name);
+  return name;
+}
+// the symbol stands at the start of every key, so it is chosen once
+function addSymbolField(form, project) {
+  var label = addFormLabel(form, T('project.symbol_label', { sym: CONFIG.project.symbol }));
+  var symbol = document.createElement('input');
+  symbol.type = 'text';
+  symbol.id = 'pp-sym';
+  symbol.maxLength = 5;
+  symbol.dir = 'ltr';
+  symbol.value = project ? project.symbol : '';
+  symbol.disabled = !!project;
+  symbol.addEventListener('input', function () {
+    var clean = symbol.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (clean !== symbol.value) {
+      symbol.value = clean;
+    }
+  });
+  label.appendChild(symbol);
+  if (project) {
+    label.appendChild(el('span', 'muted small', T('project.symbol_fixed')));
+  }
+  return symbol;
+}
+// the icon: its preview, the file and the button that removes it
+function addIconField(form, project, symbol) {
+  var label = addFormLabel(form, T('project.icon_label'));
+  var row = el('div', 'row pp-icrow');
+  var preview = document.createElement('img');
+  preview.className = 'pp-prev';
+  preview.alt = '';
+  var file = document.createElement('input');
+  file.type = 'file';
+  file.id = 'pp-icon';
+  file.accept = 'image/*';
+  var chosen = { icon: project ? project.icon || '' : '' };
+  var remove = el('button', null, T('project.icon_remove'));
+  function showPreview() {
+    var isMain = project && project.id === MAIN_PROJECT.id && defaultLogo;
+    preview.src = chosen.icon || (isMain ? defaultLogo : genIcon({ symbol: symbol.value || '?' }));
+    remove.hidden = !chosen.icon;
+  }
+  onClick(remove, function () {
+    chosen.icon = '';
+    file.value = '';
+    showPreview();
+  });
+  file.addEventListener('change', function () {
+    var picked = file.files && file.files[0];
+    if (!picked) {
+      return;
+    }
+    shrinkIcon(picked).then(
+      function (url) {
+        chosen.icon = url;
+        showPreview();
+      },
+      function () {
+        toast(T('project.icon_failed'));
+      },
+    );
+  });
+  symbol.addEventListener('input', showPreview);
+  row.appendChild(preview);
+  row.appendChild(file);
+  row.appendChild(remove);
+  label.appendChild(row);
+  showPreview();
+  return chosen;
+}
+// what is wrong with the name or the symbol, and the field to go back to; null when they will do
+function projectFormProblem(fields, project, name, symbol) {
+  if (!name) {
+    return { text: T('project.need_name'), field: fields.name };
+  }
+  if (project) {
+    return null;
+  }
+  if (!/^[A-Z][A-Z0-9]{1,4}$/.test(symbol)) {
+    return { text: T('project.bad_symbol'), field: fields.symbol };
+  }
+  var isTaken = listProjects().some(function (other) {
+    return other.symbol === symbol || other.id === symbol.toLowerCase();
+  });
+  return isTaken ? { text: T('project.exists', { symbol: symbol }), field: fields.symbol } : null;
+}
+// writes the project and gives back what was written; null when someone made it meanwhile
+async function writeProject(id, project, data) {
+  var ref = db.collection('projects').doc(id);
+  var isThere = (await withTimeout(ref.get(), 15000)).exists;
+  if (!project && isThere) {
+    return null;
+  }
+  if (isThere) {
+    var changes = { updatedAt: data.updatedAt };
+    ['name', 'icon'].forEach(function (key) {
+      if (data[key] !== (project[key] || '')) {
+        changes[key] = data[key];
+      }
+    });
+    data = changes;
+  }
+  await retry(function () {
+    return isThere ? ref.update(data) : ref.set(data);
+  });
+  return data;
+}
+// the new project is chosen, and nothing of the old one stays filtered
+function openNewProject(id) {
+  currentProjectId = id;
+  saveSetting('proj', id);
+  selectedRelease = '';
+  newRel = null;
+  typeFilter = '';
+  special = '';
+  extraFilters = { own: '', sev: '', pkg: '', src: '' };
+  query = '';
+  $('q').value = '';
+}
+async function saveProject(form, project, close) {
+  var isNew = !project;
+  form.message.textContent = '';
+  if (!canWrite || !db) {
+    form.message.textContent = T('msg.no_connection');
+    return;
+  }
+  var name = form.name.value.trim();
+  var symbol = project ? project.symbol : form.symbol.value.trim();
+  var problem = projectFormProblem(form, project, name, symbol);
+  if (problem) {
+    form.message.textContent = problem.text;
+    problem.field.focus();
+    return;
+  }
+  var id = project ? project.id : symbol.toLowerCase();
+  var data = {
+    name: name,
+    symbol: symbol,
+    icon: form.icon.icon,
+    createdAt: (project && project.createdAt) || nowIso(),
+    updatedAt: nowIso(),
+    by: myId || '',
+  };
+  var again = function (text) {
+    form.submit.disabled = false;
+    form.submit.textContent = isNew ? T('project.create') : T('common.save');
+    form.message.textContent = text;
+  };
+  form.submit.disabled = true;
+  form.submit.textContent = T('common.saving');
+  try {
+    data = await writeProject(id, project, data);
+  } catch (error) {
+    again(T('project.save_failed'));
+    return;
+  }
+  if (!data) {
+    again(T('project.exists', { symbol: symbol }));
+    return;
+  }
+  rememberEdit('projects', id, data, project || null);
+  markSaved('projects', id, data);
+  close();
+  if (isNew) {
+    openNewProject(id);
+  }
+  var action = isNew ? T('action.project_created') : T('action.project_updated');
+  logEvent(action, 'projects', { id: id }, name + ' (' + symbol + ')');
+  refresh();
+  scheduleMirror();
+  toast(isNew ? T('project.created', { name: name, symbol: symbol }) : T('project.updated'));
+}
+function openProjectForm(project) {
+  var old = $('pp-form');
+  if (old) {
+    old.remove();
+  }
+  var heading = project ? T('project.edit') : T('project.new');
+  var back = el('div', 'pp-back');
+  back.id = 'pp-form';
+  var form = el('form', 'pp-form');
+  form.setAttribute('role', 'dialog');
+  form.setAttribute('aria-modal', 'true');
+  form.setAttribute('aria-label', heading);
+  form.appendChild(el('h3', null, project ? T('project.edit_head') : T('project.new')));
+  var fields = { name: addNameField(form, project), symbol: addSymbolField(form, project) };
+  fields.icon = addIconField(form, project, fields.symbol);
+  fields.message = el('p', 'small pp-msg');
+  fields.message.setAttribute('role', 'alert');
+  form.appendChild(fields.message);
+  var row = el('div', 'row');
+  fields.submit = el('button', 'primary', project ? T('common.save') : T('project.create'));
+  fields.submit.type = 'submit';
+  var cancel = el('button', null, T('common.cancel'));
+  row.appendChild(fields.submit);
+  row.appendChild(cancel);
+  form.appendChild(row);
+  function close() {
+    back.remove();
+    var opener = $('pp-btn');
+    if (opener) {
+      opener.focus();
+    }
+  }
+  onClick(cancel, close);
+  onClick(back, function (event) {
+    if (event.target === back) {
+      close();
+    }
+  });
+  form.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+    }
+  });
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    saveProject(fields, project, close);
+  });
+  back.appendChild(form);
+  document.body.appendChild(back);
+  fields.name.focus();
+}

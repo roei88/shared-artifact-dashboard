@@ -8,12 +8,15 @@ Say what you did, what you expected and what happened, with the language of the 
 
 ## Setting up
 
-Python 3.9+, Node 22+ and Chrome, Edge or Chromium. No packages to install. On Mac and Linux use `python3` for `py`.
+How the code is built, what you need, the first ten minutes and the coding standards: [docs/development.md](docs/development.md). The board and its scripts need no packages; `npm run lint` needs the two developer tools of `package.json` and Ruff.
+The tests on GitHub run on Python 3.9, the oldest that is supported (the python3 of the macOS Command Line Tools). Before a release, run them once on a recent Python as well.
 
 ## Before a pull request, run all of these
 
 ```
+npm run lint
 py -m unittest discover -s tests
+node tests/test_queue.js
 node tests/test_writer_on_page.js
 node tests/test_lang_on_page.js
 node tests/test_live_demo.js
@@ -23,13 +26,16 @@ py plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/
 node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board-he.html
 ```
 
+While you work, run only the numbered tests you need: `node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board.html --only 7,58`. The two boards can be tested at the same time; then give each `BOARD_PAGES=5`.
+
 For a change of Markdown files only, it is enough to run `py -m unittest tests/test_docs.py tests/test_demo.py tests/test_repo_clean.py tests/test_size.py`. A pull request can be merged into `main` only after the check "tests passed" is green.
 
 ## Rules
 
 - The plugin is generic. No real board's data in any file; `tests/test_repo_clean.py` checks part of this, so look yourself too.
 - What differs between boards goes into the config, not the template.
-- No text that people see stands in the source. Give it a key in every file of `assets/lang/`.
+- The coding standards are in [docs/development.md](docs/development.md).
+- No text that people see stands in the source. Give it a key in `assets/lang/en.json` and `assets/lang/he.json`, then run `node tools/sync_languages.js`, which makes a place for it in the other languages. A translation of any part is welcome: see "Translating" in `references/architecture.md`.
 - A change of behaviour comes with a test that you saw fail without it. Do not loosen a test to make it pass.
 - Size limits (`tests/test_size.py`): 48 KiB for a source file of the page, 192 KiB for any other file, 512 KiB for the built page (the platform takes 16 MiB; this keeps the page quick to load and to read), and 256 KiB more for the pictures of a ready egg.
 - Layout changes: run `measure_layout.js`, look at 1280 to 1920 and at 390 px, light and dark, in both languages, and give the numbers before and after.
@@ -38,4 +44,4 @@ For a change of Markdown files only, it is enough to run `py -m unittest tests/t
 
 ## License
 
-Contributions are under the MIT license of this repository. Do not copy code that has no clear license.
+The repository is under the [PolyForm Noncommercial License 1.0.0](LICENSE). By opening a pull request you confirm that the work is yours, and you give Roy Cohen a permanent, worldwide, free right to use, change, publish and license it under any terms, commercial ones too. You keep your copyright. Do not copy code that has no clear license.

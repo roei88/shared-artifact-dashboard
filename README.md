@@ -1,6 +1,6 @@
 # shared-artifact-dashboard
 
-A shared task board for a small team, inside one claude.ai Artifact. Claude builds it for you and keeps its tickets up to date. The board itself is in English or Hebrew.
+A shared task board for a small team, inside one claude.ai Artifact. Claude builds it for you and keeps its tickets up to date. The board itself is in English or Hebrew. 22 more languages have a place: they show English until someone translates them, and are offered only when the config names them.
 
 ### [Try the live demo](https://roei88.github.io/shared-artifact-dashboard/)
 
@@ -45,7 +45,7 @@ You can also [build the demo on your own computer](docs/details.md#build-the-dem
 - **Teamwork:** live updates, requests that wait for an answer, a change log.
 - **Safety:** a daily backup with restore. An edit that was not saved is kept and sent again.
 - **Your way:** language, light or dark, and look, for each viewer.
-- **Claude as a teammate:** it lists what is open, claims a task and updates it. It never deletes a task, and never overwrites a change someone made meanwhile.
+- **Claude as a teammate:** it reads what is on the board, adds and updates tasks, and checks after writing. It never deletes a task, and never overwrites a change someone made meanwhile.
 
 ## What you need
 
@@ -59,4 +59,8 @@ Everything is stored in your own artifact, with a copy in each viewer's browser.
 
 ## More
 
-[Details, limits and troubleshooting](docs/details.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+[Details, limits and troubleshooting](docs/details.md) · [Working on the code](docs/development.md) · [Contributing](CONTRIBUTING.md) · [What is new, with pictures](docs/releases/0.1.2.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
+
+## License
+
+Free for personal and other noncommercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE). Use in or for a business, selling it, or putting it into a product or a paid service needs written permission first: open an issue. The code is public, but this is not an open source license. Versions up to 0.1.1 came out under the MIT license. The tasks and files on your board are yours.

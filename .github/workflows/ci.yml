@@ -1,6 +1,7 @@
 name: tests
 
-# When only Markdown files changed, it runs just the tests that read documents, once. Anything else runs everything.
+# One job for each system. When only Markdown files changed, it runs just the tests that read documents. Anything else runs everything.
+# Python 3.9 only: the oldest that is supported, the python3 of the macOS Command Line Tools. Newer ones are run locally before a release.
 # "tests passed" is the one check that main requires, so it always runs and always reports.
 on:
   push:
@@ -16,19 +17,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  scope:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      full: ${{ steps.files.outputs.full }}
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHON: python
+      BOARD_PAGES: '4'   # tests that work at the same time in each language; both languages run together. One that waits is not counted
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
       - name: Which files changed
         id: files
         env:
@@ -40,64 +46,66 @@ jobs:
             if ! grep -qv '\.md$' <<< "$changed"; then full=false; fi
           fi
           echo "full=$full" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.9'
       - name: Tests that read documents, when nothing else changed
         if: steps.files.outputs.full == 'false'
         run: python -m unittest -v tests/test_docs.py tests/test_demo.py tests/test_repo_clean.py tests/test_size.py
-
-  test:
-    needs: scope
-    if: needs.scope.outputs.full == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-24.04]
-        python: ['3.9', '3.12']
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    env:
-      PYTHON: python
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.files.outputs.full == 'true'
         with:
           node-version: '22'
-      # no packages to install; the browser is the runner's own Chrome. File sizes are part of the Python tests.
+      # for developers only: the board, its scripts and its tests need no packages
+      - name: Lint
+        if: steps.files.outputs.full == 'true' && runner.os == 'Linux'
+        run: npm ci --ignore-scripts && pip install ruff==0.17.8 && npm run lint
+      - name: Browser version
+        if: steps.files.outputs.full == 'true'
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then powershell -NoProfile -Command "(Get-Item 'C:/Program Files/Google/Chrome/Application/chrome.exe').VersionInfo.ProductVersion"; else google-chrome --version; fi
+      # the tests need no packages; the browser is the runner's own Chrome. File sizes are part of the Python tests.
       - name: Python tests
+        if: steps.files.outputs.full == 'true'
         run: python -m unittest discover -s tests -v
+      - name: The queue of the board tests
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
+        run: node tests/test_queue.js
       - name: Script and page in both languages
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
         run: node tests/test_writer_on_page.js
       - name: Every text from the language file
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
         run: node tests/test_lang_on_page.js
       - name: Live demo
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
         run: node tests/test_live_demo.js
-      - name: Board tests, English
+      - name: Board tests, English and Hebrew side by side
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
+        timeout-minutes: 8
         run: |
-          python plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.json board.html
-          node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board.html
-      - name: Board tests, Hebrew
-        if: ${{ !cancelled() }}
-        run: |
-          python plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.he.json board-he.html
-          node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board-he.html
+          S=plugin/skills/shared-artifact-dashboard
+          python $S/scripts/build_board.py $S/assets/board.config.example.json board.html
+          python $S/scripts/build_board.py $S/assets/board.config.example.he.json board-he.html
+          node $S/scripts/test_board.js board.html > board-en.log 2>&1 & en=$!
+          node $S/scripts/test_board.js board-he.html > board-he.log 2>&1 & he=$!
+          wait $en && a=0 || a=$?
+          wait $he && b=0 || b=$?
+          for l in en he; do echo "::group::board tests, $l"; cat board-$l.log; echo "::endgroup::"; done
+          grep -h '^FAIL' board-en.log board-he.log || true
+          tail -qn 1 board-en.log board-he.log
+          [ "$a" = 0 ] && [ "$b" = 0 ]
 
   passed:
     name: tests passed
-    needs: [scope, test]
+    needs: test
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Every test that had to run has passed
         env:
-          SCOPE: ${{ needs.scope.result }}
-          FULL: ${{ needs.scope.outputs.full }}
           TEST: ${{ needs.test.result }}
         run: |
-          echo "scope: $SCOPE, full: $FULL, test: $TEST"
-          [ "$SCOPE" = success ]
-          if [ "$FULL" = false ]; then [ "$TEST" = skipped ]; else [ "$TEST" = success ]; fi
+          echo "test: $TEST"
+          [ "$TEST" = success ]

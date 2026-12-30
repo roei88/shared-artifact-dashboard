@@ -10,12 +10,12 @@ Each of these happened on a real board.
 - **Saved on my screen only.** A failed save that is only announced is lost. Unsaved edits stay in the browser and are sent again (test 10).
 - **Saved copy treated as current.** `fromCache` data must never replace confirmed data (test 8).
 - **Reconnect wait that only grows.** It must reset on confirmed data and be cut short when the tab is shown (test 9).
-- **Text and lists saved over someone else's.** Free text (note, desc, answer) and lists (files, labels) are merged by `patch()`, which reads the document before it saves one of them. Every other field: the later change wins.
+- **Text and lists saved over someone else's.** Free text (note, desc, answer) and lists (files, labels) are merged by `updateDoc()`, which reads the document before it saves one of them. Every other field: the later change wins.
 - **A deletion that never arrived hid the document for good.** After a minute without the deletion in the database, the document is shown again.
 - **Reused numbers.** Count deleted items through the log, and wait for the log to arrive (test 59).
 - **A list filtered by project used for backup or export.** Use the `all...` arrays.
 - **Ids changed.** Renaming `project.id` or `storage_prefix` on a live board orphans documents or unsaved edits.
-- **A value taken for safe because the page only writes numbers there.** Anyone with write access can put any text in any field. Use `el()` and `textContent`; where HTML is built as text (`exportHtml()`), every value goes through `esc()` or is made a number (test 58).
+- **A value taken for safe because the page only writes numbers there.** Anyone with write access can put any text in any field. Use `el()` and `textContent`; where HTML is built as text (`exportHtml()`), every value goes through `escapeHtml()` or is made a number (test 58).
 - **Question hidden in a note.** Nobody saw it. Assign it and move it to review.
 
 ## Menus, forms, files
@@ -25,6 +25,7 @@ Each of these happened on a real board.
 - Keep form text in a variable and redraw from it; wait with redraws while someone types.
 - "Click outside closes": listen in the capture phase and ignore targets that left the document.
 - Links with `target=_blank` to assets are blocked in claude.ai: show images in the page, save files through `downloads`.
+- "This browser isn't supported" instead of the board: Safari, and other browsers that block cookies of other sites, can refuse an Artifact. On a Mac, turning off "Prevent cross-site tracking" (Safari, Settings, Privacy) helped several people. On an iPhone it did not, so the board may not open there at all. Open issue: https://github.com/anthropics/claude-code/issues/108712
 
 ## Layout
 

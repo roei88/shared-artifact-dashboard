@@ -1,0 +1,49 @@
+/* The language button and its menu. */
+.lang-ico {
+  --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h12M9 3v2M5 9c1 3 4 5 7 6M13 5c-1 5-5 9-9 10M12 21l4.500-10L21 21M13.600 17.500h5.800'/%3E%3C/svg%3E");
+}
+.lang-menu {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  width: min(292px, calc(100vw - 16px));
+  box-sizing: border-box;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+}
+.lang-menu .rel {
+  display: block;
+  text-align: start;
+  font-size: 0.88rem;
+  font-weight: 600;
+  min-height: 40px;
+}
+/* the languages from right to left begin a row of their own */
+.lang-menu [dir='ltr'] + [dir='rtl'] {
+  grid-column-start: 1;
+}
+/* room for the name of the board in the tightest row: the picture of the project already stands at its start */
+@media (min-width: 1180px) and (max-width: 1480px) {
+  .set-btn span + span {
+    display: none;
+  }
+}
+@media (min-width: 1180px) and (max-width: 1300px) {
+  .pp-btn img {
+    display: none;
+  }
+  .set-btn {
+    padding: 0 6px;
+  }
+  .topacts,
+  .topacts .tasks-actions {
+    gap: 5px;
+  }
+}
+.tabs .lang-btn {
+  flex: 0 0 44px;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  border-inline-start: 1px solid var(--line);
+}

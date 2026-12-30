@@ -1,8 +1,8 @@
 # shared-artifact-dashboard
 
-Gives Claude a skill for a small team's shared task board in one claude.ai Artifact: tasks, bugs, versions and requests, live for everyone who has it open. The board is in English, or in Hebrew laid out fully from right to left.
+Gives Claude a skill for a small team's shared task board in one claude.ai Artifact: tasks, bugs, versions and requests, live for everyone who has it open. The board is in English, or in Hebrew laid out fully from right to left. 22 more languages have a place: they show English until someone translates them, and are offered only when the config names them.
 
-Ask, for example: "Build me a shared task board for project X, with Dana and Omer", or "What is open on the board? Claim the first bug". Claude fills in one config file with you, builds the page, tests it and publishes it, and later updates its tickets through one script that checks every change.
+Ask, for example: "Build me a shared task board for project X, with Dana and Omer", or "What is open on the board? Add a bug for the login page". Claude fills in one config file with you, builds the page, tests it and publishes it, and later updates its tickets through one script that checks every change.
 
 ## What you need
 
@@ -22,4 +22,6 @@ A Claude plan with artifact data storage, and an account for every person on the
 - `skills/`: the skill, with its scripts, page source and references.
 - `evals/`: example tasks with graders.
 
-MIT license, see [LICENSE](LICENSE).
+## License
+
+Free for personal and other noncommercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE). Use in or for a business, selling it, or putting it into a product or a paid service needs written permission first: open an issue. The code is public, but this is not an open source license. Versions up to 0.1.1 came out under the MIT license. The tasks and files on your board are yours.

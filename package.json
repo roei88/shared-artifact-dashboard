@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "scripts": {
+    "format": "prettier --write . && python -m ruff check --select I --fix . && python -m ruff format .",
+    "lint": "prettier --check . && node tools/lint_page.js && eslint . && python -m ruff check . && python -m ruff format --check ."
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,11 @@
+# prose and data keep their own layout
+*.md
+*.json
+*.yaml
+*.yml
+# the markup is laid out by hand, and 00-config.js is not JavaScript until the build filled it in
+page.html
+00-config.js
+# the tour is written by hand and densely: tests/test_size.py limits the bytes it adds to a page
+18-tour.js
+90-tour.css

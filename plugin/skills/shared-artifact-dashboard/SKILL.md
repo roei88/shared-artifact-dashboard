@@ -1,9 +1,9 @@
 ---
 name: shared-artifact-dashboard
-description: Builds and runs a task board, kanban, bug and release tracker as one shared claude.ai Artifact with its own database, in English or right-to-left Hebrew. Use when someone asks to make a new shared board, to change one, to fix publish issues, or to list, claim and update its tickets. Also triggers on requests in Hebrew such as לוח משימות, לוח קנבן, מעקב באגים, ניהול גרסאות, טיקטים. Do NOT use for a team that already works in an issue tracker everyone can use, for people who must edit without a Claude account, or where per-task permissions, notifications or a public API are needed.
-license: MIT
-compatibility: Python 3.9+ (tested on 3.9 and 3.12) for the scripts; Node 22+ and Chrome, Edge or Chromium for the page tests. Needs tools that read and write an artifact's database and publish artifacts.
-version: 0.1.1
+description: Builds and runs a task board, kanban, bug and release tracker as one shared claude.ai Artifact with its own database, in English or right-to-left Hebrew (22 more languages show English until translated, and are offered only when the config names them). Use when someone asks to make a new shared board, to change one, to fix publish issues, or to read and update its tickets. Also triggers on requests in Hebrew such as לוח משימות, לוח קנבן, מעקב באגים, ניהול גרסאות, טיקטים. Do NOT use for a team that already works in an issue tracker everyone can use, for people who must edit without a Claude account, or where per-task permissions, notifications or a public API are needed.
+license: PolyForm-Noncommercial-1.0.0
+compatibility: Python 3.9+ (tested on 3.9) for the scripts; Node 22+ and Chrome, Edge or Chromium for the page tests. Needs tools that read and write an artifact's database and publish artifacts.
+version: 0.1.2
 ---
 
 # Shared Artifact boards
@@ -32,9 +32,9 @@ Always through `scripts/board_write.py`. Never write operations by hand: hand-wr
 Which board? In a repository, `.claude/board.json` names it: `url` is the artifact, `config` its `board.config.json`. Run `board_write.py` from inside that repository, by its full path, and it finds the config by itself. No such file: ask for the link, and add `--config <file>` to the commands below. A `src/` folder next to the config that the board is built from: add `--src <folder>` too.
 
 1. **Read** `items`, `log` and `releases` with `db_list`, `as_file: true`, `limit: 1000`. If there is a `nextCursor`, read the next page and join the files. An empty collection (a new board) gives no file: save the answer itself, `{"docs":[],"nextCursor":""}`, as the file. Never do that for a read that failed. The files hold real tasks: save them and `plan.json` in a temporary folder outside the repository, and delete them after step 5.
-   Looking for work, or asked what is open? `py board_write.py list --items <file>` prints one line per open task (`--owner <key>`, `--free` for what nobody took and nothing blocks), so there is no need to read the file itself.
+   Looking for work, or asked what is open? Read the `items` file and answer; no script is needed for that.
 2. **Ask for the change** in `request.json` (format: top of `board_write.py`, or `references/external-writers.md`).
-   Before you start working on a ticket, claim it: `{ "claim": "PRJ-5", "owner": "<key>" }`, and start only after step 5. Refused because someone has it? Take another one, or ask; `"takeover": true` only when the person says so. Cannot go on until another ticket is done? Say so on the ticket: `"append": {"blockedBy": ["PRJ-2"]}`.
+   Asked to take a ticket ("take PRJ-5")? Set its status to `doing` and its owner with `plan`, and start only after step 5. Cannot go on until another ticket is done? Say so on the ticket: `"append": {"blockedBy": ["PRJ-2"]}`.
 3. **Plan**: `py board_write.py plan --request request.json --items <file> --log <file> --releases <file> --out plan.json`. If it says REFUSED, fix the request; do not work around it.
 4. **Write**: pass `ops` and `idempotencyKey` from `plan.json` to `db_write` exactly as they are, right away. Refused because a document changed? Someone edited meanwhile: start again from step 1.
 5. **Verify**: read `items` and `log` again and run `py board_write.py verify --plan plan.json --items <new file> --log <new file>`. Only `VERIFIED` means done.
@@ -44,7 +44,7 @@ No config for this board yet? Make one from `assets/board.config.example.json` w
 
 ## New board
 
-1. Copy `assets/board.config.example.json` to the person's own folder and fill it in with them: language (`lang`: `en`, or `he` - then start from `board.config.example.he.json`), name, key prefix (`symbol`), people, packages. A short tour opens on each person's first visit and from the "?" button; `"tour": false` leaves it out. `theme` is the look: `fields` (the default), `green`, `editor` or `auto`; `mode` is light or dark: `auto` (as in Claude), `device`, `light` or `dark`; each viewer can choose another, light or dark, and the other language in the settings (the gear button). `lang` is only the language the board opens in. Offer the ready easter egg, `"eggs": {"preset": "dogs"}`: two dogs run when a task is done. Keep the file out of any public repository.
+1. Copy `assets/board.config.example.json` to the person's own folder and fill it in with them: language (`lang`: `en`, or `he` - then start from `board.config.example.he.json`; 22 more have a place but no translation yet, see `assets/languages.json`, and `languages` lists what viewers can choose), name, key prefix (`symbol`), people, packages. A short tour opens on each person's first visit and from the "?" button; `"tour": false` leaves it out. `theme` is the look: `fields` (the default), `green`, `editor` or `auto`; `mode` is light or dark: `auto` (as in Claude), `device`, `light` or `dark`; each viewer can choose another, light or dark, and the other language in the settings (the gear button). `lang` is only the language the board opens in. Offer the ready easter egg, `"eggs": {"preset": "dogs"}`: two dogs run when a task is done. Keep the file out of any public repository.
 2. `py build_board.py board.config.json board.html`
 3. Look at it: `node measure_layout.js board.html --shots shots/a --dark`. `test_board.js` is written for the example configs: run it on a build of one (in the board's language), not on the person's board, where some tests fail only because the key prefix or names differ.
 4. Publish `board.html` as an artifact with the database capability (and `downloads`, `assets`, `user`; `mcp` only for the Google Docs copy; never `permissions`, which is part of the runtime and is refused if declared). Where publishing takes no capabilities, publish and then declare them. The database takes the rules in `references/publish-protocol.md`, which keep the backups from people who can only look. Follow that file.
@@ -64,7 +64,7 @@ Edit a copy, not the plugin: an update of the plugin replaces its files. The fir
 
 1. The source is `assets/src/` (or the board's copy of it) plus the config, never the published page. If the live page is not equal to your last build (`verify_live.py`), someone changed it elsewhere: stop and bring that change into the source first.
 2. Patch with a script that uses `scripts/patch_util.py` (it checks that each piece of text occurs exactly as often as you expect, before writing anything). Something that differs between boards belongs in the config, as a `{{placeholder}}`.
-3. Add or change a numbered test in `test_board.js` (in a copy of `scripts/` and `assets/` if the plugin is installed), and see it fail without your change.
+3. Add or change a numbered test in the file of its subject in `scripts/board_tests/` (in a copy of `scripts/` and `assets/` if the plugin is installed), and see it fail without your change.
 4. Build the example config with `--src src` and run `node test_board.js` on it, also with `--src src` (about a minute). Then build the board itself with `--src src` and run `node measure_layout.js board.html --shots shots/a --dark`. Look at the screenshots yourself: 1280 to 1920 and a 390 px phone, light and dark.
 5. Publish once, by `references/publish-protocol.md`, and check with `verify_live.py`. A shared board: see "After every publish" in `references/sharing.md`.
 
@@ -79,16 +79,16 @@ Read `references/pitfalls.md` before touching data code, menus, forms or layout,
 
 ## Files
 
-- `scripts/board_write.py` (list, plan, verify), `board_config.py` (shared), `build_board.py`, `validate_data.py` (a whole board's data against its rules), `verify_live.py` (published page = your build), `import_board.py` (copies the data of one board into a new one), `patch_util.py`.
-- `scripts/test_board.js`, `measure_layout.js`, `board_browser.js` (Chrome with a pretend database).
+- `scripts/board_write.py` (plan, verify), `board_config.py` (shared), `build_board.py`, `validate_data.py` (a whole board's data against its rules), `verify_live.py` (published page = your build), `import_board.py` (copies the data of one board into a new one), `patch_util.py`.
+- `scripts/test_board.js` (the tests are in `board_tests/`, a file for each subject), `run_queue.js` (runs its tests side by side), `measure_layout.js`, `board_browser.js` (Chrome with a pretend database).
 - `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`, `moving.md`, `easter-eggs.md`.
-- `assets/`: `src/` (the page, styles and code), `lang/` (every text of the board, one file per language), the example configs, `sample-data/` (invented).
+- `assets/`: `src/` (the page, styles and code), `languages.json` (names and directions), `lang/` (every text of the board, one file per language), the example configs, `sample-data/` (invented).
 
 ## Examples
 
 - "Make a shared task board for project X, with Dana and Omer" -> "New board".
-- "What is still open on the board?" -> "Updating tickets": read, then `board_write.py list`.
-- "Take PRJ-5 and mark it done when the fix is in" -> claim first, work, then update and verify.
+- "What is still open on the board?" -> "Updating tickets": read, then answer from the `items` file.
+- "Take PRJ-5 and mark it done when the fix is in" -> set it to `doing` with the owner, work, then update and verify.
 - "Add a filter by package to our board" -> "Changing the board".
 
 ## Troubleshooting

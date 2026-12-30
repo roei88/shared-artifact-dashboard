@@ -1,44 +1,250 @@
-  /* ---------- files ---------- */
-  function fileType(f){
-    if(f.type&&!/;/.test(f.type)&&f.type!=='application/octet-stream')return f.type;
-    var n=(f.name||'').toLowerCase();
-    if(/\.txt$/.test(n))return 'text/plain'; if(/\.pdf$/.test(n))return 'application/pdf';
-    if(/\.(jpe?g)$/.test(n))return 'image/jpeg'; if(/\.png$/.test(n))return 'image/png'; if(/\.heic$/.test(n))return 'image/heic';
-    if(/\.mp4$/.test(n))return 'video/mp4'; if(/\.mov$/.test(n))return 'video/quicktime';
-    return f.type||'application/octet-stream';
+// Files of a task: preparing, uploading, showing and downloading them.
+function fileType(file) {
+  if (file.type && !/;/.test(file.type) && file.type !== 'application/octet-stream') {
+    return file.type;
   }
-  /* a photo from a phone can hold the place and the device: drawing it again leaves only the picture, the right way up */
-  async function clean(f){if(fileType(f)!=='image/jpeg')return f;var b=await createImageBitmap(f),c=document.createElement('canvas');c.width=b.width;c.height=b.height;c.getContext('2d').drawImage(b,0,0);return await new Promise(function(ok,no){c.toBlob(function(x){x?ok(x):no(new Error('image'))},'image/jpeg',.92)})}
-  async function uploadAll(fileList){
-    var out=[];if(!assets){toast(T('files.no_permission'));return out}
-    for(var i=0;i<fileList.length;i++){var f=fileList[i];
-      if(/\.zip$/i.test(f.name)){toast(T('files.no_zip'));continue}
-      try{var r=await assets.upload(await clean(f),{type:fileType(f)});out.push({id:r.id,name:f.name,type:r.contentType})}catch(e){toast(T('files.upload_failed',{name:f.name}))}}
-    return out;
+  var name = (file.name || '').toLowerCase();
+  if (/\.txt$/.test(name)) {
+    return 'text/plain';
   }
-  /* files: inside claude.ai a link that opens a new tab is blocked ("this link cannot be opened here"),
-     so images open in an in-page viewer and other files download through the downloads capability */
-  function isImg(f){return /^image\//.test(f.type||'')}
-  function isVid(f){return /^video\//.test(f.type||'')}
-  var blobProbed={},blobProbeN=0,assetUrl={};
-  function blobUrl(id){return assetUrl[id]||('/_blob/'+encodeURIComponent(id).replace(/\./g,''))}
-  function askStorage(e){if(e){e.preventDefault();e.stopPropagation()}if(!document.requestStorageAccess){step('storage access: not supported');return}
-    document.requestStorageAccess().then(function(){step('storage access granted');blobProbed={};blobProbeN=0;renderAll();toast(T('files.retrying'))},function(er){step('storage access refused: '+((er&&er.name)||'')+' '+((er&&er.message)||'').slice(0,80));toast(T('files.denied'))})}
-  function mediaFailed(node,f,kind){var ph=el('span','fbroken',kind==='video'?T('files.video_failed'):T('files.image_failed'));ph.title=T('files.phone_hint');
-    if(document.requestStorageAccess){ph.appendChild(el('span','fbroken-act',T('files.tap')));ph.setAttribute('role','button');ph.tabIndex=0;tap(ph,askStorage);ph.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' ')askStorage(e)})}
-if(node.parentNode)node.parentNode.replaceChild(ph,node);
-    if(blobProbed[f.id])return;blobProbed[f.id]=1;if(++blobProbeN>3)return;step('media failed '+kind+' '+f.id.slice(0,8)+' ('+(f.type||'?')+')');
-    try{fetch(blobUrl(f.id),{method:'GET',cache:'no-store'}).then(function(r){step('blob probe '+f.id.slice(0,8)+': http '+r.status+' '+(r.headers.get('content-type')||''))},function(e){step('blob probe '+f.id.slice(0,8)+': network error '+((e&&e.message)||''))})}catch(e){step('blob probe throw')}}
-  function fileTitle(f){return String(f.name||'').replace(/\.(jpe?g|png|gif|webp|heic)$/i,'')}
-  async function downloadFile(f){if(!downloadsApi){toast(T('files.no_download'));return}
-    try{var r=await fetch(blobUrl(f.id));if(!r.ok)throw {code:'http '+r.status};var bl=await r.blob();await downloadsApi.save({filename:f.name||('file-'+f.id),data:bl});toast(T('files.saved'))}
-    catch(e){toast((e&&e.code)==='declined'?T('files.download_cancelled'):T('files.download_failed',{why:(e&&e.code)||T('common.error')}))}}
-  function renderFiles(files){
-    var box=el('div','files'),list=files||[],imgs=list.filter(isImg);
-    list.forEach(function(f){var b=el('button',isImg(f)?'fimg':'ffile');
-      if(isImg(f)){var im=document.createElement('img');im.addEventListener('error',function(){mediaFailed(im,f,'image')});im.src=blobUrl(f.id);im.alt='';im.loading='lazy';b.appendChild(im);var t=fileTitle(f);if(t)b.appendChild(el('span','fname',t));
-        b.dataset.fid=f.id;b.setAttribute('aria-label',T('files.zoom',{title:t?': '+t:''}));b.title=T('files.zoom_tip');tap(b,function(e){e.stopPropagation();openViewer(imgs,imgs.indexOf(f),b)})}
-      else if(isVid(f)){b=el('div','fvid');var v=document.createElement('video');v.controls=true;v.preload='metadata';v.setAttribute('playsinline','');v.addEventListener('error',function(){mediaFailed(v,f,'video')});v.src=blobUrl(f.id);b.appendChild(v);b.appendChild(el('span','fname',f.name||''));}
-      else{b.textContent=T('files.file',{name:f.name||T('files.unnamed')});b.title=T('files.download_tip');tap(b,function(e){e.stopPropagation();downloadFile(f)})}
-      box.appendChild(b)});return box;
+  if (/\.pdf$/.test(name)) {
+    return 'application/pdf';
   }
+  if (/\.(jpe?g)$/.test(name)) {
+    return 'image/jpeg';
+  }
+  if (/\.png$/.test(name)) {
+    return 'image/png';
+  }
+  if (/\.heic$/.test(name)) {
+    return 'image/heic';
+  }
+  if (/\.mp4$/.test(name)) {
+    return 'video/mp4';
+  }
+  if (/\.mov$/.test(name)) {
+    return 'video/quicktime';
+  }
+  return file.type || 'application/octet-stream';
+}
+// a photo from a phone can hold the place and the device: drawing it again leaves only the picture, the right way up
+async function removePhotoDetails(file) {
+  if (fileType(file) !== 'image/jpeg') {
+    return file;
+  }
+  var bitmap = await createImageBitmap(file);
+  var canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext('2d').drawImage(bitmap, 0, 0);
+  return await new Promise(function (ok, reject) {
+    canvas.toBlob(
+      function (blob) {
+        blob ? ok(blob) : reject(new Error('image'));
+      },
+      'image/jpeg',
+      0.92,
+    );
+  });
+}
+// failed: given by a form that stays open for a file that did not go up, and filled with the file and the reason. A
+// file that did go up is remembered on it, so another try does not send it twice
+async function uploadAll(fileList, failed) {
+  var out = [];
+  function no(file, why, said) {
+    if (failed) {
+      failed.push({ f: file, why: why });
+    } else {
+      toast(said || why);
+    }
+  }
+  for (var i = 0; i < fileList.length; i++) {
+    var file = fileList[i];
+    if (file.up) {
+      out.push(file.up);
+      continue;
+    }
+    if (/\.zip$/i.test(file.name)) {
+      no(file, T('files.no_zip'));
+      continue;
+    }
+    if (!assets) {
+      no(file, T('files.no_permission'));
+      continue;
+    }
+    try {
+      var result = await assets.upload(await removePhotoDetails(file), { type: fileType(file) });
+      out.push((file.up = { id: result.id, name: file.name, type: result.contentType }));
+    } catch (error) {
+      var why;
+      if ((error && error.code) === 'unsupported_type') {
+        why = /^video\//.test(fileType(file)) ? T('files.not_accepted_video') : T('files.not_accepted');
+      } else {
+        why = T('files.why_code', { why: (error && error.code) || (error && error.message) || T('common.error') });
+      }
+      no(file, why, T('files.upload_failed', { name: file.name }));
+    }
+  }
+  return out;
+}
+// files: inside claude.ai a link that opens a new tab is blocked ("this link cannot be opened here"), so images open in
+// an in-page viewer and other files download through the downloads capability
+function isImage(file) {
+  return /^image\//.test(file.type || '');
+}
+function isVideo(file) {
+  return /^video\//.test(file.type || '');
+}
+var blobProbed = {};
+var blobProbeN = 0;
+var assetUrl = {};
+function blobUrl(id) {
+  return assetUrl[id] || '/_blob/' + encodeURIComponent(id).replace(/\./g, '');
+}
+function requestFileAccess(event) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  if (!document.requestStorageAccess) {
+    logStep('storage access: not supported');
+    return;
+  }
+  document.requestStorageAccess().then(
+    function () {
+      logStep('storage access granted');
+      blobProbed = {};
+      blobProbeN = 0;
+      renderAll();
+      toast(T('files.retrying'));
+    },
+    function (error) {
+      logStep(
+        'storage access refused: ' +
+          ((error && error.name) || '') +
+          ' ' +
+          ((error && error.message) || '').slice(0, 80),
+      );
+      toast(T('files.denied'));
+    },
+  );
+}
+function mediaFailed(node, file, kind) {
+  var placeholder = el('span', 'fbroken', kind === 'video' ? T('files.video_failed') : T('files.image_failed'));
+  placeholder.title = T('files.phone_hint');
+  if (document.requestStorageAccess) {
+    placeholder.appendChild(el('span', 'fbroken-act', T('files.tap')));
+    placeholder.setAttribute('role', 'button');
+    placeholder.tabIndex = 0;
+    onClick(placeholder, requestFileAccess);
+    placeholder.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        requestFileAccess(event);
+      }
+    });
+  }
+  if (node.parentNode) {
+    node.parentNode.replaceChild(placeholder, node);
+  }
+  if (blobProbed[file.id]) {
+    return;
+  }
+  blobProbed[file.id] = 1;
+  if (++blobProbeN > 3) {
+    return;
+  }
+  logStep('media failed ' + kind + ' ' + file.id.slice(0, 8) + ' (' + (file.type || '?') + ')');
+  try {
+    fetch(blobUrl(file.id), { method: 'GET', cache: 'no-store' }).then(
+      function (result) {
+        logStep(
+          'blob probe ' +
+            file.id.slice(0, 8) +
+            ': http ' +
+            result.status +
+            ' ' +
+            (result.headers.get('content-type') || ''),
+        );
+      },
+      function (event) {
+        logStep('blob probe ' + file.id.slice(0, 8) + ': network error ' + ((event && event.message) || ''));
+      },
+    );
+  } catch (error) {
+    logStep('blob probe throw');
+  }
+}
+function fileTitle(file) {
+  return String(file.name || '').replace(/\.(jpe?g|png|gif|webp|heic)$/i, '');
+}
+async function downloadFile(file) {
+  if (!downloadsApi) {
+    toast(T('files.no_download'));
+    return;
+  }
+  try {
+    var result = await fetch(blobUrl(file.id));
+    if (!result.ok) {
+      throw { code: 'http ' + result.status };
+    }
+    var blob = await result.blob();
+    await downloadsApi.save({ filename: file.name || 'file-' + file.id, data: blob });
+    toast(T('files.saved'));
+  } catch (error) {
+    toast(
+      (error && error.code) === 'declined'
+        ? T('files.download_cancelled')
+        : T('files.download_failed', { why: (error && error.code) || T('common.error') }),
+    );
+  }
+}
+function renderFiles(files) {
+  var box = el('div', 'files');
+  var list = files || [];
+  var imgs = list.filter(isImage);
+  list.forEach(function (file) {
+    var button = el('button', isImage(file) ? 'fimg' : 'ffile');
+    if (isImage(file)) {
+      var image = document.createElement('img');
+      image.addEventListener('error', function () {
+        mediaFailed(image, file, 'image');
+      });
+      image.src = blobUrl(file.id);
+      image.alt = '';
+      image.loading = 'lazy';
+      button.appendChild(image);
+      var title = fileTitle(file);
+      if (title) {
+        button.appendChild(el('span', 'fname', title));
+      }
+      button.dataset.fid = file.id;
+      button.setAttribute('aria-label', T('files.zoom', { title: title ? ': ' + title : '' }));
+      button.title = T('files.zoom_tip');
+      onClick(button, function (event) {
+        event.stopPropagation();
+        openViewer(imgs, imgs.indexOf(file), button);
+      });
+    } else if (isVideo(file)) {
+      button = el('div', 'fvid');
+      var video = document.createElement('video');
+      video.controls = true;
+      video.preload = 'metadata';
+      video.setAttribute('playsinline', '');
+      video.addEventListener('error', function () {
+        mediaFailed(video, file, 'video');
+      });
+      video.src = blobUrl(file.id);
+      button.appendChild(video);
+      button.appendChild(el('span', 'fname', file.name || ''));
+    } else {
+      button.textContent = T('files.file', { name: file.name || T('files.unnamed') });
+      button.title = T('files.download_tip');
+      onClick(button, function (event) {
+        event.stopPropagation();
+        downloadFile(file);
+      });
+    }
+    box.appendChild(button);
+  });
+  return box;
+}

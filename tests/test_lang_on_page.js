@@ -1,88 +1,525 @@
-// The board in every language of assets/lang, and in a made-up left-to-right one ("xx", each text is its own key), which shows that nothing depends on the wording.
+// The board in every language that is fully translated, with the button that changes the language, and in a made-up left-to-right one ("xx", each text is its own key), which shows that nothing depends on the wording.
 //   node tests/test_lang_on_page.js            (PYTHON=<command> if python is not "py" on Windows / "python3" elsewhere)
-const fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
-const source = path.join(__dirname, '../plugin/skills/shared-artifact-dashboard'), { launch, loadData, sleep } = require(path.join(source, 'scripts/board_browser.js'));
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const source = path.join(__dirname, '../plugin/skills/shared-artifact-dashboard');
+const { launch, loadData, sleep } = require(path.join(source, 'scripts/board_browser.js'));
 const py = process.env.PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-lang-')), f = n => path.join(dir, n), json = (n, v) => (fs.writeFileSync(f(n), JSON.stringify(v)), f(n)), read = n => JSON.parse(fs.readFileSync(n, 'utf8'));
-for (const d of ['scripts', 'assets']) fs.cpSync(path.join(source, d), f(d), { recursive: true });
-const python = (...a) => { const r = spawnSync(py, a, { encoding: 'utf8' }); if (r.error) { console.error(py + ' could not be run: install Python 3.9 or newer, or set PYTHON=<its command>'); process.exit(1); } if (r.status !== 0) throw new Error(a[0] + ': ' + r.stdout + r.stderr); return r.stdout; };
-const texts = read(f('assets/lang/he.json')), fixed = { 'page.dir': 'ltr', 'format.date': '{y}-{m}-{d}', 'format.time': '{y}-{m}-{d} {h}:{min}' };
-json('assets/lang/xx.json', Object.fromEntries(Object.entries(texts).map(([k, v]) => [k, fixed[k] || [k, ...new Set(v.match(/\{\w+\}/g))].join(' ')])));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-lang-'));
+const f = (n) => path.join(dir, n);
+const json = (n, v) => (fs.writeFileSync(f(n), JSON.stringify(v)), f(n));
+const read = (n) => JSON.parse(fs.readFileSync(n, 'utf8'));
+for (const d of ['scripts', 'assets']) {
+  fs.cpSync(path.join(source, d), f(d), { recursive: true });
+}
+const python = (...a) => {
+  const r = spawnSync(py, a, { encoding: 'utf8' });
+  if (r.error) {
+    console.error(py + ' could not be run: install Python 3.9 or newer, or set PYTHON=<its command>');
+    process.exit(1);
+  }
+  if (r.status !== 0) {
+    throw new Error(a[0] + ': ' + r.stdout + r.stderr);
+  }
+  return r.stdout;
+};
+const languages = read(f('assets/languages.json'));
+const en = read(f('assets/lang/en.json'));
+const whole = Object.keys(languages).filter((c) => {
+  const t = read(f(`assets/lang/${c}.json`));
+  return Object.keys(en).every((k) => t[k] || !(k in t));
+});
+fs.writeFileSync(f('assets/languages.json'), JSON.stringify({ ...languages, xx: { name: 'xx', dir: 'ltr' } }));
+const texts = Object.fromEntries(Object.entries(read(f('assets/lang/he.json'))).filter(([, v]) => v));
+const fixed = { 'format.date': '{y}-{m}-{d}', 'format.time': '{y}-{m}-{d} {h}:{min}' };
+json(
+  'assets/lang/xx.json',
+  Object.fromEntries(
+    Object.entries(texts).map(([k, v]) => [k, fixed[k] || [k, ...new Set(v.match(/\{\w+\}/g))].join(' ')]),
+  ),
+);
 
-const NOBODY = '\u05dc\u05d0 \u05e6\u05d5\u05d9\u05df';   // what a Hebrew board saved when nobody was named
+const NOBODY = '\u05dc\u05d0 \u05e6\u05d5\u05d9\u05df'; // what a Hebrew board saved when nobody was named
 const data = loadData(path.join(source, 'assets/sample-data'));
-Object.assign(data.items.s1, { createdBy: NOBODY, where: 'src/a.py:7', desc: '123', files: ['a', 'b', 'c'].map(c => ({ id: c.repeat(32), name: c + '.png', type: 'image/png' })) });
-Object.assign(data.items.s4, { status: 'closed', answer: 'yes', answeredBy: NOBODY, answeredAt: '2026-01-11T09:00:00Z' });
-data.log.old = { at: '2026-01-10T09:00:00Z', who: NOBODY, by: '', col: 'items', itemId: 's1', key: 'PRJ-1', title: 'x', action: 'old', details: '' };
-const change = { status: 'wont', type: 'bug', release: '0.9', sev: 1, owner: 'none', due: '2026-12-25', reporters: 3, labels: ['a', 'b'], branch: 'fix/x #7', title: 'New title '.repeat(9).trim(), archived: true };
-let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+Object.assign(data.items.s1, {
+  createdBy: NOBODY,
+  where: 'src/a.py:7',
+  desc: '123',
+  files: ['a', 'b', 'c'].map((c) => ({ id: c.repeat(32), name: c + '.png', type: 'image/png' })),
+});
+Object.assign(data.items.s4, {
+  status: 'closed',
+  answer: 'yes',
+  answeredBy: NOBODY,
+  answeredAt: '2026-01-11T09:00:00Z',
+});
+data.log.old = {
+  at: '2026-01-10T09:00:00Z',
+  who: NOBODY,
+  by: '',
+  col: 'items',
+  itemId: 's1',
+  key: 'PRJ-1',
+  title: 'x',
+  action: 'old',
+  details: '',
+};
+const change = {
+  status: 'wont',
+  type: 'bug',
+  release: '0.9',
+  sev: 1,
+  owner: 'none',
+  due: '2026-12-25',
+  reporters: 3,
+  labels: ['a', 'b'],
+  branch: 'fix/x #7',
+  title: 'New title '.repeat(9).trim(),
+  archived: true,
+};
+process.exitCode = 1; // until the last line says otherwise: Node ends quietly, with 0, when nothing is left to wait for
+let fails = 0;
+const ok = (c, m) => {
+  console.log((c ? 'PASS ' : 'FAIL ') + m);
+  if (!c) {
+    fails++;
+  }
+};
 
 // a board built in English and turned to Hebrew by the viewer reads word for word like the same board built in Hebrew
 async function turned() {
-  const en = read(f('assets/board.config.example.json')), seen = []; delete en.packages; delete en.sources;   // left to the defaults, which turn with the language
+  const example = read(f('assets/board.config.example.json'));
+  const seen = [];
+  delete example.packages;
+  delete example.sources; // left to the defaults, which turn with the language
   for (const lang of ['en', 'he']) {
-    const page = f('turned-' + lang + '.html'); python(f('scripts/build_board.py'), json('turned-' + lang + '.json', { ...en, lang }), page);
+    const page = f('turned-' + lang + '.html');
+    python(f('scripts/build_board.py'), json('turned-' + lang + '.json', { ...example, lang }), page);
     const b = await launch(page, data);
     try {
-      const p = await b.open({}), there = () => document.querySelectorAll('#items .card.item').length; await p.until(there);
-      if (lang === 'en') { await p.click('#tt-set'); await p.click('#set-lang [data-v="he"]'); await p.until(() => document.documentElement.lang === 'he' && document.querySelectorAll('#items .card.item').length); }
-      await p.click('#tt-tools'); await sleep(300); await p.click('#tt-items'); await p.click('#relpanel .vb-pick');
-      seen.push(await p.run(() => { const out = []; document.querySelectorAll('.page *, .vb-menu *').forEach(e => { if (e.closest('#diag,#set-lang,#bk2-list,#bk2-sum,#sync')) return; for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) out.push(n.data.trim()); for (const a of ['title', 'aria-label', 'placeholder', 'alt']) if (e.getAttribute(a)) out.push(a + '=' + e.getAttribute(a)); }); return out; }));
-      ok(!p.errors.length, 'turned ' + lang + ': no page errors ' + (p.errors[0] || '')); await p.close();
-    } finally { await b.close(); }
+      const p = await b.open({});
+      const there = () => document.querySelectorAll('#items .card.item').length;
+      await p.until(there);
+      if (lang === 'en') {
+        await p.click('#tt-set');
+        await p.click('#set-lang [data-v="he"]');
+        await p.until(
+          () => document.documentElement.lang === 'he' && document.querySelectorAll('#items .card.item').length,
+        );
+      }
+      await p.click('#tt-tools');
+      await sleep(300);
+      await p.click('#tt-items');
+      await p.click('#relpanel .vb-pick');
+      seen.push(
+        await p.run(() => {
+          const out = [];
+          document.querySelectorAll('.page *, .vb-menu *').forEach((e) => {
+            if (e.closest('#diag,#set-lang,#bk2-list,#bk2-sum,#sync')) {
+              return;
+            }
+            for (const n of e.childNodes) {
+              if (n.nodeType === 3 && n.data.trim()) {
+                out.push(n.data.trim());
+              }
+            }
+            for (const a of ['title', 'aria-label', 'placeholder', 'alt']) {
+              if (e.getAttribute(a)) {
+                out.push(a + '=' + e.getAttribute(a));
+              }
+            }
+          });
+          return out;
+        }),
+      );
+      ok(!p.errors.length, 'turned ' + lang + ': no page errors ' + (p.errors[0] || ''));
+      await p.close();
+    } finally {
+      await b.close();
+    }
   }
-  const [a, z] = seen, bad = a.findIndex((x, i) => x !== z[i]);
-  ok(a.length > 200 && a.length === z.length && bad < 0, `turned: ${a.length} texts, the same as in a board built in Hebrew ${bad < 0 ? '' : JSON.stringify([a[bad], z[bad]])}`);
+  const [a, z] = seen;
+  const bad = a.findIndex((x, i) => x !== z[i]);
+  ok(
+    a.length > 200 && a.length === z.length && bad < 0,
+    `turned: ${a.length} texts, the same as in a board built in Hebrew ${bad < 0 ? '' : JSON.stringify([a[bad], z[bad]])}`,
+  );
 }
 
 async function check(lang) {
-  const t = read(f(`assets/lang/${lang}.json`)), rtl = t['page.dir'] === 'rtl', config = json(lang + '.config.json', { ...read(f(`assets/board.config.example${lang === 'he' ? '.he' : ''}.json`)), lang }), page = f(lang + '.html');
+  const t = read(f(`assets/lang/${lang}.json`));
+  const direction = (languages[lang] || { dir: 'ltr' }).dir;
+  const rtl = direction === 'rtl';
+  const config = json(lang + '.config.json', {
+    ...read(f(`assets/board.config.example${lang === 'he' ? '.he' : ''}.json`)),
+    lang,
+  });
+  const page = f(lang + '.html');
   python(f('scripts/build_board.py'), config, page);
   const b = await launch(page, data);
   try {
-    let p = await b.open({}); await p.until(() => document.querySelectorAll('#items .card.item').length);
-    const r = await p.run(() => ({ dir: getComputedStyle(document.body).direction, lang: document.documentElement.lang }));
-    ok(r.dir === t['page.dir'] && r.lang === lang, `${lang}: direction ${r.dir}, language ${r.lang}`);
+    let p = await b.open({});
+    await p.until(() => document.querySelectorAll('#items .card.item').length);
+    const r = await p.run(() => ({
+      dir: getComputedStyle(document.body).direction,
+      lang: document.documentElement.lang,
+    }));
+    ok(r.dir === direction && r.lang === lang, `${lang}: direction ${r.dir}, language ${r.lang}`);
 
     await p.click('#relpanel .vb-pick');
-    const m = await p.run(() => { const e = s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }; return [e('#relpanel .vb-pick'), e('#vb-menu')]; });
-    ok(Math.abs(m[0][rtl ? 1 : 0] - m[1][rtl ? 1 : 0]) <= 1, `${lang}: the versions menu starts where its button starts (${JSON.stringify(m)})`);
+    const m = await p.run(() => {
+      const e = (s) => {
+        const rect = document.querySelector(s).getBoundingClientRect();
+        return [Math.round(rect.left), Math.round(rect.right)];
+      };
+      return [e('#relpanel .vb-pick'), e('#vb-menu')];
+    });
+    ok(
+      Math.abs(m[0][rtl ? 1 : 0] - m[1][rtl ? 1 : 0]) <= 1,
+      `${lang}: the versions menu starts where its button starts (${JSON.stringify(m)})`,
+    );
     await p.key('Escape', 27);
 
-    await p.click('#items [data-id="s1"] summary'); const card = await p.run(() => { const c = document.querySelector('#items [data-id="s1"]'), d = [...c.querySelectorAll('.ci-grid dd')].find(x => x.textContent === 'src/a.py:7'); return { text: c.textContent, where: d && d.dir, digits: (c.querySelector('.bidi-line') || {}).dir }; });
-    await p.click('#tt-log'); const log = await p.run(() => document.body.innerText);
-    ok((lang === 'he' || !(card.text + log).includes(NOBODY)) && card.where === 'ltr' && !card.text.includes(t['card.opened_by'].replace('{name}', NOBODY)), `${lang}: "nobody was named" is not shown as a name; a file path reads left to right`);
-    ok(card.digits === t['page.dir'], `${lang}: a line without letters follows the page (${card.digits})`);
+    await p.click('#items [data-id="s1"] summary');
+    const card = await p.run(() => {
+      const c = document.querySelector('#items [data-id="s1"]');
+      const d = [...c.querySelectorAll('.ci-grid dd')].find((x) => x.textContent === 'src/a.py:7');
+      return { text: c.textContent, where: d && d.dir, digits: (c.querySelector('.bidi-line') || {}).dir };
+    });
+    await p.click('#tt-log');
+    const log = await p.run(() => document.body.innerText);
+    ok(
+      (lang === 'he' || !(card.text + log).includes(NOBODY)) &&
+        card.where === 'ltr' &&
+        !card.text.includes(t['card.opened_by'].replace('{name}', NOBODY)),
+      `${lang}: "nobody was named" is not shown as a name; a file path reads left to right`,
+    );
+    ok(card.digits === direction, `${lang}: a line without letters follows the page (${card.digits})`);
     await p.close();
 
-    p = await b.open({}); await p.until(() => document.querySelectorAll('#items .card.item').length);
-    await p.click('#items [data-id="s1"] .fl-open'); await sleep(200);
-    await p.run(() => document.querySelector('#fl-back .fimg').click()); await sleep(150);
-    const at = () => p.run(() => document.querySelector('.lb-cnt').textContent), n = i => t['viewer.count'].replace('{i}', i).replace('{n}', 3), seen = [await at()];
-    await p.key('ArrowLeft', 37); seen.push(await at()); await p.key('ArrowRight', 39); await p.key('ArrowRight', 39); seen.push(await at());
-    ok(seen.join() === [n(1), n(rtl ? 2 : 3), n(rtl ? 3 : 2)].join(), `${lang}: the arrow keys follow the direction of the page (${seen.join(', ')})`);
-    ok(!p.errors.length, `${lang}: no page errors ${p.errors[0] || ''}`); await p.close();
+    p = await b.open({});
+    await p.until(() => document.querySelectorAll('#items .card.item').length);
+    await p.click('#items [data-id="s1"] .fl-open');
+    await sleep(200);
+    await p.run(() => document.querySelector('#fl-back .fimg').click());
+    await sleep(150);
+    const at = () => p.run(() => document.querySelector('.lb-cnt').textContent);
+    const n = (i) => t['viewer.count'].replace('{i}', i).replace('{n}', 3);
+    const seen = [await at()];
+    await p.key('ArrowLeft', 37);
+    seen.push(await at());
+    await p.key('ArrowRight', 39);
+    await p.key('ArrowRight', 39);
+    seen.push(await at());
+    ok(
+      seen.join() === [n(1), n(rtl ? 2 : 3), n(rtl ? 3 : 2)].join(),
+      `${lang}: the arrow keys follow the direction of the page (${seen.join(', ')})`,
+    );
+    ok(!p.errors.length, `${lang}: no page errors ${p.errors[0] || ''}`);
+    await p.close();
 
     // the same change made by hand on the page and by board_write.py must read the same in the log
-    p = await b.open({}); await p.until(() => document.querySelectorAll('#items .card.item').length); await p.click('#items [data-id="s2"] .fl-open'); await sleep(200);
-    const count = () => p.run(() => window.__m.writes.filter(w => w[1] === 'log').length);
-    for (const [k, id] of [['status'], ['type'], ['release'], ['sev'], ['owner'], ['due'], ['reporters', 'rep'], ['labels', 'lbl'], ['branch', 'br'], ['title']]) {
+    p = await b.open({});
+    await p.until(() => document.querySelectorAll('#items .card.item').length);
+    await p.click('#items [data-id="s2"] .fl-open');
+    await sleep(200);
+    const count = () => p.run(() => window.__m.writes.filter((w) => w[1] === 'log').length);
+    for (const [k, id] of [
+      ['status'],
+      ['type'],
+      ['release'],
+      ['sev'],
+      ['owner'],
+      ['due'],
+      ['reporters', 'rep'],
+      ['labels', 'lbl'],
+      ['branch', 'br'],
+      ['title'],
+    ]) {
       const was = await count();
-      await p.run((id, v) => { const e = document.getElementById(id); e.focus(); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur(); }, `fl-e-${id || k}-s2`, String(change[k]));
-      if (!await p.until(was => window.__m.writes.filter(w => w[1] === 'log').length > was, [was])) throw new Error('the page did not write ' + k);
+      await p.run(
+        (field, v) => {
+          const e = document.getElementById(field);
+          e.focus();
+          e.value = v;
+          e.dispatchEvent(new Event('input', { bubbles: true }));
+          e.dispatchEvent(new Event('change', { bubbles: true }));
+          e.blur();
+        },
+        `fl-e-${id || k}-s2`,
+        String(change[k]),
+      );
+      if (!(await p.until((earlier) => window.__m.writes.filter((w) => w[1] === 'log').length > earlier, [was]))) {
+        throw new Error('the page did not write ' + k);
+      }
     }
-    const [byHand, action] = await p.run(() => { const l = window.__m.writes.filter(w => w[1] === 'log').map(w => w[3]); return [l.map(x => x.details), l[0].action]; });
-    const dump = c => { fs.writeFileSync(f(c), Object.entries(data[c]).map(([id, d]) => JSON.stringify({ id, data: d, version: 1, updatedAt: '' })).join('\n')); return f(c); };
-    const request = json('request.json', { changes: [{ key: 'PRJ-2', set: change }] });
-    python(f('scripts/board_write.py'), 'plan', '--config', config, '--request', request, '--items', dump('items'), '--log', dump('log'), '--releases', dump('releases'), '--out', f('plan.json'), '--allow-archive');
-    const e = read(f('plan.json')).ops[1].data, sep = ' \u00b7 ', script = e.details.split(sep), archived = script.pop();
-    ok(script.length === 10 && script.join('\n') === byHand.join('\n') && e.action === action, `${lang}: the script and the page write the same log text` + (script.join() === byHand.join() ? '' : '\n  page:   ' + byHand.join(sep) + '\n  script: ' + script.join(sep)));
-    ok(archived === t['log.change'].replace('{field}', t['field.archived']).replace('{old}', t['common.no']).replace('{new}', t['common.yes']), `${lang}: archiving, in the script's log: ${archived}`);
-  } finally { await b.close(); }
+    const [byHand, action] = await p.run(() => {
+      const l = window.__m.writes.filter((w) => w[1] === 'log').map((w) => w[3]);
+      return [l.map((x) => x.details), l[0].action];
+    });
+    const dump = (c) => {
+      const to = f(lang + '-' + c);
+      fs.writeFileSync(
+        to,
+        Object.entries(data[c])
+          .map(([id, d]) => JSON.stringify({ id, data: d, version: 1, updatedAt: '' }))
+          .join('\n'),
+      );
+      return to;
+    };
+    const request = json(lang + '-request.json', { changes: [{ key: 'PRJ-2', set: change }] });
+    python(
+      f('scripts/board_write.py'),
+      'plan',
+      '--config',
+      config,
+      '--request',
+      request,
+      '--items',
+      dump('items'),
+      '--log',
+      dump('log'),
+      '--releases',
+      dump('releases'),
+      '--out',
+      f(lang + '-plan.json'),
+      '--allow-archive',
+    );
+    const e = read(f(lang + '-plan.json')).ops[1].data;
+    const sep = ' \u00b7 ';
+    const script = e.details.split(sep);
+    const archived = script.pop();
+    ok(
+      script.length === 10 && script.join('\n') === byHand.join('\n') && e.action === action,
+      `${lang}: the script and the page write the same log text` +
+        (script.join() === byHand.join() ? '' : '\n  page:   ' + byHand.join(sep) + '\n  script: ' + script.join(sep)),
+    );
+    ok(
+      archived ===
+        t['log.change']
+          .replace('{field}', t['field.archived'])
+          .replace('{old}', t['common.no'])
+          .replace('{new}', t['common.yes']),
+      `${lang}: archiving, in the script's log: ${archived}`,
+    );
+  } finally {
+    await b.close();
+  }
+}
+// all languages offered: the button in sight, the menu inside the screen, the direction of the chosen language, English where a translation waits, and the forms of a count
+async function control() {
+  const all = Object.keys(languages);
+  const ru = read(f('assets/lang/ru.json'));
+  Object.assign(ru, {
+    'count.tasks.one': '{n} \u0437\u0430\u0434\u0430\u0447\u0430',
+    'count.tasks.few': '{n} \u0437\u0430\u0434\u0430\u0447\u0438',
+    'count.tasks.many': '{n} \u0437\u0430\u0434\u0430\u0447',
+    'count.tasks.other': '{n} \u0437\u0430\u0434\u0430\u0447\u0438',
+  });
+  json('assets/lang/ru.json', ru);
+  const page = f('all.html');
+  const ready = () => document.querySelectorAll('#items .card.item').length;
+  python(
+    f('scripts/build_board.py'),
+    json('all.json', { ...read(f('assets/board.config.example.json')), languages: all }),
+    page,
+  );
+  const some = (n) => ({
+    ...data,
+    items: Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [
+        'k' + i,
+        {
+          ...data.items.s2,
+          num: i + 1,
+          title: '\u043f\u0440\u0438\u0432\u0435\u0442',
+          desc: '\u043f\u0440\u0438\u0432\u0435\u0442',
+        },
+      ]),
+    ),
+  });
+  const b = await launch(page, data);
+  try {
+    for (const width of [1920, 1280, 820, 390, 320]) {
+      const p = await b.open({ width, height: 800 });
+      await p.until(ready);
+      await p.click('#lang-btn');
+      const r = await p.run(() => {
+        const box = (e) => {
+          const rect = e.getBoundingClientRect();
+          return [rect.left, rect.top, rect.right, rect.bottom].map(Math.round);
+        };
+        const m = document.getElementById('lang-menu');
+        const button = document.getElementById('lang-btn');
+        return {
+          menu: box(m),
+          btn: box(button),
+          n: m.children.length,
+          over: document.documentElement.scrollWidth - innerWidth,
+          w: innerWidth,
+          h: innerHeight,
+          focus: document.activeElement.dataset.v,
+          cut: [...m.children].filter((o) => o.scrollWidth > o.clientWidth).length,
+        };
+      });
+      const inside = ([l, t, rt, bt]) => l >= 0 && t >= 0 && rt <= r.w && bt <= r.h;
+      ok(
+        r.w === width && r.n === 24 && inside(r.menu) && inside(r.btn) && r.over <= 0 && !r.cut && r.focus === 'en',
+        `control at ${width}: ${JSON.stringify(r)}`,
+      );
+      await p.key('Escape', 27);
+      ok(
+        await p.run(() => !document.getElementById('lang-menu') && document.activeElement.id === 'lang-btn'),
+        `control at ${width}: Escape closes the menu and goes back to the button`,
+      );
+      await p.close();
+    }
+    const order = (p) =>
+      p.run(() => {
+        const m = [...document.getElementById('lang-menu').children];
+        const first = m.find((o) => o.dir === 'rtl');
+        return {
+          dirs: m.map((o) => o.dir[0]).join(''),
+          alone: first.getBoundingClientRect().top > first.previousSibling.getBoundingClientRect().top,
+          same:
+            m.map((o) => o.dataset.v).join() ===
+            [...document.querySelectorAll('#set-lang button')].map((o) => o.dataset.v).join(),
+        };
+      });
+    const sorted = (r) => /^l+r+$/.test(r.dirs) && r.alone && r.same;
+    const p = await b.open({});
+    await p.until(ready);
+    await p.click('#lang-btn');
+    const o = await order(p);
+    ok(
+      o.dirs.length === 24 && sorted(o),
+      'control: left to right first, then right to left in rows of their own, in the settings too ' + JSON.stringify(o),
+    );
+    await p.click('#lang-menu [data-v="ur"]');
+    const switched = await p.until(
+      () => document.documentElement.lang === 'ur' && document.querySelectorAll('#items .card.item').length,
+    );
+    const r = await p.run(() => ({
+      dir: getComputedStyle(document.body).direction,
+      tab: document.getElementById('tt-items').textContent,
+      name: document.getElementById('lang-btn').title,
+      braces: document.body.innerText.includes('{{'),
+    }));
+    ok(
+      switched && r.dir === 'rtl' && r.tab.startsWith('Tasks') && r.name.endsWith(languages.ur.name) && !r.braces,
+      'control: Urdu turns the page, and what is not translated yet is in English ' + JSON.stringify(r),
+    );
+    ok(!p.errors.length, 'control: no page errors ' + (p.errors[0] || ''));
+    await p.close();
+    // a language that was saved and is not offered any more
+    const gone = await b.open({});
+    await gone.until(ready);
+    await gone.run(() => localStorage.setItem('main_lang', 'xx-none'));
+    await gone.send('Page.reload');
+    await sleep(400);
+    await gone.until(ready);
+    ok(
+      (await gone.run(() => document.documentElement.lang === 'en')) && !gone.errors.length,
+      'control: a saved language that is not offered: the page opens in English',
+    );
+    await gone.close();
+    // text in another script reads by its own direction, not by the page's
+    const u = await b.open({ data: some(1) });
+    await u.until(ready);
+    await u.click('#lang-btn');
+    await u.click('#lang-menu [data-v="ur"]');
+    await u.until(
+      () => document.documentElement.lang === 'ur' && document.querySelectorAll('#items .card.item').length,
+    );
+    await u.click('#items .card.item summary');
+    const line = await u.run(() => (document.querySelector('#items .card.item .bidi-line') || {}).dir);
+    ok(line === 'ltr', 'control: in Urdu a Russian description reads left to right (' + line + ')');
+    await u.close();
+    for (const [n, form] of [
+      [1, 'one'],
+      [3, 'few'],
+      [5, 'many'],
+      [21, 'one'],
+    ]) {
+      const tab = await b.open({ data: some(n) });
+      await tab.until(ready);
+      await tab.click('#lang-btn');
+      await tab.click('#lang-menu [data-v="ru"]');
+      await tab.until(
+        () => document.documentElement.lang === 'ru' && document.querySelectorAll('#items .card.item').length,
+      );
+      await tab.click('#pp-btn');
+      const said = await tab.run(() => document.querySelector('#pp-menu .on').textContent);
+      ok(
+        said.endsWith(ru['count.tasks.' + form].replace('{n}', n)),
+        `control: ${n} in Russian takes the form "${form}"`,
+      );
+      await tab.close();
+    }
+  } finally {
+    await b.close();
+  }
+  // a project's name that looks like a place for a value stays as it is written
+  const odd = 'A {{x}} $& "q"';
+  const named = f('named.html');
+  python(
+    f('scripts/build_board.py'),
+    json('named.json', {
+      ...read(f('assets/board.config.example.json')),
+      project: { id: 'main', name: odd, symbol: 'PRJ' },
+    }),
+    named,
+  );
+  const nb = await launch(named, data);
+  try {
+    const p = await nb.open({});
+    await p.until(ready);
+    await p.click('#lang-btn');
+    await p.click('#lang-menu [data-v="he"]');
+    await p.until(
+      () => document.documentElement.lang === 'he' && document.querySelectorAll('#items .card.item').length,
+    );
+    const h1 = await p.run(() => document.querySelector('.ovr-top h1').textContent);
+    ok(h1.includes(odd), 'control: a project name is shown as it is written, in Hebrew too ' + JSON.stringify(h1));
+  } finally {
+    await nb.close();
+  }
+  // a board in Hebrew that offers an odd number of the others
+  const he = f('odd.html');
+  python(
+    f('scripts/build_board.py'),
+    json('odd.json', { ...read(f('assets/board.config.example.he.json')), languages: ['en', 'ar', 'ru', 'de'] }),
+    he,
+  );
+  const h = await launch(he, data);
+  try {
+    const p = await h.open({});
+    await p.until(ready);
+    await p.click('#lang-btn');
+    const r = await p.run(() => {
+      const m = [...document.getElementById('lang-menu').children];
+      const first = m.find((o) => o.dir === 'rtl');
+      return {
+        list: m.map((o) => o.dataset.v).join(),
+        alone: first.getBoundingClientRect().top > first.previousSibling.getBoundingClientRect().top,
+        on: document.activeElement.dataset.v,
+      };
+    });
+    ok(
+      r.list === 'en,ru,de,he,ar' && r.alone && r.on === 'he',
+      'control: the same order on a board in Hebrew ' + JSON.stringify(r),
+    );
+  } finally {
+    await h.close();
+  }
 }
 (async () => {
-  const langs = fs.readdirSync(f('assets/lang')).map(n => n.slice(0, -5));
-  await turned().catch(e => ok(false, 'turned: ' + e.message.slice(0, 500)));
-  for (const l of langs) await check(l).catch(e => ok(false, l + ': ' + e.message.slice(0, 500)));
-  fs.rmSync(dir, { recursive: true, force: true }); console.log(fails ? 'FAILED ' + fails : 'ALL PASSED: ' + langs.join(', ')); process.exit(fails ? 1 : 0);
+  const langs = [...whole, 'xx'];
+  const part = (name, fn) => fn(name).catch((e) => ok(false, name + ': ' + e.message.slice(0, 500)));
+  await Promise.all([part('turned', turned), part('control', control), ...langs.map((l) => part(l, check))]); // each has its own browser and its own files
+  fs.rmSync(dir, { recursive: true, force: true });
+  console.log(fails ? 'FAILED ' + fails : 'ALL PASSED: ' + langs.join(', '));
+  process.exit(fails ? 1 : 0);
 })();

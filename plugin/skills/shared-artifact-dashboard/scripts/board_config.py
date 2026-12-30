@@ -370,6 +370,47 @@ def symbol_icon(symbol):
 EMPTY = '{"docs":[],"nextCursor":""}'
 
 
+def load_doc_folder(path):
+    """id -> document, from a folder of <id>.json files; anything else in it is left alone."""
+    out = {}
+    for n in sorted(os.listdir(path)):
+        if n.endswith(".json") and not n.startswith("."):
+            with open(os.path.join(path, n), encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                sys.exit(f"{os.path.join(path, n)}: not a document")
+            out[n[:-5]] = {"data": data, "version": None, "updatedAt": ""}
+    if not out:
+        sys.exit(f"{path}: no <id>.json files in this folder. For an empty collection give a file that holds {EMPTY}")
+    return out
+
+
+def read_doc_line(path, n, line):
+    """the object of one line of a saved collection; None for the text around documents."""
+    line = line.strip()
+    if not line.startswith("{"):
+        return None  # the text around documents that were shown and not saved as a file
+    try:
+        return json.loads(line)
+    except ValueError:
+        sys.exit(
+            f"{path}: line {n} is not whole JSON; the file was cut or changed. Read the collection again "
+            f"with as_file:true"
+        )
+
+
+def take_doc(path, n, o):
+    """one document of a saved collection, checked."""
+    if not isinstance(o.get("id"), str) or not o["id"]:
+        sys.exit(
+            f'{path}: line {n} is not a document with an "id". Give the file that db_list saves with '
+            f"as_file:true, unchanged"
+        )
+    if not isinstance(o.get("data"), dict):
+        sys.exit(f"{path}: document {o['id']} came without its data (too large?): read it with db_get")
+    return {"data": o["data"], "version": o.get("version"), "updatedAt": o.get("updatedAt", "")}
+
+
 def load_docs(path):
     """id -> {'data', 'version', 'updatedAt'}. Reads the file db_list / db_query save with as_file:true (one JSON
     object per line, pages joined),
@@ -377,33 +418,15 @@ def load_docs(path):
     answer EMPTY: a file that
     holds this answer is an empty collection. Anything else without documents is refused, so that a failed read never
     looks like an empty board."""
-    out = {}
     if os.path.isdir(path):
-        for n in sorted(os.listdir(path)):
-            if n.endswith(".json") and not n.startswith("."):
-                with open(os.path.join(path, n), encoding="utf-8") as f:
-                    data = json.load(f)
-                if not isinstance(data, dict):
-                    sys.exit(f"{os.path.join(path, n)}: not a document")
-                out[n[:-5]] = {"data": data, "version": None, "updatedAt": ""}
-        if not out:
-            sys.exit(
-                f"{path}: no <id>.json files in this folder. For an empty collection give a file that holds {EMPTY}"
-            )
-        return out
+        return load_doc_folder(path)
+    out = {}
     empty, said, found = False, 0, 0
     with open(path, encoding="utf-8-sig") as f:
         for n, line in enumerate(f, 1):
-            line = line.strip()
-            if not line.startswith("{"):
-                continue  # the text around documents that were shown and not saved as a file
-            try:
-                o = json.loads(line)
-            except ValueError:
-                sys.exit(
-                    f"{path}: line {n} is not whole JSON; the file was cut or changed. Read the collection again "
-                    f"with as_file:true"
-                )
+            o = read_doc_line(path, n, line)
+            if o is None:
+                continue
             if "id" not in o and o.get("docs") == []:
                 if o.get("nextCursor"):
                     sys.exit(
@@ -414,15 +437,9 @@ def load_docs(path):
             if "id" not in o and type(o.get("count")) is int:
                 said += o["count"]
                 continue
-            if not isinstance(o.get("id"), str) or not o["id"]:
-                sys.exit(
-                    f'{path}: line {n} is not a document with an "id". Give the file that db_list saves with '
-                    f"as_file:true, unchanged"
-                )
-            if not isinstance(o.get("data"), dict):
-                sys.exit(f"{path}: document {o['id']} came without its data (too large?): read it with db_get")
+            out_doc = take_doc(path, n, o)
             found += 1
-            out[o["id"]] = {"data": o["data"], "version": o.get("version"), "updatedAt": o.get("updatedAt", "")}
+            out[o["id"]] = out_doc
     if said > found and found:
         sys.exit(
             f"{path}: {said} documents were read and only {found} are in the file. Read the collection again with "

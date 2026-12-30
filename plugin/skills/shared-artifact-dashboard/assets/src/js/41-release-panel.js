@@ -369,15 +369,18 @@ function releaseFacts(release) {
   var progress = progressOf(release.id);
   var percent = progress.total ? Math.round((100 * progress.done) / progress.total) : 0;
   var bar = el('div', 'title-row verbar st-' + release.status);
-  var said = { name: release.name, done: progress.done, total: progress.total, percent: percent };
+  var status = RELEASE_STATUS_LABELS[release.status];
+  var name = release.name;
+  var done = progress.done;
+  var total = progress.total;
   bar.style.setProperty('--p', percent + '%');
   bar.setAttribute('role', 'group');
   bar.setAttribute(
     'aria-label',
-    T('rel.summary', Object.assign({ status: RELEASE_STATUS_LABELS[release.status] }, said)),
+    T('rel.summary', { name: name, status: status, done: done, total: total, percent: percent }),
   );
   bar.appendChild(createReleaseButton(T('rel.name', { name: release.name })));
-  bar.appendChild(el('span', 'vb-st', RELEASE_STATUS_LABELS[release.status]));
+  bar.appendChild(el('span', 'vb-st', status));
   if (release.targetDate) {
     bar.appendChild(el('span', 'vb-f', T('rel.due', { date: formatDate(release.targetDate) })));
   }
@@ -389,7 +392,7 @@ function releaseFacts(release) {
   }
   bar.appendChild(el('span', 'vb-f vb-prog', T('rel.progress', { done: progress.done, total: progress.total })));
   bar.appendChild(el('b', 'vb-pct', percent + '%'));
-  bar.title = T('rel.progress_label', said);
+  bar.title = T('rel.progress_label', { name: name, done: done, total: total, percent: percent });
   return bar;
 }
 // the buttons of the bar: manage, a new version, archive and delete
@@ -408,8 +411,8 @@ function addReleaseButtons(bar, release, manager) {
   bar.appendChild(createAddReleaseButton());
   var archived = release.status === 'archived';
   var archive = el('button', 'vb-ico vb-arc');
-  var values = { name: release.name };
-  archive.title = archived ? T('rel.bring_back_label', values) : T('rel.archive_label', values);
+  var name = release.name;
+  archive.title = archived ? T('rel.bring_back_label', { name: name }) : T('rel.archive_label', { name: name });
   archive.setAttribute('aria-label', archive.title);
   archive.innerHTML = ICON_ARC;
   if (archived) {
@@ -584,8 +587,10 @@ function askAboutDeletion(box, release) {
   });
   box.textContent = '';
   var row = el('div', 'row');
-  var values = { name: release.name, n: tasks.length };
-  var question = tasks.length ? T('rel.delete_what', values) : T('rel.delete_title', values);
+  var name = release.name;
+  var question = tasks.length
+    ? T('rel.delete_what', { name: name, n: tasks.length })
+    : T('rel.delete_title', { name: name });
   box.appendChild(el('p', 'small', question));
   function choice(classes, text, withItems) {
     var button = el('button', classes, text);

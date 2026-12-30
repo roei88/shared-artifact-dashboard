@@ -37,14 +37,10 @@ function loadData(dir) {
   return out;
 }
 
-// Runs in the page before its own code. window.__m is the test's handle on the pretend platform.
-function mock(data, opt) {
-  // the tour opens by itself on a first visit and would lie over what a test clicks; open({ tour: true }) lets it
-  if (!opt.tour && opt.tourKey) {
-    try {
-      localStorage.setItem(opt.tourKey, 'test');
-    } catch (e) {}
-  }
+// What follows up to findChrome() runs in the page before its own code (see pretendScript), so it uses nothing of this file.
+
+// window.__m is the test's handle on the pretend platform: what is stored, and ways to disturb it
+function mockStore(data, opt) {
   const m = (window.__m = { store: {}, writes: [], subs: {}, subCount: 0, failWrites: false, mute: !!opt.mute });
   const col = (c) => m.store[c] || (m.store[c] = {});
   for (const c in data) {
@@ -73,6 +69,12 @@ function mock(data, opt) {
     }
     (m.subs[c] || []).slice().forEach((x) => x.fn(s || snap(c, fromCache)));
   };
+  mockControls(m, col, copy);
+  return { m, col, copy, snap };
+}
+
+// what a test can do to the database from outside
+function mockControls(m, col, copy) {
   m.snapOf = (docs, fromCache) => ({
     docs: docs.map((x) => {
       const d = copy(x.d);
@@ -101,7 +103,11 @@ function mock(data, opt) {
     });
     new Set(ops.map((o) => o.path.split('/')[0])).forEach((c) => m.emit(c));
   };
-  const write = (op, c, id, d, fn) =>
+}
+
+// one document: reading, and writes that answer a moment later and can be made to fail
+function mockRef({ m, col, copy }, c, id) {
+  const write = (op, d, fn) =>
     new Promise((ok, no) =>
       setTimeout(() => {
         if (m.failWrites) {
@@ -117,7 +123,7 @@ function mock(data, opt) {
         setTimeout(() => m.emit(c), 5);
       }, 5),
     );
-  const ref = (c, id) => ({
+  return {
     id,
     get: async () => {
       const x = col(c)[id];
@@ -125,27 +131,31 @@ function mock(data, opt) {
       return { id, exists: !!x, data: () => d };
     },
     set: (d) =>
-      write('set', c, id, d, () => {
+      write('set', d, () => {
         col(c)[id] = { v: ((col(c)[id] || {}).v || 0) + 1, d: JSON.parse(JSON.stringify(d)) };
       }),
     update: (d) =>
-      write('update', c, id, d, () => {
+      write('update', d, () => {
         const x = col(c)[id];
         col(c)[id] = { v: x.v + 1, d: Object.assign({}, x.d, JSON.parse(JSON.stringify(d))) };
       }),
     delete: () =>
-      write('delete', c, id, null, () => {
+      write('delete', null, () => {
         delete col(c)[id];
       }),
     acquire: async () => ({ acquired: true }),
-  });
+  };
+}
+
+function mockDatabase(store) {
+  const { m, snap } = store;
   let n = 0;
-  const db = {
+  return {
     collection: (c) => ({
-      doc: (id) => ref(c, id),
+      doc: (id) => mockRef(store, c, id),
       add: async (d) => {
         const id = 'new' + ++n;
-        await ref(c, id).set(d);
+        await mockRef(store, c, id).set(d);
         return { id };
       },
       get: () => (m.mute ? new Promise(() => {}) : Promise.resolve(snap(c))),
@@ -164,6 +174,16 @@ function mock(data, opt) {
       },
     }),
   };
+}
+
+function mock(data, opt) {
+  // the tour opens by itself on a first visit and would lie over what a test clicks; open({ tour: true }) lets it
+  if (!opt.tour && opt.tourKey) {
+    try {
+      localStorage.setItem(opt.tourKey, 'test');
+    } catch (e) {}
+  }
+  const db = mockDatabase(mockStore(data, opt));
   window.claude = {
     use: async (k) => {
       if (k === 'db') {
@@ -182,6 +202,12 @@ function mock(data, opt) {
       };
     },
   };
+}
+
+// the script that the page gets: the functions above, closed off from the page's own names
+function pretendScript(data, opt) {
+  const parts = [mockStore, mockControls, mockRef, mockDatabase, mock].join('\n');
+  return '(function () {\n' + parts + '\nmock(' + JSON.stringify(data) + ', ' + JSON.stringify(opt) + ');\n})();';
 }
 
 function findChrome() {
@@ -208,15 +234,9 @@ function findChrome() {
   return hit;
 }
 
-async function launch(builtFile, data) {
-  const chrome = findChrome();
-  const prefix = (/"storagePrefix":"(\w+)"/.exec(fs.readFileSync(builtFile, 'utf8')) || [])[1];
-  const tourKey = prefix && prefix + '_tour';
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
-  const file = path.join(dir, 'page.html');
-  fs.writeFileSync(file, wrap(fs.readFileSync(builtFile, 'utf8')));
+function startChrome(dir) {
   const proc = spawn(
-    chrome,
+    findChrome(),
     [
       '--headless=new',
       '--remote-debugging-port=0',
@@ -232,7 +252,7 @@ async function launch(builtFile, data) {
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
-  const url = await new Promise((ok, no) => {
+  const url = new Promise((ok, no) => {
     let s = '';
     const t = setTimeout(() => no(new Error('Chrome did not start: ' + s.slice(0, 300))), 20000);
     proc.stderr.on('data', (d) => {
@@ -245,6 +265,11 @@ async function launch(builtFile, data) {
     });
     proc.on('error', no);
   });
+  return { proc, url };
+}
+
+// the connection to the browser: send() asks for one thing, on.set() takes what a page reports
+async function connect(url) {
   const ws = new WebSocket(url);
   await new Promise((ok, no) => {
     ws.onopen = ok;
@@ -273,142 +298,171 @@ async function launch(builtFile, data) {
       wait.set(++n, (m) => (m.error ? no(new Error(m.error.message)) : ok(m.result)));
       ws.send(JSON.stringify({ id: n, method, params, sessionId }));
     });
+  return { send, on };
+}
 
-  async function open({ width = 1440, height = 900, dark = false, ctx, ...opt } = {}) {
-    const own = !ctx;
+// run, until and shot: reading what the page shows
+function addReading(p, S) {
+  p.run = async (fn, ...a) => {
+    const r = await S('Runtime.evaluate', {
+      expression: '(' + fn + ')(...' + JSON.stringify(a) + ')',
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (r.exceptionDetails) {
+      throw new Error((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text);
+    }
+    return r.result.value;
+  };
+  p.until = async (fn, a = [], ms = 5000) => {
+    const end = Date.now() + ms;
+    for (;;) {
+      const v = await p.run(fn, ...a).catch(() => null);
+      if (v) {
+        return v;
+      }
+      if (Date.now() > end) {
+        return v;
+      }
+      await sleep(40);
+    }
+  };
+  p.shot = async (f) => {
+    fs.mkdirSync(path.dirname(path.resolve(f)), { recursive: true });
+    fs.writeFileSync(f, Buffer.from((await S('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  };
+}
+
+// a real mouse click: fails when the element is hidden or covered, as it would for a person
+async function clickElement(p, S, sel, at) {
+  const r = await p.run(
+    (s, i) => {
+      const e = document.querySelectorAll(s)[i];
+      if (!e) {
+        return { why: 'missing' };
+      }
+      e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      const b = e.getBoundingClientRect();
+      const x = b.x + b.width / 2;
+      const y = b.y + b.height / 2;
+      const t = document.elementFromPoint(x, y);
+      return b.width && t && (e.contains(t) || t.contains(e))
+        ? { x, y }
+        : { why: 'hidden or covered by ' + (t ? t.tagName + '.' + t.className : 'nothing') };
+    },
+    sel,
+    at,
+  );
+  if (r.why) {
+    throw new Error('click ' + sel + ': ' + r.why);
+  }
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x, y: r.y });
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await S('Input.dispatchMouseEvent', { type, x: r.x, y: r.y, button: 'left', clickCount: 1 });
+  }
+  await sleep(80);
+}
+
+// click, move, type, key and select: what a person does
+function addInput(p, S) {
+  p.click = (sel, at = 0) => clickElement(p, S, sel, at);
+  p.move = (x, y) => S('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+  p.type = async (sel, text) => {
+    await p.click(sel);
+    await S('Input.insertText', { text });
+  };
+  p.key = async (key, code) => {
+    for (const type of ['keyDown', 'keyUp']) {
+      await S('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code });
+    }
+    await sleep(80);
+  };
+  p.select = async (sel, value) => {
+    await p.run(
+      (s, v) => {
+        const e = document.querySelector(s);
+        e.value = v;
+        e.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+      sel,
+      value,
+    );
+    await sleep(120);
+  };
+}
+
+// the size and the colours of the page, and the pretend platform before the board's own code
+async function prepare(S, { width, height, dark }, script) {
+  await S('Page.enable');
+  await S('Runtime.enable');
+  await S('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  await S('Emulation.setFocusEmulationEnabled', { enabled: true });
+  await S('Emulation.setEmulatedMedia', {
+    features: [
+      { name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' },
+      { name: 'prefers-reduced-motion', value: 'reduce' },
+    ],
+  });
+  await S('Page.addScriptToEvaluateOnNewDocument', { source: script });
+}
+
+async function openPage(browser, { width = 1440, height = 900, dark = false, ctx, ...opt } = {}) {
+  const { send, on } = browser;
+  const own = !ctx;
+  if (own) {
+    ctx = (await send('Target.createBrowserContext')).browserContextId;
+  }
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId: ctx });
+  const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+  const S = (m, p) => send(m, p, sessionId);
+  const errors = [];
+  on.set(sessionId, (m) => {
+    if (m.method === 'Runtime.exceptionThrown') {
+      errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text);
+    }
+  });
+  const script = pretendScript(opt.data || browser.data, { tourKey: browser.tourKey, ...opt });
+  await prepare(S, { width, height, dark }, script);
+  await S('Page.navigate', { url: browser.url });
+  const p = { errors, ctx, send: S };
+  addReading(p, S);
+  addInput(p, S);
+  p.close = async () => {
+    await send('Target.closeTarget', { targetId });
     if (own) {
-      ctx = (await send('Target.createBrowserContext')).browserContextId;
+      await send('Target.disposeBrowserContext', { browserContextId: ctx });
     }
-    const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId: ctx });
-    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-    const S = (m, p) => send(m, p, sessionId);
-    const errors = [];
-    on.set(sessionId, (m) => {
-      if (m.method === 'Runtime.exceptionThrown') {
-        errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text);
-      }
-    });
-    await S('Page.enable');
-    await S('Runtime.enable');
-    await S('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-    await S('Emulation.setFocusEmulationEnabled', { enabled: true });
-    await S('Emulation.setEmulatedMedia', {
-      features: [
-        { name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' },
-        { name: 'prefers-reduced-motion', value: 'reduce' },
-      ],
-    });
-    await S('Page.addScriptToEvaluateOnNewDocument', {
-      source: '(' + mock + ')(' + JSON.stringify(opt.data || data) + ',' + JSON.stringify({ tourKey, ...opt }) + ')',
-    });
-    await S('Page.navigate', { url: pathToFileURL(file).href });
-    const p = { errors, ctx, send: S };
-    p.run = async (fn, ...a) => {
-      const r = await S('Runtime.evaluate', {
-        expression: '(' + fn + ')(...' + JSON.stringify(a) + ')',
-        awaitPromise: true,
-        returnByValue: true,
-      });
-      if (r.exceptionDetails) {
-        throw new Error((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text);
-      }
-      return r.result.value;
-    };
-    p.until = async (fn, a = [], ms = 5000) => {
-      const end = Date.now() + ms;
-      for (;;) {
-        const v = await p.run(fn, ...a).catch(() => null);
-        if (v) {
-          return v;
-        }
-        if (Date.now() > end) {
-          return v;
-        }
-        await sleep(40);
-      }
-    };
-    // a real mouse click: fails when the element is hidden or covered, as it would for a person
-    p.click = async (sel, at = 0) => {
-      const r = await p.run(
-        (s, i) => {
-          const e = document.querySelectorAll(s)[i];
-          if (!e) {
-            return { why: 'missing' };
-          }
-          e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-          const b = e.getBoundingClientRect();
-          const x = b.x + b.width / 2;
-          const y = b.y + b.height / 2;
-          const t = document.elementFromPoint(x, y);
-          return b.width && t && (e.contains(t) || t.contains(e))
-            ? { x, y }
-            : { why: 'hidden or covered by ' + (t ? t.tagName + '.' + t.className : 'nothing') };
-        },
-        sel,
-        at,
-      );
-      if (r.why) {
-        throw new Error('click ' + sel + ': ' + r.why);
-      }
-      await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x, y: r.y });
-      for (const type of ['mousePressed', 'mouseReleased']) {
-        await S('Input.dispatchMouseEvent', { type, x: r.x, y: r.y, button: 'left', clickCount: 1 });
-      }
-      await sleep(80);
-    };
-    p.move = (x, y) => S('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
-    p.type = async (sel, text) => {
-      await p.click(sel);
-      await S('Input.insertText', { text });
-    };
-    p.key = async (key, code) => {
-      for (const type of ['keyDown', 'keyUp']) {
-        await S('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code });
-      }
-      await sleep(80);
-    };
-    p.select = async (sel, value) => {
-      await p.run(
-        (s, v) => {
-          const e = document.querySelector(s);
-          e.value = v;
-          e.dispatchEvent(new Event('change', { bubbles: true }));
-        },
-        sel,
-        value,
-      );
-      await sleep(120);
-    };
-    p.shot = async (f) => {
-      fs.mkdirSync(path.dirname(path.resolve(f)), { recursive: true });
-      fs.writeFileSync(f, Buffer.from((await S('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-    };
-    p.close = async () => {
-      await send('Target.closeTarget', { targetId });
-      if (own) {
-        await send('Target.disposeBrowserContext', { browserContextId: ctx });
-      }
-    };
-    await p.until(() => document.readyState === 'complete' && !!document.querySelector('#items'), [], 10000);
-    await sleep(400);
-    return p;
+  };
+  await p.until(() => document.readyState === 'complete' && !!document.querySelector('#items'), [], 10000);
+  await sleep(400);
+  return p;
+}
+
+async function closeChrome(proc, send, dir) {
+  const ended = new Promise((r) => (proc.exitCode === null ? proc.on('exit', r) : r()));
+  send('Browser.close').catch(() => {});
+  await Promise.race([ended, sleep(5000)]); // its answer can get lost when it closes: wait for the end, not for the answer
+  if (proc.exitCode === null) {
+    proc.kill();
   }
-  async function close() {
-    const ended = new Promise((r) => (proc.exitCode === null ? proc.on('exit', r) : r()));
-    send('Browser.close').catch(() => {});
-    await Promise.race([ended, sleep(5000)]); // its answer can get lost when it closes: wait for the end, not for the answer
-    if (proc.exitCode === null) {
-      proc.kill();
-    }
-    for (let k = 0; k < 10; k++) {
-      try {
-        fs.rmSync(dir, { recursive: true, force: true });
-        break;
-      } catch (e) {
-        await sleep(300);
-      }
+  for (let k = 0; k < 10; k++) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+      break;
+    } catch (e) {
+      await sleep(300);
     }
   }
-  return { open, close };
+}
+
+async function launch(builtFile, data) {
+  const prefix = (/"storagePrefix":"(\w+)"/.exec(fs.readFileSync(builtFile, 'utf8')) || [])[1];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
+  const file = path.join(dir, 'page.html');
+  fs.writeFileSync(file, wrap(fs.readFileSync(builtFile, 'utf8')));
+  const chrome = startChrome(dir);
+  const { send, on } = await connect(await chrome.url);
+  const browser = { send, on, data, url: pathToFileURL(file).href, tourKey: prefix && prefix + '_tour' };
+  return { open: (opt) => openPage(browser, opt), close: () => closeChrome(chrome.proc, send, dir) };
 }
 module.exports = { launch, loadData, sleep };

@@ -13,93 +13,92 @@ function defaults(cores = os.availableParallelism(), freeGiB = os.freemem() / 2 
 
 // A job is { go, first, alone }. "first": a long one, started before the others. "alone": it measures time or load, so it starts
 // when every other job has started and none is working, and nothing starts beside it.
+// the state of one queue: what waits, how many work and how many are open
+function newState(limit, pages) {
+  return { limit, pages, current: new AsyncLocalStorage(), left: [], busy: 0, open: 0, peak: 0, lone: false };
+}
+
+function startNext(q) {
+  while (q.left.length && !q.lone && q.open < q.pages && (q.left[0].alone ? q.busy === 0 : q.busy < q.limit)) {
+    startJob(q, q.left.shift());
+  }
+}
+
+function startJob(q, job) {
+  const me = { waits: 0, over: false };
+  q.busy++;
+  q.open++;
+  q.peak = Math.max(q.peak, q.open);
+  q.lone = !!job.alone;
+  q.current
+    .run(me, async () => job.go())
+    .catch((e) => {
+      q.errors.push(e);
+    })
+    .then(() => {
+      if (!me.waits) {
+        q.busy--;
+      } // given up while it waited: it was not counted any more
+      me.over = true;
+      q.open--;
+      if (job.alone) {
+        q.lone = false;
+      }
+      startNext(q);
+      if (!q.open && !q.left.length) {
+        q.done();
+      }
+    });
+}
+
+// Runs fn without counting the job that called it. The job goes on at once when fn ends, also when others took its place:
+// a delay here would change what the test measures.
+async function runIdle(q, fn) {
+  const me = q.current.getStore();
+  if (!me || me.over) {
+    return fn();
+  }
+  if (me.waits++ === 0) {
+    q.busy--;
+    startNext(q);
+  }
+  try {
+    return await fn();
+  } finally {
+    if (--me.waits === 0 && !me.over) {
+      q.busy++;
+    }
+  }
+}
+
+// resolves when all have ended; an error of a job is thrown after the others have ended too
+async function runAll(q, jobs) {
+  const rank = (j) => {
+    if (j.alone) {
+      return 2;
+    }
+    return j.first ? 0 : 1;
+  };
+  q.left = [...jobs].sort((a, b) => rank(a) - rank(b));
+  q.errors = [];
+  q.peak = 0;
+  if (q.left.length) {
+    await new Promise((ok) => {
+      q.done = ok;
+      startNext(q);
+    });
+  }
+  if (q.errors.length) {
+    throw q.errors[0];
+  }
+}
+
+// A job is { go, first, alone }. "first": a long one, started before the others. "alone": it measures time or load, so it starts
+// when every other job has started and none is working, and nothing starts beside it.
 function makeQueue({ busy: limit, pages }) {
-  const current = new AsyncLocalStorage();
-  let left = [];
-  let busy = 0;
-  let open = 0;
-  let peak = 0;
-  let lone = false;
-  let done = () => {};
-  let errors = [];
-
-  function next() {
-    while (left.length && !lone && open < pages && (left[0].alone ? busy === 0 : busy < limit)) {
-      start(left.shift());
-    }
-  }
-
-  function start(job) {
-    const me = { waits: 0, over: false };
-    busy++;
-    open++;
-    peak = Math.max(peak, open);
-    lone = !!job.alone;
-    current
-      .run(me, async () => job.go())
-      .catch((e) => {
-        errors.push(e);
-      })
-      .then(() => {
-        if (!me.waits) {
-          busy--;
-        } // given up while it waited: it was not counted any more
-        me.over = true;
-        open--;
-        if (job.alone) {
-          lone = false;
-        }
-        next();
-        if (!open && !left.length) {
-          done();
-        }
-      });
-  }
-
-  // Runs fn without counting the job that called it. The job goes on at once when fn ends, also when others took its place:
-  // a delay here would change what the test measures.
-  async function idle(fn) {
-    const me = current.getStore();
-    if (!me || me.over) {
-      return fn();
-    }
-    if (me.waits++ === 0) {
-      busy--;
-      next();
-    }
-    try {
-      return await fn();
-    } finally {
-      if (--me.waits === 0 && !me.over) {
-        busy++;
-      }
-    }
-  }
-
+  const q = newState(limit, pages);
+  const idle = (fn) => runIdle(q, fn);
   const sleep = (ms) => (ms < SHORT ? nap(ms) : idle(() => nap(ms)));
-
-  // resolves when all have ended; an error of a job is thrown after the others have ended too
-  async function run(jobs) {
-    const rank = (j) => {
-      if (j.alone) {
-        return 2;
-      }
-      return j.first ? 0 : 1;
-    };
-    left = [...jobs].sort((a, b) => rank(a) - rank(b));
-    errors = [];
-    peak = 0;
-    if (left.length) {
-      await new Promise((ok) => {
-        done = ok;
-        next();
-      });
-    }
-    if (errors.length) {
-      throw errors[0];
-    }
-  }
-
-  return { run, sleep, idle, peak: () => peak };
+  return { run: (jobs) => runAll(q, jobs), sleep, idle, peak: () => q.peak };
 }
 module.exports = { makeQueue, defaults, SHORT };

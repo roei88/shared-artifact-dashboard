@@ -1,6 +1,6 @@
 name: tests
 
-# One job for each system. When only Markdown files changed, it runs just the tests that read documents. Anything else runs everything.
+# One job for each system and language of the board. When only Markdown files changed, it runs just the tests that read documents. Anything else runs everything.
 # Python 3.9 only: the oldest that is supported, the python3 of the macOS Command Line Tools. Newer ones are run locally before a release.
 # "tests passed" is the one check that main requires, so it always runs and always reports.
 on:
@@ -22,14 +22,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-24.04]
+        lang: [en, he]   # the board tests run in both; the other tests are shared out between the two
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 12
     defaults:
       run:
         shell: bash
     env:
       PYTHON: python
-      BOARD_PAGES: '5'   # pages at a time in each language; both languages run together
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,7 +50,7 @@ jobs:
         with:
           python-version: '3.9'
       - name: Tests that read documents, when nothing else changed
-        if: steps.files.outputs.full == 'false'
+        if: steps.files.outputs.full == 'false' && matrix.lang == 'en'
         run: python -m unittest -v tests/test_docs.py tests/test_demo.py tests/test_repo_clean.py tests/test_size.py
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.files.outputs.full == 'true'
@@ -62,32 +62,29 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then powershell -NoProfile -Command "(Get-Item 'C:/Program Files/Google/Chrome/Application/chrome.exe').VersionInfo.ProductVersion"; else google-chrome --version; fi
       # no packages to install; the browser is the runner's own Chrome. File sizes are part of the Python tests.
       - name: Python tests
-        if: steps.files.outputs.full == 'true'
+        if: steps.files.outputs.full == 'true' && matrix.lang == 'en'
         run: python -m unittest discover -s tests -v
+      - name: The queue of the board tests
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' && matrix.lang == 'he' }}
+        run: node tests/test_queue.js
       - name: Script and page in both languages
-        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' && matrix.lang == 'he' }}
         run: node tests/test_writer_on_page.js
       - name: Every text from the language file
-        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' && matrix.lang == 'he' }}
         run: node tests/test_lang_on_page.js
       - name: Live demo
-        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' && matrix.lang == 'he' }}
         run: node tests/test_live_demo.js
-      - name: Board tests, English and Hebrew side by side
+      - name: Board tests
         if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
-        timeout-minutes: 14
+        timeout-minutes: 8
+        env:
+          CONFIG: ${{ matrix.lang == 'he' && 'board.config.example.he.json' || 'board.config.example.json' }}
         run: |
           S=plugin/skills/shared-artifact-dashboard
-          python $S/scripts/build_board.py $S/assets/board.config.example.json board.html
-          python $S/scripts/build_board.py $S/assets/board.config.example.he.json board-he.html
-          node $S/scripts/test_board.js board.html > board-en.log 2>&1 & en=$!
-          node $S/scripts/test_board.js board-he.html > board-he.log 2>&1 & he=$!
-          wait $en && a=0 || a=$?
-          wait $he && b=0 || b=$?
-          for l in en he; do echo "::group::board tests, $l"; cat board-$l.log; echo "::endgroup::"; done
-          grep -h '^FAIL' board-en.log board-he.log || true
-          tail -qn 1 board-en.log board-he.log
-          [ "$a" = 0 ] && [ "$b" = 0 ]
+          python $S/scripts/build_board.py "$S/assets/$CONFIG" board.html
+          node $S/scripts/test_board.js board.html
 
   passed:
     name: tests passed

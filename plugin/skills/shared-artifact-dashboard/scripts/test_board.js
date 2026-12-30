@@ -1030,6 +1030,21 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(there, '122 the copy in Google Docs has the log entry of a change that was saved late ' + JSON.stringify(await p.run(() => window.__docs.length)));
   });
 
+  // ---- found by the seventh review ----
+  t('124', {}, async p => {
+    // the live connection of the tasks ended for good; after the network was gone the board is connected only if changes arrive again
+    await p.until(cards); await p.run(() => { const m = window.__m, l = m.subs.items; m.subs.items = []; l.forEach(x => x.err({ code: 'transform_error' })); }); await sleep(300);
+    await p.run(() => { window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('online')); }); const back = await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']], 8000);
+    await other(p, 's2', { title: 'renamed by a teammate' }); const seen = await p.until(() => document.querySelector('#items').textContent.includes('renamed by a teammate'), [], 5000);
+    ok(back && seen, '124 "connected" after the network was gone means that changes of others arrive ' + JSON.stringify({ back, seen }));
+  });
+  t('120', {}, async p => {
+    // a text is already kept for a deleted task, and another one was typed from an old saved copy
+    await before(p, k => { if (localStorage.getItem('r7')) return; localStorage.setItem('r7', '1'); const e = (note, t) => ({ t, name: 'PRJ-9 x', d: { note }, b: { note: [''] }, s: {} }); localStorage.setItem(k, JSON.stringify({ aside: { 'items/goneX': e('the first text', 1) }, items: { goneX: e('the second text', Date.now()) } })); }, LS);
+    await p.until(cards); await sleep(1500); const k = await kept(p), n = (await lines(p)).length;
+    ok(n === 1 && k.includes('the first text') && k.includes('the second text'), '120 a second kept text for the same task does not replace the first ' + JSON.stringify({ n, k }));
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

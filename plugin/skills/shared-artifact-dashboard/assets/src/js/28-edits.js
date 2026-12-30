@@ -39,6 +39,8 @@
   function unsent(e){return Object.keys(e.d).filter(function(k){return mergeable(k,e.d[k])&&!e.s[k]&&String(e.d[k]).length})}
   /* only those wait for the document, an answer with its name and time: an old status would come back with it, and nobody was told */
   function asideOf(e,due){var keep=unsent(e);if(keep.indexOf('answer')>=0)keep.push('answeredBy','answeredAt');var n={t:e.t,name:e.name||e.d.title||e.d.name,d:{},b:{},s:{}};Object.keys(e.d).forEach(function(k){if(keep.indexOf(k)<0)settle(e,k,!!e.s[k],undefined,due);else{n.d[k]=e.d[k];n.b[k]=e.b[k]}});if(e.log)n.log=e.log;return n}
+  /* a text is already kept for this document: the two are combined */
+  function bothAside(was,n){if(!was)return n;Object.keys(was.d).forEach(function(k){if(!(k in n.d)){n.d[k]=was.d[k];n.b[k]=was.b[k]}else if(mergeable(k,n.d[k])){n.d[k]=mergeField(was,k,n.d[k]);n.b[k]=(was.b[k]||[]).concat(n.b[k]||[])}});if(was.log)n.log=was.log.concat(n.log||[]);n.name=n.name||was.name;return n}
   function logName(id){var e=logs.concat(live.log||[]).filter(function(x){return x.itemId===id&&(x.key||x.title)})[0];return e?((e.key||'')+' '+(e.title||'')).trim():''}
   function asideList(){var a=lsGet().aside||{};return Object.keys(a).map(function(p){var e=a[p];return {key:p,title:e.name||e.d.title||e.d.name||logName(p.slice(p.indexOf('/')+1))||T('aside.unnamed'),at:e.t,
     texts:unsent(e).map(function(k){var v=e.d[k];return [FIELD[k]?FIELD[k][0]:k,!Array.isArray(v)?String(v):k==='files'?v.map(function(x){return x.name}).join(', '):k==='blockedBy'?keysText(blockDocs(v)):v.join(', ')]})}})}
@@ -52,7 +54,7 @@
     baseOf(col).forEach(function(d){map[d.id]=Object.assign({},d)});
     if(fresh&&all.aside)Object.keys(all.aside).forEach(function(p){var id=p.slice(col.length+1);if(p.indexOf(col+'/')===0&&map[id]&&!l[id]&&!asideAsked[p]){l[id]=all.aside[p];delete all.aside[p];delete stuck[p];changed=true}});
     Object.keys(l).forEach(function(id){var e=l[id],cur=map[id];
-      if(!cur){if(fresh&&off[id]){delete l[id];changed=true}else if(e.n&&!(fresh&&e.s['*']&&t-e.s['*']>ACK_MS))map[id]=Object.assign({id:id},e.d);else if(fresh){if(unsent(e).length){all.aside=all.aside||{};all.aside[col+'/'+id]=asideOf(e,due)}delete l[id];changed=true}return}
+      if(!cur){if(fresh&&off[id]){delete l[id];changed=true}else if(e.n&&!(fresh&&e.s['*']&&t-e.s['*']>ACK_MS))map[id]=Object.assign({id:id},e.d);else if(fresh){if(unsent(e).length){all.aside=all.aside||{};all.aside[col+'/'+id]=bothAside(all.aside[col+'/'+id],asideOf(e,due))}delete l[id];changed=true}return}
       var shown=false;
       Object.keys(e.d).forEach(function(k){if(k==='updatedAt')return;var drop=false,lost=false,v=cur[k];
         /* two people who both read and then both wrote: the later write took the other one's line away. A saved text or list is watched

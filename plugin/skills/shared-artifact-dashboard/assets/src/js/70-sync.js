@@ -70,7 +70,7 @@
   function sub(col,n){subN[col]=n;subDead[col]=0;clearTimeout(subTimer[col]);subTimer[col]=null;
     try{db.collection(col).onSnapshot(function(s){if(!(s.metadata&&s.metadata.fromCache))subN[col]=0;applySnap(col,s);
       /* it began with this page's own change, and perhaps nothing follows: ask */
-      if(!(s.metadata&&s.metadata.fromCache)&&!liveFresh[col]&&navigator.onLine!==false){clearTimeout(reTimer[col]);reTimer[col]=setTimeout(function(){if(!liveFresh[col])reread(col,0)},2000)}},ended)}catch(e){ended(e)}
+      if(!(s.metadata&&s.metadata.fromCache)&&!liveFresh[col]){clearTimeout(reTimer[col]);reTimer[col]=setTimeout(function(){if(!liveFresh[col])reread(col,0)},2000)}},ended)}catch(e){ended(e)}
     function ended(e){var c=(e&&e.code)||'error';step('live '+col+' error: '+c);if(c==='revoked')dropCache();liveFresh[col]=false;
       subDead[col]=1;if(!FINAL.test(c)){var k=subN[col]||0,d=Math.min(30000,2000*Math.pow(2,k))+Math.floor(Math.random()*1000);clearTimeout(subTimer[col]);subTimer[col]=setTimeout(function(){subTimer[col]=null;step('live '+col+' resubscribe #'+(k+1));sub(col,k+1)},d)}}}
   function resubNow(why){scheduleFlush(why,3000);Object.keys(subTimer).forEach(function(col){if(subTimer[col]){clearTimeout(subTimer[col]);subTimer[col]=null;step('live '+col+' resubscribe now ('+why+')');sub(col,subN[col]||0)}})}
@@ -82,10 +82,12 @@
   function answered(col,s,d){if(!liveFresh[col])applySnap(col,d===drops?s:{docs:s.docs,metadata:{fromCache:true}})}
   function reread(col,n,cached){clearTimeout(reTimer[col]);
     if(subDead[col]){sub(col,0);return}   /* reading alone would say "connected" while nobody's changes arrive */
-    function again(){if(!liveFresh[col]&&navigator.onLine!==false){clearTimeout(reTimer[col]);reTimer[col]=setTimeout(function(){if(!liveFresh[col])reread(col,n+1,cached)},Math.min(30000,2000*(n+1)))}}
+    function again(){if(!liveFresh[col]){clearTimeout(reTimer[col]);reTimer[col]=setTimeout(function(){if(!liveFresh[col])reread(col,n+1,cached)},navigator.onLine===false?30000:Math.min(30000,2000*(n+1)))}}
     var asked=drops;withTimeout(db.collection(col).get(),15000).then(function(s){answered(col,s,asked);if(asked!==drops)return;if((cached=(cached||0)+1)<10||(snapN[col]||{}).confirmed)again()},function(e){var c=(e&&e.code)||'error';step('get '+col+': '+c);if(asked===drops&&!FINAL.test(c))again()})}
   window.addEventListener('offline',function(){netGone=Date.now();drops++;if(!syncTimer)return;   /* never loaded: the page already says why */
-    ['items','releases','log','projects'].forEach(function(col){liveFresh[col]=false});showStale('the device is offline')});
+    ['items','releases','log','projects'].forEach(function(col){liveFresh[col]=false;
+      /* some devices say so although they are connected: a confirmed answer tells. Without a network there is none */
+      clearTimeout(reTimer[col]);reTimer[col]=setTimeout(function(){if(!liveFresh[col])reread(col,0)},10000)});showStale('the device is offline')});
   window.addEventListener('online',function(){netGone=0;resubNow('back online');if(syncTimer)['items','releases','log','projects'].forEach(function(col){reread(col,0)})});
   (function(){var a=el('div','sync-alert');a.id='sync-alert';a.setAttribute('role','alert');a.hidden=true;document.body.appendChild(a)})();
 

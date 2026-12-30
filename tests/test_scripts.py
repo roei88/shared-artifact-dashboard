@@ -796,7 +796,7 @@ class Live(unittest.TestCase):
         for added in ('<script>x()</script>', '<iframe src=x></iframe>', '<link rel=stylesheet href=x>', '<img src=x onerror=x()>',
                       '<img/onerror=x() src=x>', '<a href="javascript:x()">y</a>', '<meta http-equiv=refresh content=0>',
                       '<img title=">" onerror=x()>', '<img src=x>', '<video src=x autoplay></video>', '<style>@import "x.css";</style>',
-                      '<style>body{background:url(x)}</style>', '<style>.page{display:none}</style>', '<style>body{display:none}</style>', '<style>body::before{content:"moved"}</style>', '<style>@\\69mport "x.css";</style>', '<svg><a href="jav&#97;script:x()">y</a></svg>',
+                      '<style>body{background:url(x)}</style>', '<style>.page{display:none}</style>', '<style>*{font-size:0!important}</style>', '<style>body{margin-top:-9999px!important}</style>', '<style>body{display:none}</style>', '<style>body::before{content:"moved"}</style>', '<style>@\\69mport "x.css";</style>', '<svg><a href="jav&#97;script:x()">y</a></svg>',
                       '<!--><img src=x onerror=x()>-->', '<style></style/><img src=x onerror=x()></style>', '<body onload=x()>', '<div style="background:url(x)"></div>'):
             for live in (self.HEAD + added + self.PAGE + self.TAIL, self.HEAD + self.PAGE + added + self.TAIL):
                 with self.subTest(added=added):

@@ -8,16 +8,16 @@ b, l = (open(p, encoding='utf-8', newline='').read() for p in sys.argv[1:3])
 plain = lambda s: re.sub(r'<title>[^<]*</title>', '<title></title>', s, count=1)
 found = plain(b).strip() in plain(l)
 # Around the build only what a wrapper is made of may stand, read from the left to the right with nothing left over. Anything
-# else, whatever it looks like to a browser, is not the wrapper's. A style may only set what the wrapper's own sets (margins,
-# font, colors of the page), and load nothing: a rule of another kind could hide the board or write a text over it.
+# else, whatever it looks like to a browser, is not the wrapper's. Of styles only the wrapper's own rules may stand, word for word:
+# any other rule could hide the board or write over it. When claude.ai changes them, this says MISMATCH and shows them: read them, and add them here.
 ATTR = r"""(?:\s+(?:%s)(?:=(?:"[^"<>]*"|'[^'<>]*'|[\w.,;:=/+-]+))?)*\s*"""
-SEL = r'(?::root|html|body|img|\*)'
-DECL = (r'\s*(?:color-scheme|box-sizing|(?:scroll-)?padding(?:-\w+)*|margin(?:-\w+)*|font(?:-\w+)*|line-height|background(?:-color)?|color|max-width)'
-        r'\s*:(?:(?!url\(|image-set\()[^;{}<\\@])*')
-RULE = (rf'\s*(?:{SEL}(?:\s*,\s*{SEL})*\s*\{{(?:{DECL})?(?:;(?:{DECL}|\s*))*\}}'
-        r'|\[hidden\](?::not\(\[hidden=until-found i\]\))?\s*\{\s*display\s*:\s*none\s*(?:!important)?\s*;?\s*\})')
+RULES = (':root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}',
+         'html{scroll-padding-top:env(safe-area-inset-top,0px)}',
+         'body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}',
+         'img{max-width:100%}', '[hidden]:not([hidden=until-found i]){display:none!important}')
+RULE = '|'.join(map(re.escape, RULES))
 PART = '|'.join((r'\s+', r'<!doctype html>', '<(?:html|head|body)' + ATTR % r'lang|dir|class|data-[\w-]+' + '>', r'</(?:html|head|body)>',
-                 '<meta' + ATTR % 'charset|name|content' + '/?>', rf'<style>(?:{RULE})*\s*</style>'))
+                 '<meta' + ATTR % 'charset|name|content' + '/?>', rf'<style>(?:{RULE}|\s+)*</style>'))
 added = []
 if found:
     for around in plain(l).split(plain(b).strip(), 1):

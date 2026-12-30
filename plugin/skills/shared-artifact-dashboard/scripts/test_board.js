@@ -1199,6 +1199,15 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(r.status === 'planned' && !('prevStatus' in r) && !l.length && !left, '120 a new version with the name of a deleted one starts with nothing of the old one ' + JSON.stringify({ status: r.status, l, left }));
   });
 
+  // ---- found by the fourteenth review ----
+  t('124', {}, async p => {
+    // the device says "offline" and is connected, and nobody changes anything
+    await p.until(cards); await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']]);
+    await p.run(() => { Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }); window.dispatchEvent(new Event('offline')); }); await sleep(1500);
+    const off = await p.run(s => document.getElementById('sync').textContent !== s, T['sync.ok']), back = await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']], 15000);
+    ok(off && back, '124 a quiet board on a device that says "offline" and is connected: it asks by itself, and is connected again ' + JSON.stringify({ off, back }));
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

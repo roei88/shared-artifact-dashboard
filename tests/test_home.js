@@ -638,12 +638,13 @@ async function withAgent(h) {
   return h.agent(h.owner, 'Cursor');
 }
 
-test('mcp: without a key 401 that says how to sign in; a foreign origin 403', async (h) => {
+test('mcp: without a key 401 that says how to sign in; a foreign origin passes only with a key', async (h) => {
   const r = await rpc(h, '', 'tools/list');
   assert.equal(r.status, 401);
   assert.match(r.headers.get('www-authenticate'), /^Bearer/);
   const agent = await withAgent(h);
-  assert.equal((await rpc(h, agent, 'tools/list', {}, { Origin: 'https://other.example' })).status, 403);
+  assert.equal((await rpc(h, agent, 'tools/list', {}, { Origin: 'https://other.example' })).status, 200);
+  assert.equal((await rpc(h, '', 'tools/list', {}, { Origin: 'https://other.example' })).status, 403);
   assert.equal((await h.call(agent, '/mcp')).status, 405);
 });
 
@@ -779,10 +780,26 @@ const exchange = (h, client, code, more = {}) =>
     ...more,
   });
 
+// time passes: the home stops, its tables are changed, and it starts again
+async function inDatabase(h, sql) {
+  await h.kill();
+  const code =
+    'import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); d.execute(sys.argv[2]) if d.execute("select 1 from sqlite_master where name=\'keys\'").fetchone() else None; d.commit(); print(d.total_changes)';
+  let changed = 0;
+  for (const file of h.databases()) {
+    const args = ['-c', code, require('node:path').join(h.folder, 'data', file), sql];
+    changed += Number(require('node:child_process').execFileSync(home.PYTHON, args));
+  }
+  assert.ok(changed > 0, 'nothing changed: ' + sql);
+  await h.start();
+}
+const HOUR = 3600000;
+const later = (h, ms) => inDatabase(h, `update oauth set until=until-${ms}`);
+
 async function codeFor(h, key = h.owner) {
   const client = (await register(h)).json.client_id;
   const r = await consent(h, key, asking(client));
-  assert.equal(r.status, 303, r.text);
+  assert.equal(r.status, 302, r.text);
   return { client, to: new URL(r.headers.get('location')) };
 }
 
@@ -824,7 +841,7 @@ test('oauth: a signed-in person allows, the token is their agent, listed, remova
   const to = new URL(r.headers.get('location'));
   assert.deepEqual(
     [r.status, to.origin + to.pathname, to.searchParams.get('state'), to.searchParams.get('iss')],
-    [303, BACK, 'st', h.base],
+    [302, BACK, 'st', h.base],
   );
   const got = await exchange(h, client, to.searchParams.get('code'));
   assert.equal(got.status, 200, got.text);
@@ -884,7 +901,7 @@ test('oauth: what is refused, and never a redirect to an address that was not re
   assert.equal((await exchange(h, once.client, code)).json.error, 'invalid_grant');
 });
 
-test('oauth: a refresh token works once; one that comes again ends the connection', async (h) => {
+test('oauth: a refresh token works once; one that comes again after a minute ends the connection', async (h) => {
   const first = await connected(h);
   const again = (refresh) => token(h, { grant_type: 'refresh_token', client_id: first.client, refresh_token: refresh });
   const second = await again(first.refresh_token);
@@ -892,6 +909,7 @@ test('oauth: a refresh token works once; one that comes again ends the connectio
   assert.notEqual(second.json.access_token, first.access_token);
   assert.equal((await h.call(first.access_token, '/api/tasks')).status, 401);
   assert.equal((await h.call(second.json.access_token, '/api/tasks')).status, 200);
+  await inDatabase(h, "update oauth set data=json_set(data,'$.at',json_extract(data,'$.at')-61000) where kind='used'");
   assert.equal((await again(first.refresh_token)).json.error, 'invalid_grant');
   assert.equal((await h.call(second.json.access_token, '/api/tasks')).status, 401);
   assert.equal((await again(second.json.refresh_token)).json.error, 'invalid_grant');
@@ -900,17 +918,7 @@ test('oauth: a refresh token works once; one that comes again ends the connectio
 test('oauth: a token ends after 90 days', async (h) => {
   const got = await connected(h);
   assert.equal((await h.call(got.access_token, '/api/tasks')).status, 200);
-  await h.kill();
-  const sql =
-    "import sqlite3,sys; d=sqlite3.connect(sys.argv[1]); d.execute('update keys set ends=1 where ends>0') if d.execute(\"select 1 from sqlite_master where name='keys'\").fetchone() else None; d.commit()";
-  for (const file of h.databases()) {
-    require('node:child_process').execFileSync(home.PYTHON, [
-      '-c',
-      sql,
-      require('node:path').join(h.folder, 'data', file),
-    ]);
-  }
-  await h.start();
+  await inDatabase(h, 'update keys set ends=1 where ends>0');
   assert.equal((await h.call(got.access_token, '/api/tasks')).status, 401);
 });
 
@@ -920,6 +928,219 @@ test('oauth: at most 50 waiting clients, then 429', async (h) => {
   }
   const full = await register(h);
   assert.equal(full.status, 429, full.text);
+});
+
+// a whole sign-in of a client that is registered, at this address
+async function signIn(h, client, uri, key = h.owner) {
+  const r = await consent(h, key, asking(client, { redirect_uri: uri }));
+  if (r.status !== 302) {
+    return { status: r.status };
+  }
+  const code = new URL(r.headers.get('location')).searchParams.get('code');
+  return exchange(h, client, code, { redirect_uri: uri });
+}
+
+test('oauth: a client on this computer may come back at any port, and nothing else may differ', async (h) => {
+  const made = await register(h, { redirect_uris: ['http://localhost:5001/callback', 'https://a.example/cb'] });
+  const client = made.json.client_id;
+  for (const uri of [
+    'http://localhost:6002/callback',
+    'http://127.0.0.1:6002/callback',
+    'http://localhost:5001/callback',
+  ]) {
+    assert.equal((await signIn(h, client, uri)).status, 200, uri);
+  }
+  for (const uri of [
+    'http://localhost:6002/other',
+    'http://localhost:6002/callback?x=1',
+    'https://localhost:6002/callback',
+    'http://other.example:5001/callback',
+    'http://localhost.other.example/callback',
+    'http://user@localhost:6002/callback',
+    'https://a.example:444/cb',
+    'https://a.example/cb/',
+  ]) {
+    assert.equal((await signIn(h, client, uri)).status, 400, uri);
+  }
+  const r = await consent(h, h.owner, asking(client, { redirect_uri: 'http://localhost:6002/callback' }));
+  const code = new URL(r.headers.get('location')).searchParams.get('code');
+  const other = await exchange(h, client, code, { redirect_uri: 'http://localhost:6003/callback' });
+  assert.equal(other.json.error, 'invalid_grant', 'the code is bound to the address of its own request');
+});
+
+test('oauth: the three addresses of Cursor in one registration, each works', async (h) => {
+  const uris = [
+    'cursor://anysphere.cursor-mcp/oauth/callback',
+    'https://www.cursor.com/agents/mcp/oauth/callback',
+    'http://localhost:8787/callback',
+  ];
+  const made = await register(h, { client_name: 'Cursor', redirect_uris: uris });
+  assert.deepEqual([made.status, made.json.redirect_uris], [201, uris]);
+  for (const uri of uris) {
+    assert.equal((await signIn(h, made.json.client_id, uri)).status, 200, uri);
+  }
+});
+
+test('oauth: a client that a person allowed stays for a year; one that nobody allowed is gone after an hour', async (h) => {
+  const { client } = await connected(h);
+  const waiting = (await register(h)).json.client_id;
+  await later(h, 2 * HOUR);
+  assert.equal((await signIn(h, client, BACK)).status, 200);
+  assert.equal((await signIn(h, waiting, BACK)).status, 400);
+  await later(h, 364 * 24 * HOUR);
+  assert.equal((await signIn(h, client, BACK)).status, 200, 'a year counts from the last consent');
+  await later(h, 366 * 24 * HOUR);
+  assert.equal((await signIn(h, client, BACK)).status, 400);
+});
+
+test('oauth: a client that a person allowed does not count towards the 50 that wait', async (h) => {
+  await connected(h);
+  for (let i = 0; i < 50; i++) {
+    assert.equal((await register(h)).status, 201, String(i));
+  }
+  assert.equal((await register(h)).status, 429);
+});
+
+test('oauth: an unknown client is told so, and never sent on', async (h) => {
+  for (const type of ['authorization_code', 'refresh_token']) {
+    const r = await token(h, { grant_type: type, client_id: 'c_none', code: 'x', refresh_token: 'x' });
+    assert.deepEqual([r.status, r.json], [401, { error: 'invalid_client' }]);
+  }
+  const page = await authorize(h, h.owner, asking('c_none'));
+  assert.deepEqual([page.status, page.headers.get('location')], [400, null]);
+  assert.match(page.headers.get('content-type'), /html/);
+});
+
+test('oauth: the same person allows the same client again: one agent, and the old tokens end', async (h) => {
+  const first = await connected(h);
+  const second = (await signIn(h, first.client, BACK)).json;
+  const mine = async (key) => (await h.call(key, '/api/people?mine=1')).json;
+  assert.equal((await mine(h.owner)).length, 1);
+  assert.equal((await h.call(first.access_token, '/api/tasks')).status, 401);
+  assert.equal((await h.call(second.access_token, '/api/tasks')).status, 200);
+  const old = await token(h, {
+    grant_type: 'refresh_token',
+    client_id: first.client,
+    refresh_token: first.refresh_token,
+  });
+  assert.equal(old.json.error, 'invalid_grant');
+  assert.equal((await h.call(second.access_token, '/api/tasks')).status, 200, 'the old one ends nothing');
+  const tal = await h.person('Tal');
+  assert.equal((await signIn(h, first.client, BACK, tal)).status, 200);
+  assert.deepEqual([(await mine(h.owner)).length, (await mine(tal)).length], [1, 1], 'another person, another agent');
+  assert.equal((await h.call(second.access_token, '/api/tasks')).status, 200);
+  // after the agent was removed, signing in makes a new one
+  await h.call(h.owner, '/api/people', 'DELETE', { id: (await mine(h.owner))[0].id });
+  assert.equal((await signIn(h, first.client, BACK)).status, 200);
+  assert.equal((await mine(h.owner)).length, 1);
+});
+
+test('oauth: two refreshes at the same moment, and one within a minute, each get a pair that works', async (h) => {
+  const first = await connected(h);
+  const fresh = (t) => token(h, { grant_type: 'refresh_token', client_id: first.client, refresh_token: t });
+  const got = await Promise.all([fresh(first.refresh_token), fresh(first.refresh_token)]);
+  got.push(await fresh(first.refresh_token));
+  for (const r of got) {
+    assert.equal(r.status, 200, r.text);
+    assert.equal((await h.call(r.json.access_token, '/api/tasks')).status, 200);
+  }
+  const next = await fresh(got[0].json.refresh_token);
+  assert.equal(next.status, 200);
+  assert.equal((await h.call(got[1].json.access_token, '/api/tasks')).status, 200, 'the other pair goes on');
+  await h.kill();
+  for (const file of h.databases()) {
+    const raw = require('node:fs')
+      .readFileSync(require('node:path').join(h.folder, 'data', file))
+      .toString('latin1');
+    for (const r of [first, ...got.map((g) => g.json)]) {
+      assert.ok(!raw.includes(r.access_token) && !raw.includes(r.refresh_token), 'only hashes are stored');
+    }
+  }
+  await inDatabase(h, "update oauth set data=json_set(data,'$.at',json_extract(data,'$.at')-61000) where kind='used'");
+  assert.equal((await fresh(first.refresh_token)).json.error, 'invalid_grant');
+  assert.equal((await h.call(got[1].json.access_token, '/api/tasks')).status, 401, 'after a minute it ends all');
+});
+
+test('oauth: offline_access is offered, and a scope that is asked for changes nothing', async (h) => {
+  const server = (await h.call('', '/.well-known/oauth-authorization-server')).json;
+  assert.deepEqual(server.scopes_supported, ['offline_access']);
+  const client = (await register(h, { scope: 'offline_access' })).json.client_id;
+  const r = await consent(h, h.owner, asking(client, { scope: 'offline_access other' }));
+  assert.equal(r.status, 302, r.text);
+});
+
+test('oauth: state comes back only when it was sent', async (h) => {
+  const client = (await register(h)).json.client_id;
+  const { state, ...without } = asking(client);
+  assert.equal(state, 'st');
+  const to = new URL((await consent(h, h.owner, without)).headers.get('location'));
+  assert.equal(to.searchParams.has('state'), false);
+  const empty = new URL((await consent(h, h.owner, { ...without, state: '' })).headers.get('location'));
+  assert.equal(empty.searchParams.get('state'), '');
+});
+
+test('oauth: somebody who is not signed in here reads what to do, and no name', async (h) => {
+  const client = (await register(h)).json.client_id;
+  const gone = 'brd_' + 'x'.repeat(43);
+  for (const key of ['', gone]) {
+    const page = await authorize(h, key, asking(client));
+    assert.equal(page.status, 401);
+    assert.match(page.text, /Open your board in this browser first, then start again from your tool/);
+    assert.ok(!page.text.includes('Dana') && !page.text.includes('ChatGPT'));
+  }
+});
+
+test('origin: with a key in the header a tool may come from anywhere; a cookie never may', async (h) => {
+  const agent = await withAgent(h);
+  const far = { Origin: 'https://other.example' };
+  const calls = [
+    ['/mcp', 'POST', { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }],
+    ['/api/tasks', 'GET'],
+    ['/api/guide', 'GET'],
+    ['/api/change', 'POST', { changes: [{ create: { title: 'from afar' } }] }],
+  ];
+  for (const [p, method, body] of calls) {
+    const more = p === '/mcp' ? { ...far, Accept: 'application/json, text/event-stream' } : far;
+    const good = await h.call(agent, p, method, body, more);
+    assert.equal(good.status, 200, p + good.text);
+    assert.equal(good.headers.get('access-control-allow-origin'), '*', p);
+    assert.equal(good.headers.get('access-control-allow-credentials'), null);
+    assert.equal((await h.call('', p, method, body, { ...more, ...cookie(h.owner) })).status, 403, p + ' cookie');
+    assert.equal((await h.call('', p, method, body, more)).status, 403, p + ' nothing');
+    assert.equal((await h.call('', p, method, body, { ...more, Authorization: 'Basic x' })).status, 403, p + ' no key');
+  }
+  // both came: only the key counts, also when it is wrong
+  const wrongKey = 'brd_' + 'x'.repeat(43);
+  assert.equal((await h.call(wrongKey, '/api/tasks', 'GET', undefined, { ...far, ...cookie(h.owner) })).status, 401);
+  assert.equal((await h.call(agent, '/api/tasks', 'GET', undefined, { ...far, ...cookie(h.owner) })).status, 200);
+  // every other address stays closed, with a key too
+  for (const p of ['/', '/people', '/api/home', '/api/docs', '/api/people', '/oauth/authorize']) {
+    assert.equal((await h.call(h.owner, p, 'GET', undefined, far)).status, 403, p);
+  }
+  for (const p of ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-authorization-server']) {
+    const r = await h.call('', p, 'GET', undefined, far);
+    assert.deepEqual([r.status, r.headers.get('access-control-allow-origin')], [200, '*'], p);
+  }
+  const made = await h.call('', '/oauth/register', 'POST', { redirect_uris: [BACK] }, far);
+  assert.deepEqual([made.status, made.headers.get('access-control-allow-origin')], [201, '*']);
+  assert.equal((await form(h, '/oauth/token', { client_id: 'c_none' }, far)).status, 401);
+  for (const p of ['/mcp', '/api/tasks', '/api/change', '/api/guide', '/oauth/register', '/oauth/token']) {
+    const ask = { ...far, 'Access-Control-Request-Headers': 'authorization,content-type,mcp-protocol-version' };
+    const r = await h.call('', p, 'OPTIONS', undefined, ask);
+    assert.equal(r.status, 204, p);
+    assert.equal(r.headers.get('access-control-allow-origin'), '*');
+    assert.match(r.headers.get('access-control-allow-methods'), /POST/);
+    assert.match(r.headers.get('access-control-allow-headers'), /authorization/);
+  }
+  assert.equal((await h.call('', '/api/write', 'OPTIONS', undefined, far)).status, 403);
+});
+
+test('mcp: both tools say that they stay inside the board', async (h) => {
+  const list = await rpc(h, await withAgent(h), 'tools/list');
+  assert.deepEqual(
+    list.json.result.tools.map((t) => t.annotations.openWorldHint),
+    [false, false],
+  );
 });
 
 home.run(tests, process.argv[2]);

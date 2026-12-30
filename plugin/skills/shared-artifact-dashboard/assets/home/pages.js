@@ -1,7 +1,7 @@
 // The plain pages of a home: an invite is needed, join, and the people of the board. In the board's language, both
 // directions, without a library.
 /* global TEXTS, ABOUT */
-/* exported consentPage, refusedConsentPage */
+/* exported signInFirstPage, consentPage, refusedConsentPage */
 
 const escapeHtml = (s) =>
   String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -40,6 +40,10 @@ const paragraph = (text) => `<p>${escapeHtml(text)}</p>`;
 // says nothing of the board or its people
 const needInvitePage = () =>
   htmlPage(T('home.invite_needed_title'), paragraph(T('home.invite_needed_text')), { status: 401 });
+
+// a tool sent the person here, in a browser where they are not signed in
+const signInFirstPage = () =>
+  htmlPage(T('home.sign_in_first_title'), paragraph(T('home.sign_in_first_text')), { status: 401 });
 
 const usedPage = () => htmlPage(T('home.used_title'), paragraph(T('home.used_text')), { status: 401 });
 

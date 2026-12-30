@@ -10,7 +10,9 @@ const isOauthPath = (path) => OAUTH_OPEN.test(path) || path === '/oauth/authoriz
 
 const CODE_MS = 10 * 60000;
 const CLIENT_MS = 3600000;
+const ALLOWED_MS = 365 * 864e5; // from the last consent
 const TOKEN_MS = 90 * 864e5;
+const GRACE_MS = 60000; // tools refresh twice at the same moment
 const MAX_CLIENTS = 50;
 const NEVER = /^(javascript|data|file|vbscript|blob|about|ftp|ws|wss):$/;
 
@@ -24,6 +26,11 @@ function load(home, kind, id) {
 
 const drop = (home, kind, id) => home.sql.exec('delete from oauth where kind=? and id=?', kind, id);
 
+// a client waits as "client" until a person allows it; then it is "allowed", and tools use the same id again for months
+const clientOf = (home, id) => load(home, 'allowed', String(id)) || load(home, 'client', String(id));
+
+const NEAR = ['127.0.0.1', 'localhost', '[::1]'];
+
 // an address that a browser may be sent back to: https, this computer, or the own scheme of an app
 function returnAddress(text) {
   let url;
@@ -32,9 +39,25 @@ function returnAddress(text) {
   } catch {
     return null;
   }
-  const near = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
+  const near = NEAR.includes(url.hostname);
   const fine = url.protocol === 'http:' ? near : !NEVER.test(url.protocol);
   return fine && !url.hash && !url.username && String(text).length <= 500 ? url : null;
+}
+
+// equal to one that was registered. A tool on this computer opens another port each time, so there the port is free
+function isRegistered(client, uri) {
+  if (client.redirect_uris.includes(uri)) {
+    return true;
+  }
+  const asked = returnAddress(uri);
+  const local = (url) => url.protocol === 'http:' && NEAR.includes(url.hostname);
+  return (
+    !!asked &&
+    local(asked) &&
+    client.redirect_uris
+      .map(returnAddress)
+      .some((url) => local(url) && url.pathname === asked.pathname && url.search === asked.search)
+  );
 }
 
 const oauthJson = (body, status = 200) => json(body, status, { 'Access-Control-Allow-Origin': '*' });
@@ -55,10 +78,11 @@ function metadata(path, address) {
     code_challenge_methods_supported: ['S256'],
     token_endpoint_auth_methods_supported: ['none'],
     authorization_response_iss_parameter_supported: true,
+    scopes_supported: ['offline_access'],
   });
 }
 
-// nobody is signed in yet, so it is limited: a few clients wait, each for an hour
+// nobody is signed in yet, so it is limited: a few clients wait, each for an hour. Those that a person allowed do not count
 async function register(home, request) {
   const text = await request.text();
   const asked = text.length <= 4000 ? JSON.parse(text) : null;
@@ -90,11 +114,11 @@ const forThisHome = (resource, address) => !resource || resource === address || 
 
 // what was asked, when all of it is right; a redirect goes only to what the client registered
 function checked(home, asked, address) {
-  const client = load(home, 'client', String(asked.get('client_id')));
+  const client = clientOf(home, asked.get('client_id'));
   const uri = asked.get('redirect_uri');
   const right =
     client &&
-    client.redirect_uris.includes(uri) &&
+    isRegistered(client, uri) &&
     asked.get('response_type') === 'code' &&
     asked.get('code_challenge_method') === 'S256' &&
     /^[A-Za-z0-9_-]{43,128}$/.test(asked.get('code_challenge') || '') &&
@@ -116,6 +140,8 @@ async function authorize(home, request, me, address) {
   if (!posted) {
     return consentPage(ok.client.name, ok.back, [...asked]);
   }
+  drop(home, 'client', asked.get('client_id'));
+  save(home, 'allowed', asked.get('client_id'), ok.client, Date.now() + ALLOWED_MS);
   const code = random(32);
   const grant = {
     person: me.id,
@@ -126,25 +152,43 @@ async function authorize(home, request, me, address) {
   };
   save(home, 'code', await sha256(code), grant, Date.now() + CODE_MS);
   ok.back.searchParams.set('code', code);
-  ok.back.searchParams.set('state', asked.get('state') || '');
+  if (asked.has('state')) {
+    ok.back.searchParams.set('state', asked.get('state'));
+  }
   ok.back.searchParams.set('iss', address);
-  return new Response(null, { status: 303, headers: { Location: ok.back.href, 'Cache-Control': 'no-store' } });
+  return new Response(null, { status: 302, headers: { Location: ok.back.href, 'Cache-Control': 'no-store' } });
 }
 
-// a new pair; the key that the agent had ends
+// a new pair; the refresh token knows its key, so the next refresh ends that one and no other
 async function pair(home, agent, client, until) {
   const access = 'brd_' + random(32);
   const refresh = 'ref_' + random(32);
   const [hash, next] = [await sha256(access), await sha256(refresh)];
-  home.sql.exec('delete from keys where person=?', agent);
   home.sql.exec('insert into keys values(?,?,?,?,?)', hash, agent, new Date().toISOString(), '', until);
-  save(home, 'refresh', next, { agent, client }, until);
+  save(home, 'refresh', next, { agent, client, key: hash }, until);
   return oauthJson({
     access_token: access,
     token_type: 'Bearer',
     expires_in: Math.floor((until - Date.now()) / 1000),
     refresh_token: refresh,
   });
+}
+
+// the agent of this person for this client: signing in again keeps it, and ends the tokens it had
+function agentOf(home, person, grant) {
+  const id = person.id + ' ' + grant.client;
+  const before = load(home, 'agent', id);
+  let agent = before && home.who(before.agent) ? before.agent : null;
+  if (agent) {
+    home.sql.exec('update people set role=? where id=?', person.role, agent);
+    home.sql.exec('delete from keys where person=?', agent);
+    home.sql.exec("delete from oauth where kind in ('refresh','used') and json_extract(data,'$.agent')=?", agent);
+  } else {
+    const made = { name: grant.name, key: '', role: person.role, kind: 'agent', tool: 'oauth', of: person.id };
+    agent = home.addPerson(made);
+  }
+  save(home, 'agent', id, { agent }, Date.now() + ALLOWED_MS);
+  return agent;
 }
 
 async function byCode(home, asked) {
@@ -166,14 +210,16 @@ async function byCode(home, asked) {
   if (!right) {
     return wrong('invalid_grant');
   }
-  const made = { name: grant.name, key: '', role: person.role, kind: 'agent', tool: 'oauth', of: person.id };
-  const agent = home.addPerson(made);
+  const agent = agentOf(home, person, grant);
   return pair(home, agent, grant.client, Date.now() + TOKEN_MS);
 }
 
 async function byRefresh(home, asked) {
   const id = await sha256(asked.get('refresh_token') || '');
   const used = load(home, 'used', id);
+  if (used && Date.now() - used.at < GRACE_MS && used.client === asked.get('client_id') && home.who(used.agent)) {
+    return pair(home, used.agent, used.client, used.until);
+  }
   if (used) {
     // somebody else holds a copy of it: the connection ends
     home.sql.exec('update people set left=1 where id=?', used.agent);
@@ -186,7 +232,8 @@ async function byRefresh(home, asked) {
     return wrong('invalid_grant');
   }
   drop(home, 'refresh', id);
-  save(home, 'used', id, { agent: grant.agent }, grant.until);
+  home.sql.exec('delete from keys where hash=?', grant.key);
+  save(home, 'used', id, { agent: grant.agent, client: grant.client, at: Date.now() }, grant.until);
   return pair(home, grant.agent, grant.client, grant.until);
 }
 
@@ -194,6 +241,9 @@ async function token(home, request, address) {
   const asked = new URLSearchParams(await request.text());
   if (!forThisHome(asked.get('resource'), address)) {
     return wrong('invalid_target');
+  }
+  if (!clientOf(home, asked.get('client_id'))) {
+    return wrong('invalid_client', 401);
   }
   const grants = { authorization_code: byCode, refresh_token: byRefresh };
   const type = asked.get('grant_type');

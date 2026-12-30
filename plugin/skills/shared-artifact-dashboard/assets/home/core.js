@@ -1,6 +1,6 @@
 // The home of a board: its requests, documents, people and files. scripts/build_home.py joins the modules of this folder
 // into one worker.js, puts in BOARD_PAGE, LISTS, TEXTS and ABOUT, and imports DurableObject.
-/* global DurableObject, BOARD_PAGE, ABOUT, LISTS, TEXTS, planChange, Refused, readTasks, guideText, mcp, needInvitePage, removedPage, usedPage, joinPage, peoplePage, oauth, isOauthPath, OAUTH_OPEN */
+/* global DurableObject, BOARD_PAGE, ABOUT, LISTS, TEXTS, planChange, Refused, readTasks, guideText, mcp, needInvitePage, signInFirstPage, removedPage, usedPage, joinPage, peoplePage, oauth, isOauthPath, OAUTH_OPEN */
 
 const MAX_OPS = 50;
 const MAX_DOC = 256 * 1024;
@@ -130,6 +130,29 @@ function keysOf(request) {
 
 const OPEN = ['/api/setup', '/join']; // answered without a key
 const PAGES = ['/', '/people', '/oauth/authorize']; // a stranger gets a page here, not JSON
+const strangerPage = (path) => (path === '/oauth/authorize' ? signInFirstPage() : needInvitePage());
+const FOR_AGENTS = ['/mcp', '/api/tasks', '/api/change', '/api/guide'];
+
+// Origin protects what a browser sends by itself, a cookie. A tool may come from anywhere, with its key in the header; the
+// addresses where a sign-in starts are open to all
+const fromAnywhere = (path, request) =>
+  OAUTH_OPEN.test(path) ||
+  (FOR_AGENTS.includes(path) && /^Bearer\s+brd_/i.test(request.headers.get('Authorization') || ''));
+
+// what a browser asks before it sends a request to another site. It never sends the cookie along: that is not allowed here
+function preflight(request) {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers':
+        request.headers.get('Access-Control-Request-Headers') || 'Authorization, Content-Type',
+      'Access-Control-Max-Age': '3600',
+    },
+  });
+}
+const isPreflight = (path, request) =>
+  request.method === 'OPTIONS' && (OAUTH_OPEN.test(path) || FOR_AGENTS.includes(path));
 
 async function front(request, env) {
   const url = new URL(request.url);
@@ -138,15 +161,18 @@ async function front(request, env) {
   if (open && url.host !== open.host) {
     throw new Refusal('invalid_argument', 'this home answers only at its public address', undefined, 421);
   }
+  if (isPreflight(url.pathname, request)) {
+    return preflight(request);
+  }
   const address = (open || url).origin;
   const origin = request.headers.get('Origin');
-  if (origin && origin !== address) {
+  if (origin && origin !== address && !fromAnywhere(url.pathname, request)) {
     throw new Refusal('permission_denied', 'this request came from another site');
   }
   const keys = keysOf(request);
   if (!keys.length && !OPEN.includes(url.pathname) && !OAUTH_OPEN.test(url.pathname)) {
     if (PAGES.includes(url.pathname)) {
-      return needInvitePage();
+      return strangerPage(url.pathname);
     }
     throw new Refusal('signed_out', 'ask the owner of the board for a link');
   }
@@ -168,12 +194,18 @@ export default {
       response = signIn(refuse(e), request, env);
     }
     const known = response.headers.get('x-board');
-    if (known) {
-      boardId = known;
+    boardId = known || boardId;
+    const path = new URL(request.url).pathname;
+    const shared = isPreflight(path, request) || (request.headers.get('Origin') && fromAnywhere(path, request));
+    if (known && !shared) {
       return response;
     }
     const out = new Response(response.body, response);
     out.headers.set('x-board', boardId || 'unknown');
+    if (shared) {
+      out.headers.set('Access-Control-Allow-Origin', '*');
+      out.headers.set('Access-Control-Expose-Headers', 'WWW-Authenticate');
+    }
     return out;
   },
 };
@@ -981,7 +1013,9 @@ export class Board extends DurableObject {
       if (!page) {
         response = signIn(refuse(refusal), request, this.env);
       } else {
-        response = refusal.person ? removedPage(this.board, refusal.person) : needInvitePage();
+        response = refusal.person
+          ? removedPage(this.board, refusal.person)
+          : strangerPage(new URL(request.url).pathname);
       }
     }
     if (response.status !== 101) {

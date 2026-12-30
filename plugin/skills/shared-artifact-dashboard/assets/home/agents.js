@@ -128,7 +128,7 @@ function toolsFor(lists) {
         text: text('words to look for in the title, the description and the note'),
         limit: { type: 'integer', minimum: 1, maximum: SHOWN_TASKS },
       }),
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, openWorldHint: false },
     },
     {
       name: 'change_tasks',
@@ -143,7 +143,7 @@ function toolsFor(lists) {
         },
         { required: ['changes'] },
       ),
-      annotations: { readOnlyHint: false, destructiveHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
   ];
 }

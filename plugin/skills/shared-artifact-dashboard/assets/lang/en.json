@@ -578,6 +578,8 @@
 "hint.privacy": "of customers",
 "home.invite_needed_title": "You need an invite link",
 "home.invite_needed_text": "This board is private. Open the personal invite link that you got from the person who manages it.",
+"home.sign_in_first_title": "Sign in to the board first",
+"home.sign_in_first_text": "Open your board in this browser first, then start again from your tool. If you have no access yet, open your personal invite link.",
 "home.used_title": "This link no longer works",
 "home.used_text": "A link works once, for 7 days. Ask the person who manages the board for a new link.",
 "home.join_title": "Join the board",

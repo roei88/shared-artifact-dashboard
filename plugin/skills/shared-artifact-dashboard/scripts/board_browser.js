@@ -234,9 +234,9 @@ function findChrome() {
   return hit;
 }
 
-function startChrome(dir) {
+function startChrome(chrome, dir) {
   const proc = spawn(
-    findChrome(),
+    chrome,
     [
       '--headless=new',
       '--remote-debugging-port=0',
@@ -456,13 +456,14 @@ async function closeChrome(proc, send, dir) {
 }
 
 async function launch(builtFile, data) {
+  const chrome = findChrome(); // first: without Chrome that is the one line to say, whatever else is wrong
   const prefix = (/"storagePrefix":"(\w+)"/.exec(fs.readFileSync(builtFile, 'utf8')) || [])[1];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
   const file = path.join(dir, 'page.html');
   fs.writeFileSync(file, wrap(fs.readFileSync(builtFile, 'utf8')));
-  const chrome = startChrome(dir);
-  const { send, on } = await connect(await chrome.url);
+  const started = startChrome(chrome, dir);
+  const { send, on } = await connect(await started.url);
   const browser = { send, on, data, url: pathToFileURL(file).href, tourKey: prefix && prefix + '_tour' };
-  return { open: (opt) => openPage(browser, opt), close: () => closeChrome(chrome.proc, send, dir) };
+  return { open: (opt) => openPage(browser, opt), close: () => closeChrome(started.proc, send, dir) };
 }
 module.exports = { launch, loadData, sleep };

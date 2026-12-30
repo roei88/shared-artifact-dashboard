@@ -7,9 +7,9 @@ var carriedState = null;
 // choice, drafts and unsent edits come along in history.state: only this page can write it, the name of the window
 // could be set by any site before it opened the board
 try {
-  var stored = history.state;
-  if (stored && stored.board) {
-    carriedState = stored.board;
+  var past = history.state;
+  if (past && past.board) {
+    carriedState = past.board;
     history.replaceState(carriedState.was === undefined ? null : carriedState.was, '');
     for (var storedKey in carriedState.keep) {
       if (storedKey.indexOf(CONFIG.storagePrefix + '_') === 0) {

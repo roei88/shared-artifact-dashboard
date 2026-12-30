@@ -1,457 +1,509 @@
-/* ---------- local copy: field by field ----------
-     Three writers share the database: people in this page, automation (Claude sessions, scripts) and other open copies of the page.
-     So this device keeps only the FIELDS it changed, with what they were before:
-       <storagePrefix>_local3 = {items:{id:{t,n,s:{field:ackTime},d:{field:new},b:{field:[known values]}}}, releases, log, projects, deleted, deletedRel}
-     A change by someone else to another field is always shown and never overwritten. */
+// local copy, field by field. Three writers share the database: people in this page, automation (Claude
+// sessions, scripts) and other open copies of the page. So this device keeps only the FIELDS it changed, with what they
+// were before: <storagePrefix>_local3 = {items:{id:{t,n,s:{field:ackTime},d:{field:new},b:{field:[known values]}}},
+// releases, log, projects, deleted, deletedRel} A change by someone else to another field is always shown and never
+// overwritten.
 var UNSAVED_KEY = CONFIG.storagePrefix + '_local3';
 var MERGED_TEXT_FIELDS = { note: 1, desc: 1, answer: 1 };
 var ACK_MS = 15000;
 var TWICE_MS = 5000;
-/* storage that is full or blocked: the saved copy of the data makes room, and if that is not enough the edits stay in memory */
+// storage that is full or blocked: the saved copy of the data makes room, and if that is not enough the edits stay in
+// memory
 var unsavedInMemory = null;
 function readUnsaved() {
   try {
     return JSON.parse(unsavedInMemory || localStorage.getItem(UNSAVED_KEY) || '{}');
-  } catch (e) {
+  } catch (error) {
     return {};
   }
 }
-function writeUnsaved(v) {
-  var j = JSON.stringify(v);
+function writeUnsaved(value) {
+  var json = JSON.stringify(value);
   function put() {
-    localStorage.setItem(UNSAVED_KEY, j);
+    localStorage.setItem(UNSAVED_KEY, json);
     unsavedInMemory = null;
   }
   try {
     put();
-  } catch (e) {
+  } catch (error) {
     try {
       localStorage.removeItem(CACHE_KEY);
       put();
-    } catch (x) {
-      unsavedInMemory = j;
+    } catch (ignored) {
+      unsavedInMemory = json;
     }
   }
 }
-/* real time, but never earlier than what the document already carries (another writer's clock may run ahead) */
+// real time, but never earlier than what the document already carries (another writer's clock may run ahead)
 function stampAfter(cur) {
-  var n = nowIso();
-  var u = cur && cur.updatedAt ? Date.parse(cur.updatedAt) : NaN;
-  return !isNaN(u) && u >= Date.parse(n) ? new Date(u + 1).toISOString() : n;
+  var count = nowIso();
+  var updated = cur && cur.updatedAt ? Date.parse(cur.updatedAt) : NaN;
+  return !isNaN(updated) && updated >= Date.parse(count) ? new Date(updated + 1).toISOString() : count;
 }
 function rememberEdit(col, id, data, cur) {
-  var l = readUnsaved();
-  var m = (l[col] = l[col] || {});
-  var e = m[id] || { d: {}, b: {}, s: {} };
-  Object.keys(data).forEach(function (k) {
-    if (k === 'id' || k.charAt(0) === '_') {
+  var stored = readUnsaved();
+  var inCollection = (stored[col] = stored[col] || {});
+  var edit = inCollection[id] || { d: {}, b: {}, s: {} };
+  Object.keys(data).forEach(function (key) {
+    if (key === 'id' || key.charAt(0) === '_') {
       return;
     }
-    var was = []; /* a further change to what was saved a moment ago starts from the saved value */
-    if (e.s[k]) {
-      e.b[k] = [e.d[k]].concat((e.seen || {})[k] ? [] : e.b[k] || []);
-    } else if (k in e.d) {
-      was.push(e.d[k]);
+    // a further change to what was saved a moment ago starts from the saved value
+    var was = [];
+    if (edit.s[key]) {
+      edit.b[key] = [edit.d[key]].concat((edit.seen || {})[key] ? [] : edit.b[key] || []);
+    } else if (key in edit.d) {
+      was.push(edit.d[key]);
     }
-    was.push(cur && cur[k] !== undefined ? cur[k] : null);
-    if (k !== 'updatedAt') {
-      e.b[k] = (e.b[k] || []).concat(was);
+    was.push(cur && cur[key] !== undefined ? cur[key] : null);
+    if (key !== 'updatedAt') {
+      edit.b[key] = (edit.b[key] || []).concat(was);
     }
-    e.d[k] = data[k];
-    delete e.s[k];
-    if (e.seen) {
-      delete e.seen[k];
+    edit.d[key] = data[key];
+    delete edit.s[key];
+    if (edit.seen) {
+      delete edit.seen[key];
     }
   });
-  e.t = Date.now();
+  edit.t = Date.now();
   delete stuck[col + '/' + id];
   if (!cur) {
-    e.n = 1;
+    edit.n = 1;
   } else if (col !== 'log') {
-    e.name = col === 'items' ? keyOf(Object.assign({ id: id }, cur)) + ' ' + (cur.title || '') : cur.name;
+    edit.name = col === 'items' ? keyOf(Object.assign({ id: id }, cur)) + ' ' + (cur.title || '') : cur.name;
   }
-  m[id] = e;
-  writeUnsaved(l);
+  inCollection[id] = edit;
+  writeUnsaved(stored);
 }
-/* the database was just read: what it has now is what both sides start from next time */
-function readNow(col, id, cur, ks) {
-  var l = readUnsaved();
-  var e = (l[col] || {})[id];
-  if (!e) {
+// the database was just read: what it has now is what both sides start from next time
+function readNow(col, id, cur, fields) {
+  var stored = readUnsaved();
+  var edit = (stored[col] || {})[id];
+  if (!edit) {
     return;
   }
-  ks.forEach(function (k) {
-    if (k in e.d && !isSame(cur[k], e.d[k]) && !isSame((e.b[k] || [])[0], cur[k])) {
-      e.b[k] = [cur[k] === undefined ? null : cur[k]].concat(e.b[k] || []);
+  fields.forEach(function (field) {
+    if (field in edit.d && !isSame(cur[field], edit.d[field]) && !isSame((edit.b[field] || [])[0], cur[field])) {
+      edit.b[field] = [cur[field] === undefined ? null : cur[field]].concat(edit.b[field] || []);
     }
   });
-  writeUnsaved(l);
+  writeUnsaved(stored);
 }
 function markSaved(col, id, data, upto) {
-  var l = readUnsaved();
-  var e = (l[col] || {})[id];
+  var stored = readUnsaved();
+  var edit = (stored[col] || {})[id];
   var due = [];
-  if (!e) {
+  if (!edit) {
     return;
   }
-  var ids = coveredEntryIds(e, upto);
-  Object.keys(data).forEach(function (k) {
-    if (k in e.d && isSame(e.d[k], data[k])) {
-      e.s[k] = Date.now();
+  var ids = coveredEntryIds(edit, upto);
+  Object.keys(data).forEach(function (key) {
+    if (key in edit.d && isSame(edit.d[key], data[key])) {
+      edit.s[key] = Date.now();
     }
-    settleLogEntry(e, k, true, ids, due);
+    settleLogEntry(edit, key, true, ids, due);
   });
-  if (e.n) {
-    e.s['*'] = Date.now();
+  if (edit.n) {
+    edit.s['*'] = Date.now();
   }
-  writeUnsaved(l);
+  writeUnsaved(stored);
   sendLogEntries(due);
 }
-/* refused: the change stays here and may still be saved after a reload, so its words for the log stay too, marked: they are not said when another change takes its place */
-/* what still waits from an earlier visit has no answer to come */
+// refused: the change stays here and may still be saved after a reload, so its words for the log stay too, marked: they
+// are not said when another change takes its place
+// what still waits from an earlier visit has no answer to come
 function countUnanswered() {
-  var l = readUnsaved();
-  var n = 0;
-  ['items', 'releases', 'projects'].forEach(function (c) {
-    Object.keys(l[c] || {}).forEach(function (id) {
-      (l[c][id].log || []).forEach(function (h) {
-        h.no = 1;
-        n++;
+  var stored = readUnsaved();
+  var count = 0;
+  ['items', 'releases', 'projects'].forEach(function (col) {
+    Object.keys(stored[col] || {}).forEach(function (id) {
+      (stored[col][id].log || []).forEach(function (held) {
+        held.no = 1;
+        count++;
       });
     });
   });
-  if (n) {
-    writeUnsaved(l);
+  if (count) {
+    writeUnsaved(stored);
   }
 }
 function markRefused(col, id, data, upto) {
-  var l = readUnsaved();
-  var e = (l[col] || {})[id];
-  if (!e || !e.log) {
+  var stored = readUnsaved();
+  var edit = (stored[col] || {})[id];
+  if (!edit || !edit.log) {
     return;
   }
-  var ids = coveredEntryIds(e, upto);
-  e.log.forEach(function (h) {
+  var ids = coveredEntryIds(edit, upto);
+  edit.log.forEach(function (held) {
     if (
-      (!ids || ids.indexOf(h.ev.id) >= 0) &&
-      Object.keys(data).some(function (k) {
-        return k in h.parts;
+      (!ids || ids.indexOf(held.ev.id) >= 0) &&
+      Object.keys(data).some(function (key) {
+        return key in held.parts;
       })
     ) {
-      h.no = 1;
+      held.no = 1;
     }
   });
-  writeUnsaved(l);
+  writeUnsaved(stored);
 }
 function forgetEdits(col, id) {
-  var l = readUnsaved();
-  if (l[col]) {
-    delete l[col][id];
+  var stored = readUnsaved();
+  if (stored[col]) {
+    delete stored[col][id];
   }
-  if (col === 'items' && l.deleted) {
-    delete l.deleted[id];
+  if (col === 'items' && stored.deleted) {
+    delete stored.deleted[id];
   }
-  if (col === 'releases' && l.deletedRel) {
-    delete l.deletedRel[id];
+  if (col === 'releases' && stored.deletedRel) {
+    delete stored.deletedRel[id];
   }
-  writeUnsaved(l);
+  writeUnsaved(stored);
 }
-/* a deletion hides the document at once; what still waits for it stays until the deletion is seen in the database, so a deletion that fails loses nothing */
+// a deletion hides the document at once; what still waits for it stays until the deletion is seen in the database, so a
+// deletion that fails loses nothing
 function markReleaseDeleted(id) {
-  var l = readUnsaved();
-  l.deletedRel = l.deletedRel || {};
-  l.deletedRel[id] = nowIso();
-  writeUnsaved(l);
+  var stored = readUnsaved();
+  stored.deletedRel = stored.deletedRel || {};
+  stored.deletedRel[id] = nowIso();
+  writeUnsaved(stored);
 }
 function markDeleted(id) {
-  var l = readUnsaved();
-  l.deleted = l.deleted || {};
-  l.deleted[id] = nowIso();
-  writeUnsaved(l);
+  var stored = readUnsaved();
+  stored.deleted = stored.deleted || {};
+  stored.deleted[id] = nowIso();
+  writeUnsaved(stored);
 }
 function isDeleting(col, id) {
-  var l = readUnsaved();
-  var marks = { items: l.deleted, releases: l.deletedRel }[col];
+  var stored = readUnsaved();
+  var marks = { items: stored.deleted, releases: stored.deletedRel }[col];
   return !!(marks || {})[id];
 }
 function unmarkDeleted(col, id) {
-  var l = readUnsaved();
-  var m = col === 'items' ? l.deleted : l.deletedRel;
-  if (m) {
-    delete m[id];
+  var stored = readUnsaved();
+  var marks = col === 'items' ? stored.deleted : stored.deletedRel;
+  if (marks) {
+    delete marks[id];
   }
-  writeUnsaved(l);
+  writeUnsaved(stored);
 }
-/* a text or list that waited for a document somebody else deleted: put aside, shown to the person, written if the document comes back */
-function unsentTexts(e) {
-  return Object.keys(e.d).filter(function (k) {
-    return canMerge(k, e.d[k]) && !e.s[k] && String(e.d[k]).length;
+// a text or list that waited for a document somebody else deleted: put aside, shown to the person, written if the
+// document comes back
+function unsentTexts(edit) {
+  return Object.keys(edit.d).filter(function (key) {
+    return canMerge(key, edit.d[key]) && !edit.s[key] && String(edit.d[key]).length;
   });
 }
-/* only those wait for the document, an answer with its name and time: an old status would come back with it, and nobody was told */
-function keptTextOf(e, due) {
-  var keep = unsentTexts(e);
+// only those wait for the document, an answer with its name and time: an old status would come back with it, and nobody
+// was told
+function keptTextOf(edit, due) {
+  var keep = unsentTexts(edit);
   if (keep.indexOf('answer') >= 0) {
     keep.push('answeredBy', 'answeredAt');
   }
-  var n = { t: e.t, name: e.name || e.d.title || e.d.name, d: {}, b: {}, s: {} };
-  Object.keys(e.d).forEach(function (k) {
-    if (keep.indexOf(k) < 0) {
-      settleLogEntry(e, k, !!e.s[k], undefined, due);
+  var count = { t: edit.t, name: edit.name || edit.d.title || edit.d.name, d: {}, b: {}, s: {} };
+  Object.keys(edit.d).forEach(function (key) {
+    if (keep.indexOf(key) < 0) {
+      settleLogEntry(edit, key, !!edit.s[key], undefined, due);
     } else {
-      n.d[k] = e.d[k];
-      n.b[k] = e.b[k];
+      count.d[key] = edit.d[key];
+      count.b[key] = edit.b[key];
     }
   });
-  if (e.log) {
-    n.log = e.log;
+  if (edit.log) {
+    count.log = edit.log;
   }
-  return n;
+  return count;
 }
 function logName(id) {
-  var e = logs.concat(liveDocs.log || []).filter(function (x) {
-    return x.itemId === id && (x.key || x.title);
+  var edit = logs.concat(liveDocs.log || []).filter(function (entry) {
+    return entry.itemId === id && (entry.key || entry.title);
   })[0];
-  return e ? ((e.key || '') + ' ' + (e.title || '')).trim() : '';
+  return edit ? ((edit.key || '') + ' ' + (edit.title || '')).trim() : '';
 }
-/* a kept value as the person reads it */
+// a kept value as the person reads it
 function keptValueText(field, value) {
   if (!Array.isArray(value)) {
     return String(value);
   }
   if (field === 'files') {
     return value
-      .map(function (x) {
-        return x.name;
+      .map(function (other) {
+        return other.name;
       })
       .join(', ');
   }
   return field === 'blockedBy' ? joinKeys(blockDocs(value)) : value.join(', ');
 }
 function keptTextList() {
-  var a = readUnsaved().aside || {};
-  return Object.keys(a).map(function (p) {
-    var e = a[p];
+  var stored = readUnsaved().aside || {};
+  return Object.keys(stored).map(function (key) {
+    var edit = stored[key];
     return {
-      key: p,
-      title: e.name || e.d.title || e.d.name || logName(p.slice(p.indexOf('/') + 1)) || T('aside.unnamed'),
-      at: e.t,
-      texts: unsentTexts(e).map(function (k) {
-        var v = e.d[k];
-        return [LOGGED_FIELDS[k] ? LOGGED_FIELDS[k][0] : k, keptValueText(k, v)];
+      key: key,
+      title: edit.name || edit.d.title || edit.d.name || logName(key.slice(key.indexOf('/') + 1)) || T('aside.unnamed'),
+      at: edit.t,
+      texts: unsentTexts(edit).map(function (field) {
+        var value = edit.d[field];
+        return [LOGGED_FIELDS[field] ? LOGGED_FIELDS[field][0] : field, keptValueText(field, value)];
       }),
     };
   });
 }
-var keptTextAsked = {}; /* the person is being asked whether to delete it: it stays where it is until the answer */
+// the person is being asked whether to delete it: it stays where it is until the answer
+var keptTextAsked = {};
 function keptTextDrop(key) {
-  var l = readUnsaved();
-  if (l.aside) {
-    delete l.aside[key];
+  var stored = readUnsaved();
+  if (stored.aside) {
+    delete stored.aside[key];
   }
-  writeUnsaved(l);
+  writeUnsaved(stored);
 }
-function withUnsavedEdits(col) {
-  var map = {};
-  var all = readUnsaved();
-  var dead = all.deleted || {};
-  var l = all[col] || {};
-  var fresh = !!isConfirmed[col];
-  var changed = false;
-  var t = Date.now();
-  var due = [];
-  /* a deletion that is still not in the database after a minute did not get there: show the document again */
-  function over(at) {
-    return fresh && t - Date.parse(at) > 60000;
+// a deletion that is still not in the database after a minute did not get there: show the document again
+function isLostDeletion(pass, at) {
+  return pass.fresh && pass.now - Date.parse(at) > 60000;
+}
+// texts that were kept for a document that is back are put into it again
+function restoreKeptTexts(pass) {
+  var kept = pass.all.aside;
+  if (!pass.fresh || !kept) {
+    return;
   }
-  var off = { items: dead, releases: all.deletedRel }[col] || {};
-  docsToShow(col).forEach(function (d) {
-    map[d.id] = Object.assign({}, d);
+  Object.keys(kept).forEach(function (key) {
+    var id = key.slice(pass.col.length + 1);
+    if (key.indexOf(pass.col + '/') === 0 && pass.docs[id] && !pass.edits[id] && !keptTextAsked[key]) {
+      pass.edits[id] = kept[key];
+      delete kept[key];
+      delete stuck[key];
+      pass.changed = true;
+    }
   });
-  if (fresh && all.aside) {
-    Object.keys(all.aside).forEach(function (p) {
-      var id = p.slice(col.length + 1);
-      if (p.indexOf(col + '/') === 0 && map[id] && !l[id] && !keptTextAsked[p]) {
-        l[id] = all.aside[p];
-        delete all.aside[p];
-        delete stuck[p];
-        changed = true;
-      }
-    });
+}
+// the edit of a document that is not among the answers: a new document, a deleted one, or one not read yet
+function applyToMissing(pass, id) {
+  var edit = pass.edits[id];
+  if (pass.fresh && pass.off[id]) {
+    // this person's own deletion shows before it is confirmed, and can still fail
+    if (!livePending[pass.col] || isLostDeletion(pass, pass.off[id])) {
+      delete pass.edits[id];
+      pass.changed = true;
+    }
+  } else if (edit.n && !edit.in && !(pass.fresh && edit.s['*'] && pass.now - edit.s['*'] > ACK_MS)) {
+    pass.docs[id] = Object.assign({ id: id }, edit.d);
+  } else if (pass.fresh) {
+    if (unsentTexts(edit).length) {
+      var key = pass.col + '/' + id;
+      pass.all.aside = pass.all.aside || {};
+      pass.all.aside[key] = joinKeptTexts(pass.all.aside[key], keptTextOf(edit, pass.due));
+    }
+    delete pass.edits[id];
+    pass.changed = true;
   }
-  Object.keys(l).forEach(function (id) {
-    var e = l[id];
-    var cur = map[id];
-    /* a new version with the name of one this person deleted: the change was meant for the old one */
-    if (cur && col === 'releases' && off[id] && String(cur.createdAt || '') > String(off[id])) {
-      delete l[id];
-      changed = true;
-      return;
-    }
-    if (cur && fresh && !livePending[col] && e.n && !e.in) {
-      e.in = 1;
-      changed = true;
-    } /* the new document was there: when it is missing later, somebody deleted it */
-    if (!cur) {
-      if (fresh && off[id]) {
-        if (!livePending[col] || over(off[id])) {
-          delete l[id];
-          changed = true;
-        }
-      } /* this person's own deletion shows before it is confirmed, and can still fail */
-      else if (e.n && !e.in && !(fresh && e.s['*'] && t - e.s['*'] > ACK_MS)) {
-        map[id] = Object.assign({ id: id }, e.d);
-      } else if (fresh) {
-        if (unsentTexts(e).length) {
-          all.aside = all.aside || {};
-          all.aside[col + '/' + id] = joinKeptTexts(all.aside[col + '/' + id], keptTextOf(e, due));
-        }
-        delete l[id];
-        changed = true;
-      }
-      return;
-    }
-    var shown = false;
-    Object.keys(e.d).forEach(function (k) {
-      if (k === 'updatedAt') {
-        return;
-      }
-      var discard = false;
-      var lost = false;
-      var v = cur[k];
-      /* two people who both read and then both wrote: the later write took the other one's line away. A saved text or list is watched
-           for a few seconds, and a value that nobody here has seen is combined with it and sent again. Not for a document made just now: nobody could have read it before */
-      if (
-        fresh &&
-        e.s[k] &&
-        canMerge(k, e.d[k]) &&
-        t - e.s[k] < TWICE_MS &&
-        !isSame(v, e.d[k]) &&
-        !isKnownValue(e, k, v) &&
-        !isBuiltOn((e.b[k] || [])[0], e.d[k], v) &&
-        !(
-          e.n &&
-          (e.b[k] || []).every(function (x) {
-            return x === null;
-          })
-        )
-      ) {
-        delete e.s[k];
-        if (e.seen) {
-          delete e.seen[k];
-        }
-        e.t = 0;
-        changed = true;
-        scheduleFlush('two at once');
-      }
-      if (fresh) {
-        if (isSame(v, e.d[k])) {
-          discard = e.s[k]
-            ? !(canMerge(k, e.d[k]) && t - e.s[k] < TWICE_MS)
-            : !(livePending[col] || busyDocs[col + '/' + id]);
-          if (!discard && e.s[k] && !(e.seen || {})[k]) {
-            (e.seen = e.seen || {})[k] = 1;
-            changed = true;
-          }
-        } /* this page's own write shows before it is confirmed, and can still fail */
-        else if (e.s[k] && (t - e.s[k] > ACK_MS || !isKnownValue(e, k, v) || (e.seen || {})[k])) {
-          discard = true;
-        } /* it was saved, and later someone changed it again, or took it back */
-        else if (isKnownValue(e, k, v)) {
-          if (!isSame(e.b[k][0], v)) {
-            e.b[k].unshift(v);
-            changed = true;
-          }
-        } else if (!e.s[k] && canMerge(k, e.d[k])) {
-          var m = mergeField(e, k, v);
-          e.b[k] = [v === undefined ? null : v, e.d[k]];
-          e.d[k] = m;
-          changed = true;
-        } else if (!e.s[k] && !busyDocs[col + '/' + id]) {
-          discard = lost = true;
-          logStep('not kept: ' + col + ' ' + id + '.' + k + ' was changed by someone else');
-          if (LOGGED_FIELDS[k]) {
-            toast(T('msg.not_kept', { field: LOGGED_FIELDS[k][0], name: cur.title || cur.name }), 9000);
-          }
-        }
-      }
-      if (discard) {
-        settleLogEntry(e, k, !lost, undefined, due);
-        delete e.d[k];
-        delete e.b[k];
-        delete e.s[k];
-        changed = true;
-        return;
-      }
-      cur[k] = e.d[k];
-      shown = true;
+}
+// two people who both read and then both wrote: the later write took the other one's line away. A saved text or list is
+// watched for a few seconds, and a value that nobody here has seen is combined with it and sent again. Not for a document
+// made just now: nobody could have read it before
+function wasWrittenOver(pass, edit, field, there) {
+  var isNew =
+    edit.n &&
+    (edit.b[field] || []).every(function (before) {
+      return before === null;
     });
-    if (
-      !Object.keys(e.d).some(function (k) {
-        return k !== 'updatedAt';
-      })
-    ) {
-      delete l[id];
-      changed = true;
-    } else if (shown && String(e.d.updatedAt || '') > String(cur.updatedAt || '')) {
-      cur.updatedAt = e.d.updatedAt;
+  return (
+    pass.fresh &&
+    edit.s[field] &&
+    canMerge(field, edit.d[field]) &&
+    pass.now - edit.s[field] < TWICE_MS &&
+    !isSame(there, edit.d[field]) &&
+    !isKnownValue(edit, field, there) &&
+    !isBuiltOn((edit.b[field] || [])[0], edit.d[field], there) &&
+    !isNew
+  );
+}
+// compares one unsaved field with what the database answered; 'discard' when the edit of it is over, 'lost' when it is
+// over without having been kept, '' when it stays
+function settleField(pass, id, field, current) {
+  var edit = pass.edits[id];
+  var there = current[field];
+  var key = pass.col + '/' + id;
+  if (isSame(there, edit.d[field])) {
+    var discard = edit.s[field]
+      ? !(canMerge(field, edit.d[field]) && pass.now - edit.s[field] < TWICE_MS)
+      : !(livePending[pass.col] || busyDocs[key]);
+    if (!discard && edit.s[field] && !(edit.seen || {})[field]) {
+      (edit.seen = edit.seen || {})[field] = 1;
+      pass.changed = true;
     }
+    return discard ? 'discard' : '';
+  }
+  // this page's own write shows before it is confirmed, and can still fail
+  var answered = pass.now - edit.s[field] > ACK_MS || !isKnownValue(edit, field, there) || (edit.seen || {})[field];
+  if (edit.s[field] && answered) {
+    return 'discard';
+  }
+  // it was saved, and later someone changed it again, or took it back
+  if (isKnownValue(edit, field, there)) {
+    if (!isSame(edit.b[field][0], there)) {
+      edit.b[field].unshift(there);
+      pass.changed = true;
+    }
+  } else if (!edit.s[field] && canMerge(field, edit.d[field])) {
+    var merged = mergeField(edit, field, there);
+    edit.b[field] = [there === undefined ? null : there, edit.d[field]];
+    edit.d[field] = merged;
+    pass.changed = true;
+  } else if (!edit.s[field] && !busyDocs[key]) {
+    logStep('not kept: ' + pass.col + ' ' + id + '.' + field + ' was changed by someone else');
+    if (LOGGED_FIELDS[field]) {
+      toast(T('msg.not_kept', { field: LOGGED_FIELDS[field][0], name: current.title || current.name }), 9000);
+    }
+    return 'lost';
+  }
+  return '';
+}
+// true when the document shows the unsaved value of this field
+function applyField(pass, id, field, current) {
+  var edit = pass.edits[id];
+  if (wasWrittenOver(pass, edit, field, current[field])) {
+    delete edit.s[field];
+    if (edit.seen) {
+      delete edit.seen[field];
+    }
+    edit.t = 0;
+    pass.changed = true;
+    scheduleFlush('two at once');
+  }
+  var outcome = pass.fresh ? settleField(pass, id, field, current) : '';
+  if (outcome) {
+    settleLogEntry(edit, field, outcome !== 'lost', undefined, pass.due);
+    delete edit.d[field];
+    delete edit.b[field];
+    delete edit.s[field];
+    pass.changed = true;
+    return false;
+  }
+  current[field] = edit.d[field];
+  return true;
+}
+// puts the unsaved fields of one document on top of the answer
+function applyToDocument(pass, id) {
+  var edit = pass.edits[id];
+  var current = pass.docs[id];
+  // a new version with the name of one this person deleted: the change was meant for the old one
+  if (current && pass.col === 'releases' && pass.off[id] && String(current.createdAt || '') > String(pass.off[id])) {
+    delete pass.edits[id];
+    pass.changed = true;
+    return;
+  }
+  // the new document was there: when it is missing later, somebody deleted it
+  if (current && pass.fresh && !livePending[pass.col] && edit.n && !edit.in) {
+    edit.in = 1;
+    pass.changed = true;
+  }
+  if (!current) {
+    applyToMissing(pass, id);
+    return;
+  }
+  var shown = false;
+  Object.keys(edit.d).forEach(function (field) {
+    if (field !== 'updatedAt' && applyField(pass, id, field, current)) {
+      shown = true;
+    }
+  });
+  var left = Object.keys(edit.d).some(function (field) {
+    return field !== 'updatedAt';
+  });
+  if (!left) {
+    delete pass.edits[id];
+    pass.changed = true;
+  } else if (shown && String(edit.d.updatedAt || '') > String(current.updatedAt || '')) {
+    current.updatedAt = edit.d.updatedAt;
+  }
+}
+// a task that this person deleted is not shown, until the database has the deletion or it is lost
+function hideDeletedTasks(pass, deleted) {
+  Object.keys(deleted).forEach(function (id) {
+    var gone = pass.fresh && !livePending[pass.col] && !pass.docs[id];
+    if (gone || isLostDeletion(pass, deleted[id])) {
+      delete deleted[id];
+      pass.changed = true;
+    } else {
+      delete pass.docs[id];
+    }
+  });
+}
+function hideDeletedReleases(pass, deleted) {
+  Object.keys(deleted).forEach(function (id) {
+    var current = pass.docs[id];
+    var madeAgain = current && String(current.createdAt || '') > String(deleted[id] || '');
+    var gone = pass.fresh && !livePending[pass.col] && !current;
+    if (gone || isLostDeletion(pass, deleted[id]) || madeAgain) {
+      delete deleted[id];
+      pass.changed = true;
+    } else {
+      delete pass.docs[id];
+    }
+  });
+}
+// the documents of a collection as the person has them: the last answer with the unsaved edits on top. What an answer
+// settles is dropped from the unsaved edits on the way
+function withUnsavedEdits(col) {
+  var all = readUnsaved();
+  var deleted = all.deleted || {};
+  var pass = {
+    col: col,
+    all: all,
+    docs: {},
+    edits: all[col] || {},
+    fresh: !!isConfirmed[col],
+    now: Date.now(),
+    off: { items: deleted, releases: all.deletedRel }[col] || {},
+    due: [],
+    changed: false,
+  };
+  docsToShow(col).forEach(function (doc) {
+    pass.docs[doc.id] = Object.assign({}, doc);
+  });
+  restoreKeptTexts(pass);
+  Object.keys(pass.edits).forEach(function (id) {
+    applyToDocument(pass, id);
   });
   if (col === 'items') {
-    Object.keys(dead).forEach(function (id) {
-      if ((fresh && !livePending[col] && !map[id]) || over(dead[id])) {
-        delete dead[id];
-        changed = true;
-      } else {
-        delete map[id];
-      }
-    });
+    hideDeletedTasks(pass, deleted);
   }
-  var deadR = all.deletedRel || {};
+  var deletedReleases = all.deletedRel || {};
   if (col === 'releases') {
-    Object.keys(deadR).forEach(function (id) {
-      var cur = map[id];
-      if (
-        (fresh && !livePending[col] && !cur) ||
-        over(deadR[id]) ||
-        (cur && String(cur.createdAt || '') > String(deadR[id] || ''))
-      ) {
-        delete deadR[id];
-        changed = true;
-      } else {
-        delete map[id];
-      }
-    });
+    hideDeletedReleases(pass, deletedReleases);
   }
-  if (changed) {
-    all[col] = l;
-    all.deleted = dead;
-    all.deletedRel = deadR;
+  if (pass.changed) {
+    all[col] = pass.edits;
+    all.deleted = deleted;
+    all.deletedRel = deletedReleases;
     writeUnsaved(all);
   }
-  sendLogEntries(due);
-  return Object.keys(map).map(function (k) {
-    return map[k];
+  sendLogEntries(pass.due);
+  return Object.keys(pass.docs).map(function (id) {
+    return pass.docs[id];
   });
 }
-/* edits left behind by the previous version of this page (whole documents in <storagePrefix>_local2) become field edits once, then the old key goes away */
+// edits left behind by the previous version of this page (whole documents in <storagePrefix>_local2) become field edits
+// once, then the old key goes away
 function migrateLocal() {
   var raw = readSetting('local2', null);
   if (!raw || !isConfirmed.items || !isConfirmed.releases || !isConfirmed.log) {
     return;
   }
-  var o = {};
-  var n = 0;
+  var merged = {};
+  var count = 0;
   try {
-    o = JSON.parse(raw) || {};
-  } catch (e) {}
+    merged = JSON.parse(raw) || {};
+  } catch (error) {}
   ['items', 'releases'].forEach(function (col) {
     var base = {};
-    (liveDocs[col] || []).forEach(function (d) {
-      base[d.id] = d;
+    (liveDocs[col] || []).forEach(function (doc) {
+      base[doc.id] = doc;
     });
-    Object.keys(o[col] || {}).forEach(function (id) {
-      var mine = o[col][id];
+    Object.keys(merged[col] || {}).forEach(function (id) {
+      var mine = merged[col][id];
       var cur = base[id];
       if (
         !cur ||
@@ -460,30 +512,30 @@ function migrateLocal() {
       ) {
         return;
       }
-      var d = {};
-      Object.keys(mine).forEach(function (k) {
-        if (k !== 'id' && k.charAt(0) !== '_' && !isSame(mine[k], cur[k])) {
-          d[k] = mine[k];
+      var doc = {};
+      Object.keys(mine).forEach(function (key) {
+        if (key !== 'id' && key.charAt(0) !== '_' && !isSame(mine[key], cur[key])) {
+          doc[key] = mine[key];
         }
       });
-      if (Object.keys(d).length) {
-        rememberEdit(col, id, d, cur);
-        n++;
+      if (Object.keys(doc).length) {
+        rememberEdit(col, id, doc, cur);
+        count++;
       }
     });
   });
   var have = {};
-  (liveDocs.log || []).forEach(function (d) {
-    have[d.id] = 1;
+  (liveDocs.log || []).forEach(function (doc) {
+    have[doc.id] = 1;
   });
-  Object.keys(o.log || {}).forEach(function (id) {
+  Object.keys(merged.log || {}).forEach(function (id) {
     if (!have[id]) {
-      rememberEdit('log', id, withoutViewFields(o.log[id]), null);
-      n++;
+      rememberEdit('log', id, withoutViewFields(merged.log[id]), null);
+      count++;
     }
   });
   try {
     localStorage.removeItem(CONFIG.storagePrefix + '_local2');
-  } catch (e) {}
-  logStep('local copy moved to field level (' + n + ' unsaved)');
+  } catch (error) {}
+  logStep('local copy moved to field level (' + count + ' unsaved)');
 }

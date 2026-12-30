@@ -1,113 +1,135 @@
-/* image viewer (lightbox): modal dialog over everything, Escape / close button / click outside the image close it,
-     arrow keys and buttons move between the card's images, focus returns to the tile that opened it */
+// image viewer (lightbox): modal dialog over everything, Escape / close button / click outside the image close it,
+// arrow keys and buttons move between the card's images, focus returns to the tile that opened it
 var viewerState = null;
+// the elements of the viewer, not yet on the page
+function viewerDialog() {
+  var back = el('div', 'lb-back');
+  back.id = 'lb-back';
+  var dialog = el('div', 'lb-dlg');
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  var close = el('button', 'lb-x', '✕');
+  close.setAttribute('aria-label', T('viewer.close'));
+  close.title = T('viewer.close_tip');
+  onClick(close, function () {
+    closeViewer();
+  });
+  var figure = el('figure', 'lb-fig');
+  var image = document.createElement('img');
+  image.className = 'lb-img';
+  var caption = el('figcaption', 'lb-cap');
+  figure.appendChild(image);
+  figure.appendChild(caption);
+  var bar = el('div', 'lb-bar');
+  var prev = el('button', 'lb-nav lb-prev', T('viewer.prev'));
+  var count = el('span', 'lb-cnt');
+  var next = el('button', 'lb-nav lb-next', T('viewer.next'));
+  var download = el('button', 'lb-dl', T('viewer.download'));
+  [prev, next, download].forEach(function (button) {
+    button.type = 'button';
+  });
+  onClick(prev, function () {
+    showImage(viewerState.i - 1);
+  });
+  onClick(next, function () {
+    showImage(viewerState.i + 1);
+  });
+  onClick(download, function () {
+    downloadFile(viewerState.imgs[viewerState.i]);
+  });
+  bar.appendChild(prev);
+  bar.appendChild(count);
+  bar.appendChild(next);
+  bar.appendChild(download);
+  dialog.appendChild(close);
+  dialog.appendChild(figure);
+  dialog.appendChild(bar);
+  back.appendChild(dialog);
+  return {
+    back: back,
+    dialog: dialog,
+    figure: figure,
+    image: image,
+    caption: caption,
+    prev: prev,
+    next: next,
+    count: count,
+    close: close,
+  };
+}
+// shows the image with this number; past an end it goes on at the other one
+function showImage(number) {
+  var parts = viewerState.parts;
+  var total = viewerState.imgs.length;
+  var index = ((number % total) + total) % total;
+  viewerState.i = index;
+  var file = viewerState.imgs[index];
+  var title = fileTitle(file) || T('viewer.image');
+  parts.image.onerror = function () {
+    parts.caption.textContent = T('viewer.failed', { title: title });
+    blobProbed[file.id] || mediaFailed(document.createElement('i'), file, 'image');
+  };
+  parts.image.src = blobUrl(file.id);
+  parts.image.alt = title;
+  parts.caption.textContent = title;
+  parts.dialog.setAttribute('aria-label', title);
+  parts.count.textContent = total > 1 ? T('viewer.count', { i: index + 1, n: total }) : '';
+  parts.prev.hidden = parts.next.hidden = parts.count.hidden = total < 2;
+}
+// a click that starts and ends beside the image closes the viewer
+function closeOnOutsideClick(parts) {
+  var down = false;
+  function outside(target) {
+    return target === parts.back || target === parts.dialog || target === parts.figure;
+  }
+  parts.back.addEventListener('pointerdown', function (event) {
+    down = outside(event.target);
+  });
+  onClick(parts.back, function (event) {
+    if (down && outside(event.target)) {
+      closeViewer();
+    }
+    down = false;
+  });
+}
 function openViewer(imgs, idx, opener) {
   if (!imgs.length) {
     return;
   }
   closeViewer(true);
-  var back = el('div', 'lb-back');
-  back.id = 'lb-back';
-  var dlg = el('div', 'lb-dlg');
-  dlg.setAttribute('role', 'dialog');
-  dlg.setAttribute('aria-modal', 'true');
-  var x = el('button', 'lb-x', '✕');
-  x.setAttribute('aria-label', T('viewer.close'));
-  x.title = T('viewer.close_tip');
-  onClick(x, function () {
-    closeViewer();
-  });
-  var fig = el('figure', 'lb-fig');
-  var im = document.createElement('img');
-  im.className = 'lb-img';
-  var cap = el('figcaption', 'lb-cap');
-  fig.appendChild(im);
-  fig.appendChild(cap);
-  var bar = el('div', 'lb-bar');
-  var prev = el('button', 'lb-nav lb-prev', T('viewer.prev'));
-  var cnt = el('span', 'lb-cnt');
-  var next = el('button', 'lb-nav lb-next', T('viewer.next'));
-  var dl = el('button', 'lb-dl', T('viewer.download'));
-  [prev, next, dl].forEach(function (b) {
-    b.type = 'button';
-  });
-  onClick(prev, function () {
-    show(viewerState.i - 1);
-  });
-  onClick(next, function () {
-    show(viewerState.i + 1);
-  });
-  onClick(dl, function () {
-    downloadFile(viewerState.imgs[viewerState.i]);
-  });
-  bar.appendChild(prev);
-  bar.appendChild(cnt);
-  bar.appendChild(next);
-  bar.appendChild(dl);
-  dlg.appendChild(x);
-  dlg.appendChild(fig);
-  dlg.appendChild(bar);
-  back.appendChild(dlg);
-  var down = false;
-  var outside = function (t) {
-    return t === back || t === dlg || t === fig;
-  };
-  back.addEventListener('pointerdown', function (e) {
-    down = outside(e.target);
-  });
-  onClick(back, function (e) {
-    if (down && outside(e.target)) {
-      closeViewer();
-    }
-    down = false;
-  });
+  var parts = viewerDialog();
+  closeOnOutsideClick(parts);
   var inert = [];
-  Array.prototype.forEach.call(document.body.children, function (n) {
-    if (n !== back && n.id !== 'toast' && !n.inert) {
-      n.inert = true;
-      inert.push(n);
+  Array.prototype.forEach.call(document.body.children, function (node) {
+    if (node !== parts.back && node.id !== 'toast' && !node.inert) {
+      node.inert = true;
+      inert.push(node);
     }
   });
-  function show(i) {
-    var n = viewerState.imgs.length;
-    i = ((i % n) + n) % n;
-    viewerState.i = i;
-    var f = viewerState.imgs[i];
-    var t = fileTitle(f) || T('viewer.image');
-    im.onerror = function () {
-      cap.textContent = T('viewer.failed', { title: t });
-      blobProbed[f.id] || mediaFailed(document.createElement('i'), f, 'image');
-    };
-    im.src = blobUrl(f.id);
-    im.alt = t;
-    cap.textContent = t;
-    dlg.setAttribute('aria-label', t);
-    cnt.textContent = n > 1 ? T('viewer.count', { i: i + 1, n: n }) : '';
-    prev.hidden = next.hidden = cnt.hidden = n < 2;
-  }
   viewerState = {
     imgs: imgs,
     i: idx < 0 ? 0 : idx,
     fid: opener && opener.dataset ? opener.dataset.fid : '',
     opener: opener,
     inert: inert,
-    back: back,
-    show: show,
+    back: parts.back,
+    parts: parts,
+    show: showImage,
   };
-  document.body.appendChild(back);
+  document.body.appendChild(parts.back);
   document.body.classList.add('fl-lock');
-  show(viewerState.i);
-  x.focus({ preventScroll: true });
+  showImage(viewerState.i);
+  parts.close.focus({ preventScroll: true });
 }
 function closeViewer(silent) {
-  var s = viewerState;
-  if (!s) {
+  var state = viewerState;
+  if (!state) {
     return;
   }
   viewerState = null;
-  s.back.remove();
-  s.inert.forEach(function (n) {
-    n.inert = false;
+  state.back.remove();
+  state.inert.forEach(function (node) {
+    node.inert = false;
   });
   if (!$('fl-back')) {
     document.body.classList.remove('fl-lock');
@@ -115,38 +137,38 @@ function closeViewer(silent) {
   if (silent) {
     return;
   }
-  var o = s.opener;
-  if (!o || !document.contains(o)) {
-    o =
-      document.querySelector('#fl-back .fimg[data-fid="' + s.fid + '"]') ||
-      document.querySelector('#items .fimg[data-fid="' + s.fid + '"]');
+  var opener = state.opener;
+  if (!opener || !document.contains(opener)) {
+    opener =
+      document.querySelector('#fl-back .fimg[data-fid="' + state.fid + '"]') ||
+      document.querySelector('#items .fimg[data-fid="' + state.fid + '"]');
   }
-  if (o) {
-    o.focus({ preventScroll: true });
+  if (opener) {
+    opener.focus({ preventScroll: true });
   }
 }
 window.addEventListener(
   'keydown',
-  function (e) {
+  function (event) {
     if (!viewerState) {
       return;
     }
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
       closeViewer();
       return;
     }
-    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && viewerState.imgs.length > 1) {
-      e.preventDefault();
-      e.stopPropagation();
-      viewerState.show(viewerState.i + (e.key.slice(5).toLowerCase() === (RTL ? 'left' : 'right') ? 1 : -1));
+    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && viewerState.imgs.length > 1) {
+      event.preventDefault();
+      event.stopPropagation();
+      viewerState.show(viewerState.i + (event.key.slice(5).toLowerCase() === (RTL ? 'left' : 'right') ? 1 : -1));
     }
   },
   true,
 );
 function uploadButton(label, onFiles) {
-  var w = el('span', 'btn upl', label);
+  var wrapper = el('span', 'btn upl', label);
   var inp = document.createElement('input');
   inp.type = 'file';
   inp.setAttribute('aria-label', label);
@@ -156,14 +178,14 @@ function uploadButton(label, onFiles) {
     if (!inp.files.length) {
       return;
     }
-    w.firstChild.textContent = T('files.uploading');
+    wrapper.firstChild.textContent = T('files.uploading');
     var up = await uploadAll(inp.files);
     inp.value = '';
-    w.firstChild.textContent = label;
+    wrapper.firstChild.textContent = label;
     if (up.length) {
       onFiles(up);
     }
   });
-  w.appendChild(inp);
-  return w;
+  wrapper.appendChild(inp);
+  return wrapper;
 }

@@ -26,7 +26,8 @@
   /* real time, but never earlier than what the document already carries (another writer's clock may run ahead) */
   function stampAfter(cur){var n=now(),u=cur&&cur.updatedAt?Date.parse(cur.updatedAt):NaN;return !isNaN(u)&&u>=Date.parse(n)?new Date(u+1).toISOString():n}
   function remember(col,id,data,cur){var l=lsGet(),m=l[col]=l[col]||{},e=m[id]||{d:{},b:{},s:{}};
-    Object.keys(data).forEach(function(k){if(k==='id'||k.charAt(0)==='_')return;var was=[];if(k in e.d)was.push(e.d[k]);was.push(cur&&cur[k]!==undefined?cur[k]:null);if(k!=='updatedAt')e.b[k]=(e.b[k]||[]).concat(was);e.d[k]=data[k];delete e.s[k];if(e.seen)delete e.seen[k]});
+    Object.keys(data).forEach(function(k){if(k==='id'||k.charAt(0)==='_')return;var was=[];/* a further change to what was saved a moment ago starts from the saved value */
+      if(e.s[k])e.b[k]=[e.d[k]].concat((e.seen||{})[k]?[]:e.b[k]||[]);else if(k in e.d)was.push(e.d[k]);was.push(cur&&cur[k]!==undefined?cur[k]:null);if(k!=='updatedAt')e.b[k]=(e.b[k]||[]).concat(was);e.d[k]=data[k];delete e.s[k];if(e.seen)delete e.seen[k]});
     e.t=Date.now();delete stuck[col+'/'+id];if(!cur)e.n=1;else if(col!=='log')e.name=col==='items'?keyOf(Object.assign({id:id},cur))+' '+(cur.title||''):cur.name;m[id]=e;lsSet(l)}
   function acked(col,id,data,upto){var l=lsGet(),e=(l[col]||{})[id],due=[];if(!e)return;var ids=covered(e,upto);Object.keys(data).forEach(function(k){if(k in e.d&&same(e.d[k],data[k]))e.s[k]=Date.now();settle(e,k,true,ids,due)});if(e.n)e.s['*']=Date.now();lsSet(l);tell(due)}
   /* refused: the change stays here and may still be saved after a reload, so its words for the log stay too, marked: they are not said when another change takes its place */
@@ -92,7 +93,8 @@
     /* one side was written on top of the other: it already holds the lines the other one added */
     function holds(t,put){var j='\n'+t.join('\n')+'\n',p='\n'+put.join('\n')+'\n';return put.join('').trim()!==''&&j.indexOf(p)>=0&&('\n'+B.join('\n')+'\n').indexOf(p)<0}
     if(holds(lines(theirs),x.put))return {text:theirs};if(holds(lines(mine),y.put))return {text:mine};
-    if(!(x.to<=y.from||y.to<=x.from))return {conflict:true,text:theirs+'\n\n'+mine};
+    /* both changed the same lines: their version of those lines, and mine under it */
+    if(!(x.to<=y.from||y.to<=x.from)){var f=Math.min(x.from,y.from),to=Math.max(x.to,y.to),part=function(h){return B.slice(f,h.from).concat(h.put,B.slice(h.to,to))};return {conflict:true,text:B.slice(0,f).concat(part(y),part(x),B.slice(to)).join('\n')}}
     var yFirst=y.from<x.from||(y.from===x.from&&y.to<=x.from),a=yFirst?y:x,b=yFirst?x:y;
     return {text:B.slice(0,a.from).concat(a.put,B.slice(a.to,b.from),b.put,B.slice(b.to)).join('\n')}}
   /* a refresh draws everything again, so on a big board a burst of changes from others must leave room between two of them: three times what the last one took */

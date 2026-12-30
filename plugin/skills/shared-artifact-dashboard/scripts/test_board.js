@@ -1088,6 +1088,28 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(half && r.s1 === data.items.s1.title && r.s2 && r.logs === 2, '126 a restore that stopped half way goes on when the button is pressed again, and tells each task once ' + JSON.stringify({ half, r }));
   });
 
+  // ---- found by the ninth review ----
+  t('121', {}, async p => {
+    // a text that was saved a moment ago goes on without a connection, and so does a teammate's
+    await p.until(cards); await change(p, 'e-note-s2', 'A'); await saved(p, 's2', 'note', 'A'); await sleep(800);
+    await p.run(() => window.dispatchEvent(new Event('offline'))); await failing(p, true); await change(p, 'e-note-s2', 'A\nB'); await sleep(300); await other(p, 's2', { note: 'A\nC' }, true); await failing(p, false); await p.run(() => window.dispatchEvent(new Event('online')));
+    await p.until(() => { const v = window.__m.store.items.s2.d.note; return v.includes('B') && v.includes('C'); }, [], 40000); await sleep(1000); const v = await val(p, 'items', 's2', 'note');
+    ok(v.split('\n').sort().join() === 'A,B,C', '121 a line that was saved before stays once when two people go on from it ' + JSON.stringify(v));
+  });
+  const TEN = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => 'line ' + n), five = x => TEN.map((l, i) => i === 4 ? x : l).join('\n');
+  t('121', { data: { ...data, items: { ...data.items, s2: { ...data.items.s2, note: TEN.join('\n') } } } }, async p => {
+    await p.until(cards); await change(p, 'e-note-s2', five('of A')); await saved(p, 's2', 'note', five('of A')); await sleep(1000); await other(p, 's2', { note: five('of B') }); await sleep(8000);
+    const v = await val(p, 'items', 's2', 'note'); ok(v === five('of B\nof A'), '121 two people change one line of a long text at the same moment: both versions of that line, and the rest once ' + JSON.stringify(v));
+  });
+  t('124', {}, async p => {
+    // a slow start: part of the tasks from the platform's saved copy, then this person's own change comes back before the first real answer
+    await before(p, () => { if (!localStorage.getItem('r9')) return; const use = window.claude.use; window.claude.use = async k => { const db = await use(k); if (k !== 'db' || db.__slow) return db; db.__slow = 1; const old = db.collection;
+      db.collection = c => c !== 'items' ? old(c) : { ...old(c), get: () => new Promise(() => {}), onSnapshot: f => { const m = window.__m; window.__say = meta => { const s = m.snapOf([{ id: 's1', d: m.store.items.s1.d }]); s.metadata = meta; f(s); }; setTimeout(() => window.__say({ fromCache: true }), 50); return () => {}; } }; return db; }; });
+    await p.until(cards); const n = await p.run(() => document.querySelectorAll('#items .card.item').length); await sleep(3600); await p.run(() => localStorage.setItem('r9', '1')); await again(p); await p.until(() => window.__say); await sleep(500);
+    const a = await p.run(() => document.querySelectorAll('#items .card.item').length); await p.run(() => window.__say({ fromCache: false, hasPendingWrites: true })); await sleep(800); const b = await p.run(() => document.querySelectorAll('#items .card.item').length);
+    ok(n > 1 && a === n && b === n, '124 the first change after a slow start does not hide the tasks that are known from the saved copy ' + JSON.stringify([n, a, b]));
+  });
+
   queue.reverse();   // the longest waits are last in the file: start them first
   await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();

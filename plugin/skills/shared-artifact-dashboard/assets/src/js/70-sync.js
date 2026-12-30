@@ -44,7 +44,7 @@
     if(done)toast(T('alert.resent',{n:done}),4000)}
   var bkDue=null;
   function applySnap(col,s){
-    var fc=!!(s.metadata&&s.metadata.fromCache);var sn=snapN[col]=snapN[col]||{saved:0,confirmed:0,last:''};if(fc)sn.saved++;else{sn.confirmed++;sn.last=new Date().toISOString().slice(11,19)}
+    var fc=!!(s.metadata&&s.metadata.fromCache);var sn=snapN[col]=snapN[col]||{saved:0,confirmed:0,last:''};if(fc)sn.saved++;else if(liveFresh[col]||!s.metadata||!s.metadata.hasPendingWrites){sn.confirmed++;sn.last=new Date().toISOString().slice(11,19)}
     if(fc&&!s.docs.length)return; /* an unconfirmed empty answer says nothing */
     if(fc&&(liveFresh[col]||sn.confirmed))return; /* confirmed data is newer than any saved copy, also after the connection dropped */
     var first=!live[col],docs;try{docs=s.docs.map(function(d){var o=Object.assign({},d.data()||{});o.id=d.id;return o})}catch(e){step('live '+col+' could not be read: '+(e&&e.message));return}

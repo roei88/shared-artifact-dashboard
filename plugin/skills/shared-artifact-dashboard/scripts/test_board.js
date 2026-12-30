@@ -17,7 +17,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
 
 (async () => {
   const b = await launch(built, data);
-  // every test has its own browser profile and data, so they run side by side (5 at a time)
+  // every test has its own browser profile and data, so they run side by side (BOARD_PAGES at a time, 5 if it is not set)
   const queue = [], t = (...a) => queue.push(a);
   const run = async ([name, opt, fn]) => { let p; try { p = await b.open(opt); await p.run(() => { try { localStorage.setItem('test_mark', '1'); } catch (e) {} }); await fn(p); if (p.errors.length) ok(false, name + ': page error ' + p.errors[0].slice(0, 300)); } catch (e) { ok(false, name + ': ' + e.message.slice(0, 300)); } if (p) await p.close().catch(() => {}); };
 
@@ -172,15 +172,17 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     });
     ok(r.n > 0 && !r.out && !r.over && !r.side && !r.noStart, '14 at ' + width + ': nothing sticks out of a card or sits under the details link of a card, a cut title keeps its first words and its side in both directions ' + JSON.stringify(r));
   });
+  // the looks differ mostly in colour: every one at the widths where the layout breaks, one in turn at each other width
+  const looksAt = (i, key) => { const all = ['fields', 'green', 'editor']; return key ? all : [all[i % 3]]; };
   // every other size, from half a screen to a very wide one: no control leaves the screen or is cut, and the tasks start high
-  for (const [width, height] of [[1000, 700], [1024, 768], [1100, 800], [1179, 820], [1180, 820], [1280, 600], [1366, 768], [1536, 864], [2560, 1440], [3440, 1440]]) for (const look of ['fields', 'green', 'editor']) t('72', { width, height, dark: look === 'editor' }, async p => {
+  for (const [i, [width, height]] of [[1000, 700], [1024, 768], [1100, 800], [1179, 820], [1180, 820], [1280, 600], [1366, 768], [1536, 864], [2560, 1440], [3440, 1440]].entries()) for (const look of looksAt(i, width === 1179 || width === 1180)) t('72', { width, height, dark: look === 'editor' }, async p => {
     await p.until(cards); await p.click('#tt-set'); await p.click(`#set-look [data-v="${look}"]`); await p.click('#set-done'); await p.select('#flt-type', 'bug');   // with "clear" in the row too
     const r = await p.run(() => { const R = e => e.getBoundingClientRect(), all = [...document.querySelectorAll('.tasks-actions>*, #view .opt, #fbar .fdd, #flt-clear, .thead .ltab, .verbar button, .pp-btn, .ovr-top h1')].filter(e => e.offsetWidth);
       return { over: document.documentElement.scrollWidth > innerWidth, out: all.filter(e => R(e).left < -1 || R(e).right > innerWidth + 1).map(e => e.id || e.className), hit: all.filter(e => { const b = R(e), t = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !t || !(e.contains(t) || t.contains(e)); }).map(e => e.id || e.className), top: Math.round(R(document.querySelector('#items .card.item')).top), view: !!document.querySelector('#view').offsetWidth }; });
     ok(!r.over && !r.out.length && !r.hit.length && r.top <= 215 && r.view, '72 at ' + width + 'x' + height + ', ' + look + ': every control is whole and in reach, and the tasks start near the top ' + JSON.stringify(r));
   });
   // phones and tablets: little stands before the first task, everything is on the screen and big enough for a finger
-  for (const width of [320, 360, 393, 430, 600, 768, 960]) for (const look of ['fields', 'green', 'editor']) t('71', { width, height: 800, dark: look === 'fields', data: full }, async p => {
+  for (const [i, width] of [320, 360, 393, 430, 600, 768, 960].entries()) for (const look of looksAt(i, width === 320 || width === 600)) t('71', { width, height: 800, dark: look === 'fields', data: full }, async p => {
     await p.until(cards); await p.click('#tt-set'); await p.click(`#set-look [data-v="${look}"]`); await p.click('#set-done'); const tasks = await p.run(cards), bad = [];
     const see = () => p.run(() => { const all = [...document.querySelectorAll('.shell>.tabs .opt, .tasks-head button, .tasks-head select, .tasks-head input')].filter(e => e.offsetWidth && !e.closest('#createbox')), R = e => e.getBoundingClientRect();
       return { over: document.documentElement.scrollWidth > innerWidth, out: all.filter(e => R(e).left < 0 || R(e).right > innerWidth + 1).map(e => e.id), small: all.filter(e => R(e).height < 36).map(e => e.id || e.className), zoom: all.filter(e => /INPUT|SELECT/.test(e.tagName) && parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id), top: Math.round(R(document.querySelector('#items .card.item')).top) }; });
@@ -1217,7 +1219,8 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
   });
 
   queue.reverse();   // the longest waits are last in the file: start them first
-  await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
+  const pages = Math.max(1, parseInt(process.env.BOARD_PAGES, 10) || 5);
+  await Promise.all(Array.from({ length: pages }, async () => { while (queue.length) await run(queue.shift()); }));
   await b.close();
   console.log(fails ? 'FAILED ' + fails + ', passed ' + passed : 'ALL PASSED (' + passed + ', ' + lang + ')'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

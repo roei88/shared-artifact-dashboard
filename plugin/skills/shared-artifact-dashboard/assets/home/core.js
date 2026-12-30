@@ -1,6 +1,6 @@
 // The home of a board: its requests, documents, people and files. scripts/build_home.py joins the modules of this folder
 // into one worker.js, puts in BOARD_PAGE, LISTS, TEXTS and ABOUT, and imports DurableObject.
-/* global DurableObject, BOARD_PAGE, ABOUT, LISTS, TEXTS, planChange, Refused, needInvitePage, removedPage, usedPage, joinPage, peoplePage */
+/* global DurableObject, BOARD_PAGE, ABOUT, LISTS, TEXTS, planChange, Refused, readTasks, guideText, mcp, needInvitePage, removedPage, usedPage, joinPage, peoplePage */
 
 const MAX_OPS = 50;
 const MAX_DOC = 256 * 1024;
@@ -90,6 +90,14 @@ function listsFor(members) {
   return { ...LISTS, owner: { none: LISTS.owner.none, ...Object.fromEntries(members.map((m) => [m.key, m.name])) } };
 }
 
+// a tool that speaks MCP is told how to sign in
+function signIn(response) {
+  if (response.status === 401) {
+    response.headers.set('WWW-Authenticate', 'Bearer realm="board"');
+  }
+  return response;
+}
+
 function refuse(e) {
   const r = refusalOf(e);
   return json({ code: r.code, message: r.message, ...r.more }, r.status);
@@ -154,7 +162,7 @@ export default {
     try {
       response = await front(request, env);
     } catch (e) {
-      response = refuse(e);
+      response = signIn(refuse(e));
     }
     const known = response.headers.get('x-board');
     if (known) {
@@ -413,6 +421,35 @@ export class Board extends DurableObject {
       who: of ? `${of.name} (${me.name})` : me.name,
       by: me.id,
     };
+  }
+
+  tasks(args) {
+    return readTasks(args, this.collection('items'), ABOUT.project);
+  }
+
+  // what the MCP tools run on, for the one who asked
+  toolsOf(me) {
+    return {
+      lists: () => this.aboutFor(me).lists,
+      read: (args) => this.tasks(args),
+      change: (args) => this.change(args, me),
+      refusal: (e) => {
+        const r = refusalOf(e);
+        return `Refused (${r.code}): ${r.message}`;
+      },
+    };
+  }
+
+  // the addresses that only an agent uses
+  agentRoute(request, url, me) {
+    if (url.pathname === '/mcp') {
+      return mcp(request, this.toolsOf(me));
+    }
+    if (url.pathname === '/api/tasks') {
+      return json(this.tasks(Object.fromEntries(url.searchParams)));
+    }
+    const headers = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' };
+    return new Response(guideText(request.headers.get('x-address'), this.aboutFor(me).lists), { headers });
   }
 
   // a change by an agent: read, planned, numbered, written and logged in one step
@@ -835,6 +872,9 @@ export class Board extends DurableObject {
     if (path === '/people' && method === 'GET') {
       return peoplePage(me);
     }
+    if (['/mcp', '/api/tasks', '/api/guide'].includes(path)) {
+      return this.agentRoute(request, url, me);
+    }
     if (path === '/api/home') {
       return json(this.home(me, address));
     }
@@ -872,7 +912,7 @@ export class Board extends DurableObject {
       return json(await this.upload(request, me, random(24)));
     }
     if (path === '/api/people') {
-      return this.people(method, body, me, address);
+      return this.people(method, body, me, url, address);
     }
     if (path === '/api/invites' && method === 'POST') {
       return json(await this.inviteRequest(await body(), me, address));
@@ -883,17 +923,21 @@ export class Board extends DurableObject {
     throw new Refusal('invalid_argument', 'there is no such address', undefined, 404);
   }
 
-  async people(method, body, me, address) {
+  async people(method, body, me, url, address) {
     if (method === 'POST') {
       return json(await this.addRequest(await body(), me, address));
     }
     if (method === 'DELETE') {
       return json(this.remove(await body(), me));
     }
-    if (me.kind !== 'person' || me.role !== 'owner') {
+    const mine = me.kind === 'person' && url.searchParams.has('mine');
+    if (me.kind !== 'person' || (me.role !== 'owner' && !mine)) {
       throw new Refusal('permission_denied', 'only the owner sees the people');
     }
-    const rows = this.all('select id,key,name,role,kind,tool,of,left from people');
+    let rows = this.all('select id,key,name,role,kind,tool,of,left from people');
+    if (mine) {
+      rows = rows.filter((p) => p.kind === 'agent' && p.of === me.id && !p.left);
+    }
     return json(rows.map((p) => ({ ...p, left: !!p.left })));
   }
 
@@ -921,7 +965,7 @@ export class Board extends DurableObject {
       const refusal = refusalOf(e);
       const page = PAGES.includes(new URL(request.url).pathname) && refusal.status === 401;
       if (!page) {
-        response = refuse(refusal);
+        response = signIn(refuse(refusal));
       } else {
         response = refusal.person ? removedPage(this.board, refusal.person) : needInvitePage();
       }

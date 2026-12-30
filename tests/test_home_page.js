@@ -454,4 +454,31 @@ for (const [code, status] of [
   );
 }
 
+test('my agents: a key with a name and a tool, the lines to copy, and removing it', async (h) => {
+  await fill(h);
+  const tal = await h.invite('Tal');
+  const url = tal.link;
+  const p = await open(h, url);
+  await p.run(() => (window.location.href = '/people'));
+  assert.ok(await p.until(() => !!document.getElementById('agent'), [], 10000), 'the form is there');
+  await p.run(() => {
+    const form = document.getElementById('agent');
+    form.elements.name.value = 'My Codex';
+    form.elements.tool.value = 'codex';
+    form.requestSubmit();
+  });
+  assert.ok(await p.until(() => document.querySelectorAll('#agents li').length === 1, [], 10000), 'listed');
+  const codes = await p.run(() => [...document.querySelectorAll('#agent-out code')].map((c) => c.textContent));
+  assert.match(codes[0], /^brd_/);
+  assert.equal(codes[1], `codex mcp add board --url ${h.base}/mcp --bearer-token-env-var BOARD_KEY`);
+  assert.ok(codes[2].includes(`${h.base}/api/guide`), codes[2]);
+  assert.equal((await h.call(codes[0], '/api/tasks')).status, 200);
+  await p.run(() => {
+    window.confirm = () => true;
+    document.querySelector('#agents button').click();
+  });
+  assert.ok(await p.until(() => !document.querySelector('#agents li'), [], 10000), 'removed');
+  assert.equal((await h.call(codes[0], '/api/tasks')).status, 401);
+});
+
 home.run(tests, process.argv[2], {}, () => browser && browser.close());

@@ -62,6 +62,73 @@ const removedPage = (board, person) => {
   return htmlPage(T('home.removed_title'), body, { status: 401, policy: "; script-src 'unsafe-inline'" });
 };
 
+// what to paste into each tool; the key stays in a variable of the environment, never in a file of a project
+function agentLines(address, symbol) {
+  const mcpUrl = `${address}/mcp`;
+  const server = { url: mcpUrl, headers: { Authorization: 'Bearer ${env:BOARD_KEY}' } };
+  const curl = 'curl -s -H "Authorization: Bearer $BOARD_KEY"';
+  return {
+    cursor: `.cursor/mcp.json\n${JSON.stringify({ mcpServers: { board: server } }, null, 2)}`,
+    codex: `codex mcp add board --url ${mcpUrl} --bearer-token-env-var BOARD_KEY`,
+    claude: `claude mcp add --transport http board ${mcpUrl} --header 'Authorization: Bearer \${BOARD_KEY}'`,
+    other: `URL: ${mcpUrl}\nAuthorization: Bearer <BOARD_KEY>`,
+    shell: `${curl} ${address}/api/guide\n${curl} "${address}/api/tasks?key=${symbol}-1"`,
+  };
+}
+
+// runs in the browser: my own agents, with the key shown once and the lines for the tool
+function agentsScript(texts, symbol, linesOf) {
+  // eslint-disable-next-line no-shadow
+  const T = (key, values = {}) => (texts[key] || key).replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
+  const form = document.getElementById('agent');
+  const list = document.getElementById('agents');
+  const out = document.getElementById('agent-out');
+  const el = (tag, text, more) => Object.assign(document.createElement(tag), { textContent: text || '' }, more);
+  async function api(path, method, body) {
+    const r = await fetch(path, { method, body: body && JSON.stringify(body) });
+    const answer = await r.json();
+    if (!r.ok) {
+      throw new Error(answer.message || r.status);
+    }
+    return answer;
+  }
+  const failed = (e) => (out.textContent = T('home.error', { why: e.message }));
+  function block(title, text) {
+    const copy = el('button', T('home.copy'), { type: 'button' });
+    copy.onclick = () => navigator.clipboard.writeText(text).then(() => (copy.textContent = T('home.copied')));
+    return [el('p', title), el('code', text, { dir: 'ltr', style: 'white-space:pre-wrap' }), copy];
+  }
+  function row(a) {
+    const li = el('li', '', { className: 'row' });
+    const name = el('span', '', { className: 'name' });
+    name.append(el('bdi', a.name));
+    const remove = el('button', T('home.people_remove'), { type: 'button' });
+    remove.onclick = () => {
+      if (window.confirm(T('home.people_remove_ask', { name: a.name }))) {
+        api('/api/people', 'DELETE', { id: a.id }).then(load, failed);
+      }
+    };
+    li.append(name, remove);
+    return li;
+  }
+  const load = () =>
+    api('/api/people?mine=1', 'GET').then((agents) => list.replaceChildren(...agents.map(row)), failed);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const tool = form.elements.tool.value;
+    api('/api/people', 'POST', { name: form.elements.name.value, kind: 'agent', tool }).then((a) => {
+      form.reset();
+      out.replaceChildren(
+        ...block(T('home.agent_key'), a.key),
+        ...block(T('home.agent_lines'), linesOf(window.location.origin, symbol)[tool]),
+        ...block(T('home.agent_rules'), T('home.agents_md', { url: window.location.origin })),
+      );
+      load();
+    }, failed);
+  };
+  load();
+}
+
 // runs in the browser; written as a function so that it is checked as code. T and me come with it
 // eslint-disable-next-line max-lines-per-function -- one script of one page, sent to the browser as it is
 function peopleScript(texts, me) {
@@ -139,11 +206,31 @@ function inviteForm() {
 <button class="main">${escapeHtml(T('home.people_invite'))}</button></form><ul id="list"></ul>`;
 }
 
+const TOOLS = [
+  ['cursor', 'Cursor'],
+  ['codex', 'Codex'],
+  ['claude', 'Claude Code'],
+  ['other', 'MCP'],
+  ['shell', 'curl'],
+];
+
+function agentForm() {
+  const options = TOOLS.map(([v, name]) => `<option value="${v}">${name}</option>`).join('');
+  return `<h2>${escapeHtml(T('home.agents_title'))}</h2><p>${escapeHtml(T('home.agents_text'))}</p><form id="agent">
+<label>${escapeHtml(T('home.people_name'))} <input name="name" required maxlength="60" autocomplete="off"></label>
+<label>${escapeHtml(T('home.agent_tool'))} <select name="tool">${options}</select></label>
+<button class="main">${escapeHtml(T('home.agent_add'))}</button></form><ul id="agents"></ul>
+<div id="agent-out" role="status"></div>`;
+}
+
 function peoplePage(me) {
   const texts = Object.fromEntries(Object.entries(TEXTS).filter(([k]) => k.startsWith('home.')));
-  const data = [texts, { id: me.id, role: me.role }].map((v) => JSON.stringify(v).replaceAll('<', '\\u003c'));
+  const quoted = (v) => JSON.stringify(v).replaceAll('<', '\\u003c');
+  const data = [texts, { id: me.id, role: me.role }].map(quoted);
+  const agents = me.kind === 'person' && me.role !== 'viewer';
+  const mine = `(${agentsScript})(${data[0]},${quoted(ABOUT.project.symbol)},${agentLines});`;
   const body = `<p><a href="/">${escapeHtml(T('home.people_back'))}</a></p>
 ${me.role === 'owner' ? inviteForm() : ''}<div id="out" role="status"></div>
-<script>(${peopleScript})(${data.join(',')});</script>`;
+${agents ? agentForm() : ''}<script>(${peopleScript})(${data.join(',')});${agents ? mine : ''}</script>`;
   return htmlPage(T('home.people_title'), body, { policy: "; script-src 'unsafe-inline'; connect-src 'self'" });
 }

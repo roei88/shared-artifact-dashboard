@@ -309,6 +309,29 @@ async function check(lang) {
   }
 }
 // all languages offered: the button in sight, the menu inside the screen, the direction of the chosen language, English where a translation waits, and the forms of a count
+// after a change of language the page is drawn again: what is not there then is named
+async function drawnIn(p, code, selector) {
+  const done = await p.until(
+    (c, sel) =>
+      document.documentElement.lang === c &&
+      document.querySelectorAll('#items .card.item').length &&
+      !!document.querySelector(sel),
+    [code, selector],
+  );
+  if (!done) {
+    const r = await p.run(
+      (sel) => ({
+        lang: document.documentElement.lang,
+        cards: document.querySelectorAll('#items .card.item').length,
+        there: !!document.querySelector(sel),
+      }),
+      selector,
+    );
+    throw new Error(
+      `${code}: the page is in ${r.lang}, ${r.cards} cards, ${selector} ${r.there ? 'is there' : 'is missing'}`,
+    );
+  }
+}
 async function control() {
   const all = Object.keys(languages);
   const ru = read(f('assets/lang/ru.json'));
@@ -447,10 +470,9 @@ async function control() {
       await tab.until(ready);
       await tab.click('#lang-btn');
       await tab.click('#lang-menu [data-v="ru"]');
-      await tab.until(
-        () => document.documentElement.lang === 'ru' && document.querySelectorAll('#items .card.item').length,
-      );
+      await drawnIn(tab, 'ru', '#pp-btn');
       await tab.click('#pp-btn');
+      await drawnIn(tab, 'ru', '#pp-menu .on');
       const said = await tab.run(() => document.querySelector('#pp-menu .on').textContent);
       ok(
         said.endsWith(ru['count.tasks.' + form].replace('{n}', n)),
@@ -478,9 +500,7 @@ async function control() {
     await p.until(ready);
     await p.click('#lang-btn');
     await p.click('#lang-menu [data-v="he"]');
-    await p.until(
-      () => document.documentElement.lang === 'he' && document.querySelectorAll('#items .card.item').length,
-    );
+    await drawnIn(p, 'he', '.ovr-top h1');
     const h1 = await p.run(() => document.querySelector('.ovr-top h1').textContent);
     ok(h1.includes(odd), 'control: a project name is shown as it is written, in Hebrew too ' + JSON.stringify(h1));
   } finally {

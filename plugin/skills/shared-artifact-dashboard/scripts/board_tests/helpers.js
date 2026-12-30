@@ -102,10 +102,28 @@ module.exports = (tools) => {
         c.querySelector('summary').click();
       }
     }, id);
-  const change = async (p, id, v) => {
-    await openCard(p, id);
-    return changeNow(p, id, v);
-  };
+  // opens the card and writes in one call, so nothing is drawn again in between; what is missing is named
+  const change = (p, id, v) =>
+    p.run(
+      (id2, v2) => {
+        const all = [...document.querySelectorAll('#items .card.item')];
+        const card = all.find((c) => id2.endsWith('-' + c.dataset.id));
+        if (!document.getElementById(id2) && card) {
+          card.querySelector('summary').click();
+        }
+        const e = document.getElementById(id2);
+        if (!e) {
+          const there = all.map((c) => c.dataset.id).join();
+          const open = card ? card.querySelector('details').open : 'no such card';
+          throw new Error(`no field ${id2}; cards: ${there || 'none'}; its card is open: ${open}`);
+        }
+        e.value = v2;
+        e.dispatchEvent(new Event('input', { bubbles: true }));
+        e.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+      id,
+      v,
+    );
   const changeNow = (p, id, v) =>
     p.run(
       (id3, v2) => {

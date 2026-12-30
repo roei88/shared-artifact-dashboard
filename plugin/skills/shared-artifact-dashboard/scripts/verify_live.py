@@ -17,7 +17,7 @@ RULES = (':root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-ar
          'img{max-width:100%}', '[hidden]:not([hidden=until-found i]){display:none!important}')
 RULE = '|'.join(map(re.escape, RULES))
 PART = '|'.join((r'\s+', r'<!doctype html>', '<(?:html|head|body)' + ATTR % r'lang|dir|class|data-[\w-]+' + '>', r'</(?:html|head|body)>',
-                 '<meta' + ATTR % 'charset|name|content' + '/?>', rf'<style>(?:{RULE}|\s+)*</style>'))
+                 '<meta' + ATTR % 'charset|name|content' + '/?>', rf'<style>(?:{RULE}|\s)*</style>'))
 added = []
 if found:
     for around in plain(l).split(plain(b).strip(), 1):

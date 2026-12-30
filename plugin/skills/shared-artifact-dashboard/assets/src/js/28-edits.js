@@ -17,8 +17,8 @@
   /* theirs already holds what this person changed (every line or entry added is there, every one taken out is not): it was written on top of it, and nothing is to be combined */
   function builtOn(base,mine,theirs){function parts(v){return Array.isArray(v)?v.map(canon):lines(v||'')}function n(l,x){return l.filter(function(y){return y===x}).length}
     var B=parts(base),M=parts(mine),H=parts(theirs),moved=true,at=0,x=hunk(B,M),y=hunk(B,H);
-    /* the text differs from the common start in another place only, and the line that was added or taken out is there more than once: theirs is another one of them */
-    if(!Array.isArray(mine)&&(x.to<y.from||y.to<x.from)&&B.some(function(l){return n(M,l)&&n(M,l)!==n(B,l)}))return false;
+    /* a text that is still the common start where this person changed it: they did not see the change, also when they added the same words elsewhere */
+    if(!Array.isArray(mine)&&apart(x,y))return false;
     if(!B.concat(M).every(function(x){var m=n(M,x),d=m-n(B,x);if(d)moved=false;return !d||(d>0?n(H,x)>=m:n(H,x)<=m)}))return false;
     /* only the order was changed: theirs has to follow it */
     if(moved)H.forEach(function(x){if(x===M[at])at++});return !moved||at===M.length}
@@ -96,14 +96,17 @@
   /* line merge of two edits of one text. Different places: both are kept. Same lines: conflict:true, and a person decides */
   function hunk(a,b){var p=0,s=0;while(p<a.length&&p<b.length&&a[p]===b[p])p++;while(s<a.length-p&&s<b.length-p&&a[a.length-1-s]===b[b.length-1-s])s++;return {from:p,to:a.length-s,put:b.slice(p,b.length-s)}}
   function lines(t){t=String(t==null?'':t);return t===''?[]:t.split('\n')}
+  function apart(x,y){return x.to<y.from||y.to<x.from}
+  /* two pages that combine the same two texts must come to the same order, or each takes the other's for something new: by the words, not by whose they are */
   function merge3(base,mine,theirs){var B=lines(base),x=hunk(B,lines(mine)),y=hunk(B,lines(theirs));mine=String(mine);theirs=String(theirs);
     if(mine===theirs)return {text:mine};if(mine===String(base))return {text:theirs};if(theirs===String(base))return {text:mine};
     /* one side was written on top of the other: it already holds the lines the other one added */
     function holds(t,put){var j='\n'+t.join('\n')+'\n',p='\n'+put.join('\n')+'\n';return put.join('').trim()!==''&&j.indexOf(p)>=0&&('\n'+B.join('\n')+'\n').indexOf(p)<0}
-    if(holds(lines(theirs),x.put))return {text:theirs};if(holds(lines(mine),y.put))return {text:mine};
-    /* both changed the same lines: their version of those lines, and mine under it */
-    if(!(x.to<=y.from||y.to<=x.from)){var f=Math.min(x.from,y.from),to=Math.max(x.to,y.to),part=function(h){return B.slice(f,h.from).concat(h.put,B.slice(h.to,to))};return {conflict:true,text:B.slice(0,f).concat(part(y),part(x),B.slice(to)).join('\n')}}
-    var yFirst=y.from<x.from||(y.from===x.from&&y.to<=x.from),a=yFirst?y:x,b=yFirst?x:y;
+    if(!apart(x,y)){if(holds(lines(theirs),x.put))return {text:theirs};if(holds(lines(mine),y.put))return {text:mine}}
+    function first(a,b){return a.join('\n')<b.join('\n')}
+    /* both changed the same lines: one version of those lines, and the other under it */
+    if(!(x.to<=y.from||y.to<=x.from)){var f=Math.min(x.from,y.from),to=Math.max(x.to,y.to),part=function(h){return B.slice(f,h.from).concat(h.put,B.slice(h.to,to))};var v=part(x),w=part(y),vf=first(v,w);return {conflict:true,text:B.slice(0,f).concat(vf?v:w,vf?w:v,B.slice(to)).join('\n')}}
+    var yFirst=y.from<x.from||(y.from===x.from&&y.to<=x.from&&(x.to>x.from||first(y.put,x.put))),a=yFirst?y:x,b=yFirst?x:y;
     return {text:B.slice(0,a.from).concat(a.put,B.slice(a.to,b.from),b.put,B.slice(b.to)).join('\n')}}
   /* a refresh draws everything again, so on a big board a burst of changes from others must leave room between two of them: three times what the last one took */
   var refT=null,refMs=0;function scheduleRefresh(){if(refT)return;refT=setTimeout(function(){refT=null;var t=performance.now();refresh();afterFirst();refMs=performance.now()-t},Math.max(40,Math.min(2000,refMs*3)))}

@@ -985,7 +985,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     // this page wrote last; the other page combines the two and sends them, in its own order
     await p.until(cards); await hook(p, 'items', (real, op, d) => {
       if (op !== 'update' || d.note !== 'c' || window.__c) return real(); window.__c = 1; const m = window.__m, put = note => m.apply([{ op: 'update', path: 'items/s2', ifVersion: m.store.items.s2.v, data: { note } }]);
-      put('b'); return new Promise(ok => setTimeout(ok, 600)).then(real).then(() => { setTimeout(() => put('c\n\nb'), 1500); });
+      put('b'); return new Promise(ok => setTimeout(ok, 600)).then(real).then(() => { setTimeout(() => put('b\nc'), 1500); });
     });
     await change(p, 'e-note-s2', 'c'); await sleep(30000); const v = await val(p, 'items', 's2', 'note');
     ok(v.split('\n').filter(Boolean).sort().join() === 'b,c', '121 two people change one line at the same moment: each version stays once ' + JSON.stringify(v));
@@ -1099,7 +1099,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
   const TEN = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => 'line ' + n), five = x => TEN.map((l, i) => i === 4 ? x : l).join('\n');
   t('121', { data: { ...data, items: { ...data.items, s2: { ...data.items.s2, note: TEN.join('\n') } } } }, async p => {
     await p.until(cards); await change(p, 'e-note-s2', five('of A')); await saved(p, 's2', 'note', five('of A')); await sleep(1000); await other(p, 's2', { note: five('of B') }); await sleep(8000);
-    const v = await val(p, 'items', 's2', 'note'); ok(v === five('of B\nof A'), '121 two people change one line of a long text at the same moment: both versions of that line, and the rest once ' + JSON.stringify(v));
+    const v = await val(p, 'items', 's2', 'note'); ok(v === five('of A\nof B'), '121 two people change one line of a long text at the same moment: both versions of that line, and the rest once ' + JSON.stringify(v));
   });
   t('124', {}, async p => {
     // a slow start: part of the tasks from the platform's saved copy, then this person's own change comes back before the first real answer
@@ -1146,7 +1146,7 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     ok(there, '120 a waiting text stays when the person deletes its task and the deletion fails after it already showed');
   });
   t('121', { data: { ...data, items: { ...data.items, s2: { ...data.items.s2, note: 'A' } } } }, async p => {
-    await p.until(cards); await openCard(p, 'e-note-s2'); await other(p, 's2', { note: 'A\nT' }, true); await changeNow(p, 'e-note-s2', 'A\nM'); await saved(p, 's2', 'note', 'A\nT\nM'); await sleep(1000); await other(p, 's2', { note: 'A\nT\nE' }); await sleep(7000);
+    await p.until(cards); await openCard(p, 'e-note-s2'); await other(p, 's2', { note: 'A\nT' }, true); await changeNow(p, 'e-note-s2', 'A\nM'); await p.until(() => /T/.test(window.__m.store.items.s2.d.note) && /M/.test(window.__m.store.items.s2.d.note), [], 20000); await sleep(1000); await other(p, 's2', { note: 'A\nT\nE' }); await sleep(7000);
     const v = await val(p, 'items', 's2', 'note'); ok(v.split('\n').sort().join() === 'A,E,M,T', '121 three saves within a few seconds: each line stays once ' + JSON.stringify(v));
   });
   t('120', {}, async p => {
@@ -1206,6 +1206,14 @@ const writes = (op, col) => window.__m.writes.filter(w => w[0] === op && w[1] ==
     await p.run(() => { Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }); window.dispatchEvent(new Event('offline')); }); await sleep(1500);
     const off = await p.run(s => document.getElementById('sync').textContent !== s, T['sync.ok']), back = await p.until(s => document.getElementById('sync').textContent === s, [T['sync.ok']], 15000);
     ok(off && back, '124 a quiet board on a device that says "offline" and is connected: it asks by itself, and is connected again ' + JSON.stringify({ off, back }));
+  });
+
+  // ---- found by the fifteenth review ----
+  for (const late of [false, true]) t('121', { data: { ...data, items: { ...data.items, s2: { ...data.items.s2, note: 'Dana:\nOmer:' } } } }, async p => {
+    // the same words, new to both, in two places
+    await p.until(cards); if (late) await failing(p, true); await change(p, 'e-note-s2', 'Dana:\n- ok\nOmer:'); if (late) await sleep(500); else { await saved(p, 's2', 'note', 'Dana:\n- ok\nOmer:'); await sleep(800); }
+    await other(p, 's2', { note: 'Dana:\nOmer:\n- ok' }); await sleep(500); await failing(p, false); const both = await saved(p, 's2', 'note', 'Dana:\n- ok\nOmer:\n- ok', 40000);
+    ok(both, '121 two people add the same words in two places' + (late ? ', one of them while nothing could be saved' : '') + ': both stay ' + JSON.stringify(await val(p, 'items', 's2', 'note')));
   });
 
   queue.reverse();   // the longest waits are last in the file: start them first

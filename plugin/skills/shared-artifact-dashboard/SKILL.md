@@ -80,7 +80,7 @@ Read `references/pitfalls.md` before touching data code, menus, forms or layout,
 ## Files
 
 - `scripts/board_write.py` (list, plan, verify), `board_config.py` (shared), `build_board.py`, `validate_data.py` (a whole board's data against its rules), `verify_live.py` (published page = your build), `import_board.py` (copies the data of one board into a new one), `patch_util.py`.
-- `scripts/test_board.js`, `measure_layout.js`, `board_browser.js` (Chrome with a pretend database).
+- `scripts/test_board.js`, `test_queue.js` (runs its tests side by side), `measure_layout.js`, `board_browser.js` (Chrome with a pretend database).
 - `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`, `moving.md`, `easter-eggs.md`.
 - `assets/`: `src/` (the page, styles and code), `lang/` (every text of the board, one file per language), the example configs, `sample-data/` (invented).
 

@@ -62,3 +62,17 @@
   border-radius: 0;
   border-inline-start: 1px solid var(--line);
 }
+/* on a home one more button stands here: the search gives up its room, so the name of the board is not cut */
+@media (min-width: 1180px) and (max-width: 1440px) {
+  .topacts:has(#users-btn) .tasks-actions input[type='search'] {
+    flex-basis: 76px !important;
+    width: 76px;
+    min-width: 72px !important;
+  }
+}
+/* no room for the word there: the magnifying glass says it, and the field keeps its name for a screen reader */
+@media (min-width: 1180px) and (max-width: 1440px) {
+  .topacts:has(#users-btn) input[type='search']::placeholder {
+    color: transparent !important;
+  }
+}

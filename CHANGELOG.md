@@ -8,6 +8,7 @@ A board gets these when it is built and published again, a home when it is deplo
 
 Changed:
 
+- A new look, sky blue, light and dark, is the default. Green and the others can still be chosen. A board whose config names no look gets it when it is built again; to keep the earlier one write `"theme": "fields"`.
 - A board that is filling up says so: from 80% of the documents it takes, the log's tab shows the numbers and offers to delete the oldest log entries. Nothing is deleted by itself.
 - A new key of an agent ends after 90 days, unless its person chooses 30 days or no end date. Keys that exist do not change.
 - In a home, the page that asks for an invite link says that signing in is kept in one browser.
@@ -15,7 +16,7 @@ Changed:
 - Agents read and change the tasks of every project of a home, not only the main one.
 - On a narrow screen the page of versions starts with a row of the project, which opens the list of projects, then every version once. The chosen version is a card with its progress and Manage, Archive and Delete; "+ New release" and the archived versions are under the list. The name of the board is not shown there. A wide screen has the list of versions in a tab "Versions".
 - The script that writes to an Artifact board (`board_write.py`) works on every project, not only the main one: read `projects` and pass `--projects`.
-- The live demo opens in the dark green look, and the pictures of the README and of the release pages are taken in it, each page from the code of its own version (0.1.0 had no green look, and one picture shows the editor look). A board of your own keeps the look its config names.
+- The live demo opens in the look "sky", light, and the pictures of the README and of 0.1.6 are taken in it. The pictures of the earlier release pages are in the dark green look, each page from the code of its own version (0.1.0 had no green look, and one picture shows the editor look).
 
 Fixed:
 

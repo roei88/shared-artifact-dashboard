@@ -46,7 +46,7 @@ DEFAULTS = {
     "sources": {},
     "eggs": {"preset": "dogs"},  # {} turns them off
     "tour": True,
-    "theme": "fields",
+    "theme": "sky",
     "mode": "auto",
     "release_template": [],
     "hints": {},
@@ -152,8 +152,8 @@ def load_config(path):
         fail("storage_prefix: lower-case letters, digits, _")
     if not isinstance(c["tour"], bool):
         fail("tour must be true or false, without quotes")
-    if c["theme"] not in ("auto", "fields", "green", "editor"):
-        fail("theme must be auto, fields, green or editor")
+    if c["theme"] not in ("auto", "sky", "fields", "green", "editor"):
+        fail("theme must be auto, sky, fields, green or editor")
     if c["mode"] not in ("auto", "device", "light", "dark"):
         fail("mode must be auto (as in Claude), device, light or dark")
     bad = set(c["hints"]) - set(HINTS)

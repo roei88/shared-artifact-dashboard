@@ -401,6 +401,9 @@
     background: color-mix(in srgb, var(--brand) 18%, var(--paper));
   }
   #relpanel .vcard .verbar {
+    border: 0 !important; /* not a capsule here, whatever the look gives one */
+    background: none;
+    box-shadow: none;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -411,6 +414,7 @@
   #relpanel .vcard .verbar > * {
     margin: 0;
     padding-inline: 0;
+    border-inline-start: 0;
   }
   #relpanel .vcard .verbar .vb-name {
     min-width: 0;

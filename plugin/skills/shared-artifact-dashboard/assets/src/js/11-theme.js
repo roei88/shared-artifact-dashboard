@@ -1,6 +1,6 @@
 // Look and mode (light or dark), set before anything is drawn.
 // classes on the root: dk = dark (what the viewer chose here, else in claude.ai, else what the computer says), ed = the
-// look of a code editor, gr = the green look. The config names the look of the board, and each viewer may choose
+// look of a code editor, gr = the green look, sk = the sky blue one. The config names the look of the board, and each viewer may choose
 // another one in this browser
 var LOOK = readSetting('look', CONFIG.theme);
 var MODE = readSetting('mode', CONFIG.mode);
@@ -18,7 +18,8 @@ var lookNow;
     var dark = theme === 'dark' || (theme !== 'light' && darkQuery.matches);
     root.classList.toggle('dk', dark);
     root.classList.toggle('gr', LOOK === 'green');
-    root.classList.toggle('ed', LOOK === 'editor' || (LOOK !== 'fields' && LOOK !== 'green' && dark));
+    root.classList.toggle('sk', LOOK === 'sky');
+    root.classList.toggle('ed', LOOK === 'editor' || (!['fields', 'green', 'sky'].includes(LOOK) && dark));
   }
   lookNow = f;
   f();

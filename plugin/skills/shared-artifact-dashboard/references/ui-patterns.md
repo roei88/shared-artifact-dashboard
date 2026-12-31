@@ -128,19 +128,20 @@ Any action that hides data needs a visible way back, and any action that removes
 3. Check the narrowest desktop width still fits on one line; add a smaller variant for 961-1340px rather than letting the row wrap.
 4. Report before/after numbers per width.
 
-## 10. Two looks, each light and dark
+## 10. The looks, each light and dark
 
-`theme` in the config names the look of the board: `fields` (the default), `editor`, or `auto` (`fields` in light, `editor` in dark). In the settings each viewer can choose another one, and light or dark; both are kept in that browser.
+`theme` in the config names the look of the board: `sky` (the default), `fields`, `green`, `editor`, or `auto` (`fields` in light, `editor` in dark). In the settings each viewer can choose another one, and light or dark; both are kept in that browser.
 
 **The settings** (`62-settings.js`, `#lp-set` in `page.html`) are one page behind the gear button in the top line. What a person looks for first is at the top: language, light or dark, look. Then what belongs to this person and browser, and last what changes for everyone (the project). Each part says whom it affects. A new choice of this kind goes there, not into Diagnostics or a menu of its own.
 
-- `11-theme.js` puts two classes on the root: `dk` (dark) and `ed` (the look "editor"). Write a dark rule once, under `.dk`; never repeat it for the media query.
+- `11-theme.js` puts classes on the root: `dk` (dark), and `sk`, `gr` or `ed` for the looks "sky", "green" and "editor". Write a dark rule once, under `.dk`; never repeat it for the media query.
+- **Sky** (`87-sky.css`, the default). Everything in shades of sky blue, no white surface, drawn shapes behind; words and controls stand out: titles bold in the display face, controls with a 2px edge and a surface of their own, what is chosen filled. It shares its forms with "green" (`87-green.css`, `:root:is(.gr, .sk)`). A title on a card in the columns takes up to two lines.
 - **Fields** (`10-base.css`, `85-look.css`). Light: white ground and one flat colour field for each stage (`--c1` to `--c4`); in the list the card itself carries the colour. Dark: charcoal with a touch of green (`#121513`, panels `#1c211e`), green for what can be pressed; the stage is a line over its column, and a card has the colour of its severity at its side. No brown surfaces. Secular One for the few large words, Assistant for the rest.
 - **Editor** (`86-editor.css`), after the colours of Visual Studio Code. Wide screens: the areas are icons with names at the side, the search is in the middle of the title bar, the version is in the bar at the bottom. Words have the colours of code: a key, a type, a label. Stages are dots, like the marks of a changed file. A phone keeps the usual order of the page.
 - `--c1` to `--c4` are light colours: a dark look must set them too, or the list shows pale cards with pale words (test 70).
 - In both, a colour means a stage, a severity or something to press, never decoration.
 - A panel that opens from a button calls `placePanel()`: it opens upwards when the button is at the bottom.
-- Test a layout change in both looks: tests 5 and 15 cover "fields", 67 covers "editor".
+- Test a layout change in the looks: tests 5 and 15 run in "sky" (5 also in "fields"), 67 covers "editor", 72 and 71 take the looks in turn, 251 measures the contrast of "sky".
 
 ## 11. Direction and language
 

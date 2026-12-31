@@ -545,6 +545,7 @@
 "look.device": "Same as the device",
 "look.auto": "Colour fields in light, code editor in dark",
 "look.fields": "Colour fields",
+"look.sky": "Sky blue",
 "look.green": "Green",
 "look.editor": "Code editor",
 "page.keep": "Keep a copy of the board in this browser. Turn off on a shared computer",

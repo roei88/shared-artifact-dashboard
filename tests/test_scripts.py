@@ -491,6 +491,12 @@ class Build(unittest.TestCase):
                 if "zz" in json.dumps(value).lower():
                     self.assertGreater(page.lower().count("zz"), base.lower().count("zz"))
 
+    def test_without_a_theme_the_look_is_sky_and_fields_still_works(self):
+        cfg = board_config.load_config(CONFIG)
+        self.assertEqual(cfg["theme"], "sky")
+        fields = {**cfg, "theme": "fields"}
+        self.assertIn('"theme":"fields"', build_board.build(fields, board_config.read_source(fields)))
+
     def test_a_ready_egg_brings_its_pictures_once(self):
         with tempfile.TemporaryDirectory() as d:
             with open(CONFIG, encoding="utf-8") as f:

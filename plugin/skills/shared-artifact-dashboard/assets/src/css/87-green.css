@@ -1,48 +1,9 @@
-/* the look "green": white panels on a drawn background, tags as pills. The columns keep the colours of the stages, as in "fields", with the drawing over them */
-:root.gr {
-  --brand: #3d8f28;
-  --brand-deep: #1d5419;
-  --tomato: #cf3519;
-  --yolk: #f5b316;
-  --orange: #dc6f0e;
-  --cloth: #26777a;
-  --line: #dce1db;
-  --chip: #eef1ec;
-  --paper: #fff;
-  --paper-warm: #fafbf9;
-  --ink: #1e2a25;
-  --ink-soft: #56635d;
-  --on-yolk: #3b2a00;
-  --app-bg: #f3f4f1;
+/* the looks "green" and "sky" share their forms: panels on a drawn background, tags as pills, the columns in the colours
+   of the stages with the drawing over them. Their colours are apart: here those of "green", in 87-sky.css those of "sky" */
+:root:is(.gr, .sk) {
   --r: 16px;
   --display: 'Fredoka', 'Assistant', Arial, system-ui, sans-serif;
   --head: var(--display);
-  --geo: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22360%22%20height%3D%22360%22%20viewBox%3D%220%200%20360%20360%22%20fill%3D%22none%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2270%22%20r%3D%2230%22%20stroke%3D%22%233d8f28%22%20stroke-opacity%3D%22.10%22%2F%3E%3Crect%20x%3D%22214%22%20y%3D%2244%22%20width%3D%2250%22%20height%3D%2250%22%20rx%3D%2211%22%20transform%3D%22rotate%2818%20239%2069%29%22%20stroke%3D%22%23e0a40f%22%20stroke-opacity%3D%22.13%22%2F%3E%3Cpath%20d%3D%22M120%20246%20L166%20322%20L74%20322%20Z%22%20stroke%3D%22%2326777a%22%20stroke-opacity%3D%22.10%22%2F%3E%3Cpath%20d%3D%22M286%20286%20v28%20M272%20300%20h28%22%20stroke%3D%22%23cf3519%22%20stroke-opacity%3D%22.08%22%2F%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22200%22%20r%3D%224%22%20fill%3D%22%233d8f28%22%20fill-opacity%3D%22.10%22%20stroke%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2234%22%20cy%3D%22196%22%20r%3D%223%22%20fill%3D%22%2326777a%22%20fill-opacity%3D%22.10%22%20stroke%3D%22none%22%2F%3E%3Cpath%20d%3D%22M184%20150%20q18%20-18%2036%200%20t36%200%22%20stroke%3D%22%23e0a40f%22%20stroke-opacity%3D%22.13%22%2F%3E%3C%2Fsvg%3E');
-  &.dk {
-    --brand: #79c95a;
-    --brand-deep: #a6e08c;
-    --tomato: #ff7a62;
-    --yolk: #ffcf5c;
-    --orange: #ffa95a;
-    --cloth: #2f6f71;
-    --line: #2e3732;
-    --chip: #252c28;
-    --paper: #1c211e;
-    --paper-warm: #202622;
-    --ink: #e2e8e4;
-    --ink-soft: #9aa8a1;
-    --on-yolk: #2a1d00;
-    --app-bg: #121513;
-    --geo: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22360%22%20height%3D%22360%22%20viewBox%3D%220%200%20360%20360%22%20fill%3D%22none%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2270%22%20r%3D%2230%22%20stroke%3D%22%2379c95a%22%20stroke-opacity%3D%22.10%22%2F%3E%3Crect%20x%3D%22214%22%20y%3D%2244%22%20width%3D%2250%22%20height%3D%2250%22%20rx%3D%2211%22%20transform%3D%22rotate%2818%20239%2069%29%22%20stroke%3D%22%23ffcf5c%22%20stroke-opacity%3D%22.11%22%2F%3E%3Cpath%20d%3D%22M120%20246%20L166%20322%20L74%20322%20Z%22%20stroke%3D%22%234fb3b5%22%20stroke-opacity%3D%22.10%22%2F%3E%3Cpath%20d%3D%22M286%20286%20v28%20M272%20300%20h28%22%20stroke%3D%22%23ff7a62%22%20stroke-opacity%3D%22.09%22%2F%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22200%22%20r%3D%224%22%20fill%3D%22%2379c95a%22%20fill-opacity%3D%22.10%22%20stroke%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2234%22%20cy%3D%22196%22%20r%3D%223%22%20fill%3D%22%234fb3b5%22%20fill-opacity%3D%22.10%22%20stroke%3D%22none%22%2F%3E%3Cpath%20d%3D%22M184%20150%20q18%20-18%2036%200%20t36%200%22%20stroke%3D%22%23ffcf5c%22%20stroke-opacity%3D%22.11%22%2F%3E%3C%2Fsvg%3E');
-    --c1: #171b19;
-    --c2: #171b19;
-    --c3: #171b19;
-    --c4: #171b19;
-    --s1: #ff7a62;
-    --s2: #ffcf5c;
-    --s3: #4fb3b5;
-    --s4: #79c95a;
-  }
   body {
     background: var(--app-bg) var(--geo) 0 0/360px 360px fixed;
   }
@@ -81,6 +42,68 @@
   .col:nth-child(4) {
     background-color: var(--c4);
   }
+  #items:not(.is-board) {
+    background: var(--geo) 0 0/360px 360px;
+    border-radius: 10px;
+  }
+  .col-h > :first-child,
+  .verbar .vb-pick {
+    font-weight: 700;
+  }
+  .ltab .muted:not(:empty)::before {
+    content: '(';
+  }
+  .ltab .muted:not(:empty)::after {
+    content: ')';
+  }
+  /* on a narrow phone the tabs are one row in every font: the wide display letters stay out of it */
+  @media (max-width: 430px) {
+    .thead .ltab {
+      font-family: var(--text);
+    }
+  }
+}
+:root.gr {
+  --brand: #3d8f28;
+  --brand-deep: #1d5419;
+  --tomato: #cf3519;
+  --yolk: #f5b316;
+  --orange: #dc6f0e;
+  --cloth: #26777a;
+  --line: #dce1db;
+  --chip: #eef1ec;
+  --paper: #fff;
+  --paper-warm: #fafbf9;
+  --ink: #1e2a25;
+  --ink-soft: #56635d;
+  --on-yolk: #3b2a00;
+  --app-bg: #f3f4f1;
+  --geo: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22360%22%20height%3D%22360%22%20viewBox%3D%220%200%20360%20360%22%20fill%3D%22none%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2270%22%20r%3D%2230%22%20stroke%3D%22%233d8f28%22%20stroke-opacity%3D%22.10%22%2F%3E%3Crect%20x%3D%22214%22%20y%3D%2244%22%20width%3D%2250%22%20height%3D%2250%22%20rx%3D%2211%22%20transform%3D%22rotate%2818%20239%2069%29%22%20stroke%3D%22%23e0a40f%22%20stroke-opacity%3D%22.13%22%2F%3E%3Cpath%20d%3D%22M120%20246%20L166%20322%20L74%20322%20Z%22%20stroke%3D%22%2326777a%22%20stroke-opacity%3D%22.10%22%2F%3E%3Cpath%20d%3D%22M286%20286%20v28%20M272%20300%20h28%22%20stroke%3D%22%23cf3519%22%20stroke-opacity%3D%22.08%22%2F%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22200%22%20r%3D%224%22%20fill%3D%22%233d8f28%22%20fill-opacity%3D%22.10%22%20stroke%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2234%22%20cy%3D%22196%22%20r%3D%223%22%20fill%3D%22%2326777a%22%20fill-opacity%3D%22.10%22%20stroke%3D%22none%22%2F%3E%3Cpath%20d%3D%22M184%20150%20q18%20-18%2036%200%20t36%200%22%20stroke%3D%22%23e0a40f%22%20stroke-opacity%3D%22.13%22%2F%3E%3C%2Fsvg%3E');
+  &.dk {
+    --brand: #79c95a;
+    --brand-deep: #a6e08c;
+    --tomato: #ff7a62;
+    --yolk: #ffcf5c;
+    --orange: #ffa95a;
+    --cloth: #2f6f71;
+    --line: #2e3732;
+    --chip: #252c28;
+    --paper: #1c211e;
+    --paper-warm: #202622;
+    --ink: #e2e8e4;
+    --ink-soft: #9aa8a1;
+    --on-yolk: #2a1d00;
+    --app-bg: #121513;
+    --geo: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22360%22%20height%3D%22360%22%20viewBox%3D%220%200%20360%20360%22%20fill%3D%22none%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2270%22%20r%3D%2230%22%20stroke%3D%22%2379c95a%22%20stroke-opacity%3D%22.10%22%2F%3E%3Crect%20x%3D%22214%22%20y%3D%2244%22%20width%3D%2250%22%20height%3D%2250%22%20rx%3D%2211%22%20transform%3D%22rotate%2818%20239%2069%29%22%20stroke%3D%22%23ffcf5c%22%20stroke-opacity%3D%22.11%22%2F%3E%3Cpath%20d%3D%22M120%20246%20L166%20322%20L74%20322%20Z%22%20stroke%3D%22%234fb3b5%22%20stroke-opacity%3D%22.10%22%2F%3E%3Cpath%20d%3D%22M286%20286%20v28%20M272%20300%20h28%22%20stroke%3D%22%23ff7a62%22%20stroke-opacity%3D%22.09%22%2F%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22200%22%20r%3D%224%22%20fill%3D%22%2379c95a%22%20fill-opacity%3D%22.10%22%20stroke%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2234%22%20cy%3D%22196%22%20r%3D%223%22%20fill%3D%22%234fb3b5%22%20fill-opacity%3D%22.10%22%20stroke%3D%22none%22%2F%3E%3Cpath%20d%3D%22M184%20150%20q18%20-18%2036%200%20t36%200%22%20stroke%3D%22%23ffcf5c%22%20stroke-opacity%3D%22.11%22%2F%3E%3C%2Fsvg%3E');
+    --c1: #171b19;
+    --c2: #171b19;
+    --c3: #171b19;
+    --c4: #171b19;
+    --s1: #ff7a62;
+    --s2: #ffcf5c;
+    --s3: #4fb3b5;
+    --s4: #79c95a;
+  }
   &.dk .col {
     border-top: 2px solid var(--s1);
   }
@@ -92,14 +115,6 @@
   }
   &.dk .col:nth-child(4) {
     border-top-color: var(--s4);
-  }
-  #items:not(.is-board) {
-    background: var(--geo) 0 0/360px 360px;
-    border-radius: 10px;
-  }
-  .col-h > :first-child,
-  .verbar .vb-pick {
-    font-weight: 700;
   }
   /* tags */
   .pill[class*=' t-'] {
@@ -127,18 +142,5 @@
   }
   &.dk .pane.tasks .card.item .key {
     color: #6fb5b7;
-  }
-
-  .ltab .muted:not(:empty)::before {
-    content: '(';
-  }
-  .ltab .muted:not(:empty)::after {
-    content: ')';
-  }
-  /* on a narrow phone the tabs are one row in every font: the wide display letters stay out of it */
-  @media (max-width: 430px) {
-    .thead .ltab {
-      font-family: var(--text);
-    }
   }
 }

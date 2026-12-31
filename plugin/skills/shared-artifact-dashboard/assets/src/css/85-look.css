@@ -1,5 +1,5 @@
 /* the look "fields"; the other one is in 86-editor.css */
-:root:not(.ed, .gr) {
+:root:not(.ed, .gr, .sk) {
   /* the stages: a flat field each, the same order as the columns */
   .col {
     border: 0;

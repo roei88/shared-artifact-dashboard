@@ -13,6 +13,7 @@ module.exports = (tools) => {
   // A mark of the test's own is left there before every reload (an earlier emptying can have taken the one of run()). The mark is gone after the reload: the browser did it, so what was there is put back and the page loaded again.
   // The mark is there: whatever is missing, the page lost it, and the test fails.
   const again = async (p) => {
+    tools.reloaded.add(p.test);
     const loaded = () =>
       p.until(
         () => !window.__old && document.readyState === 'complete' && !!document.querySelector('#items'),

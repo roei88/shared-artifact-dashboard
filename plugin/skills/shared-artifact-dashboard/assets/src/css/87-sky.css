@@ -263,8 +263,9 @@
     color: var(--on-yolk);
   }
   /* the page of versions of a narrow screen */
+  /* the empty part of the bar is seen on the card, light and dark, and does not look filled */
   .vcard .vb-bar {
-    background: var(--chip) !important;
+    background: color-mix(in srgb, var(--line) 45%, transparent) !important;
   }
   .vpage .rel,
   .vcard .verbar button,

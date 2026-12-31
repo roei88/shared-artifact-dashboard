@@ -238,6 +238,23 @@ test('a person and an agent of that person, each with a key; keys are not shown 
   assert.equal((await h.call(agent, '/api/users', 'POST', { name: 'x', kind: 'agent' })).status, 403);
 });
 
+test('the owner changes the role of a person; an agent follows; the last owner stays an owner', async (h) => {
+  const editor = await h.person('Tal', 'editor');
+  const agent = await h.agent(editor, 'Codex');
+  const id = (await h.call(editor, '/api/home')).json.me.id;
+  const role = (key, who, to) => h.call(key, '/api/users', 'PATCH', { id: who, role: to });
+  assert.equal((await role(editor, id, 'owner')).status, 403);
+  assert.equal((await role(agent, id, 'viewer')).status, 403);
+  assert.equal((await role(h.owner, id, 'viewer')).status, 200);
+  assert.equal((await h.call(agent, '/api/home')).json.me.role, 'viewer');
+  assert.equal((await role(h.owner, id, 'boss')).status, 400);
+  const owner = (await h.call(h.owner, '/api/home')).json.me.id;
+  assert.equal((await role(h.owner, owner, 'editor')).status, 400);
+  assert.equal((await role(h.owner, id, 'owner')).status, 200);
+  assert.equal((await h.call(editor, '/api/copy')).status, 200);
+  assert.equal((await h.call(h.owner, '/api/users', 'PUT', { id, role: 'viewer' })).status, 405);
+});
+
 test('a removed person is out, with their agents, and their socket closes', async (h) => {
   const editor = await h.person('Tal', 'editor');
   const agent = await h.agent(editor, 'Codex');

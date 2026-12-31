@@ -4,7 +4,7 @@ description: Builds and runs a task board, kanban, bug and release tracker as on
 license: PolyForm-Noncommercial-1.0.0
 compatibility: Python 3.9+ (tested on 3.9) for the scripts; Node 22+ and Chrome, Edge or Chromium for the page tests. Needs tools that read and write an artifact's database and publish artifacts.
 metadata:
-  version: "0.1.4"
+  version: "0.1.5"
 ---
 
 # Shared Artifact boards

@@ -26,6 +26,6 @@ The home is set up first. Then, with the dumps of step 1 and a folder with the a
 1. `py home.py import --name team --from <dumps> --files <folder>`. Ids stay, so no text changes. The people of the config get a link each. A file over 7 MB is named and left out. A home that already has anything a person made (a task, a version, a request) is refused; `--replace` saves a copy of it first.
 2. `py home.py check --name team --from <dumps>` compares every document.
 
-Nothing is written to the board you come from. `py home.py copy --name team --out <folder>` makes a folder that `import` reads again.
+Nothing is written to the board you come from. `py home.py copy --name team --out <folder>` makes a folder that `import` reads again, with the people and their roles.
 
 The `lang/` files of the build are published with the page, at every publish. A board with its own texts: the folder `texts` moves together with `board.config.json`.

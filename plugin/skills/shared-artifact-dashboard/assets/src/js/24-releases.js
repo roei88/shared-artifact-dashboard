@@ -180,11 +180,19 @@ async function releaseVersion(release, moveTo) {
   var open = itemsOf(release.id).filter(function (item) {
     return OPEN_STATUSES[item.status] && !item.archived;
   });
-  await updateDoc('releases', release.id, { status: 'released', releasedAt: today() }, T('action.rel_released'));
+  // the open tasks move first: a version is released only when none of them is left behind by a refused write
   if (moveTo) {
     for (var k = 0; k < open.length; k++) {
-      await updateDoc('items', open[k].id, { release: moveTo }, T('action.moved_next'));
+      if ((await updateDoc('items', open[k].id, { release: moveTo }, T('action.moved_next'))) === false) {
+        return;
+      }
     }
+  }
+  var released = { status: 'released', releasedAt: today() };
+  if ((await updateDoc('releases', release.id, released, T('action.rel_released'))) === false) {
+    return;
+  }
+  if (moveTo) {
     var following = releases.filter(function (candidate) {
       return candidate.id === moveTo;
     })[0];
@@ -266,7 +274,13 @@ async function deleteRelease(release, withItems) {
   selectedRelease = active && active.id !== release.id ? active.id : NO_RELEASE;
   if (!withItems) {
     for (var k = 0; k < its.length; k++) {
-      await updateDoc('items', its[k].id, { release: '' }, T('action.moved_none'));
+      if ((await updateDoc('items', its[k].id, { release: '' }, T('action.moved_none'))) === false) {
+        unmarkDeleted('releases', release.id);
+        selectedRelease = release.id;
+        refresh();
+        toast(T('rel.delete_failed', { why: T('common.error') }), 9000);
+        return;
+      }
     }
   }
   refresh();

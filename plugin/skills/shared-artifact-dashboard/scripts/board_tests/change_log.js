@@ -51,6 +51,45 @@ module.exports = (t, tools) => {
         JSON.stringify({ ...r, gone: gone2 }),
     );
   });
+  t('233', {}, async (p) => {
+    await p.until(cards);
+    await hook(p, 'items', (real, op, d) =>
+      d && d.release === '' ? Promise.reject({ code: 'invalid_argument' }) : real(),
+    );
+    await p.click('#relpanel .mgr-btn');
+    await p.click('#relpanel .mgr .danger:not(.solid)');
+    await p.run((text) => {
+      [...document.querySelectorAll('#relpanel .mgr .confirm button')].find((b) => b.textContent === text).click();
+    }, T['rel.delete_move']);
+    await sleep(900);
+    const r = await p.run(() => ({ rel: !!window.__m.store.releases['1.0'] }));
+    ok(r.rel, '233 a version stays when its tasks could not be moved out of it ' + JSON.stringify(r));
+  });
+  t('234', {}, async (p) => {
+    await p.until(cards);
+    await hook(p, 'items', (real, op, d) =>
+      d && d.release === '1.1' ? Promise.reject({ code: 'invalid_argument' }) : real(),
+    );
+    await p.run(async () => {
+      const db = await window.claude.use('db');
+      await db.collection('releases').doc('1.1').set({ name: '1.1', project: 'main', status: 'planned', order: 9 });
+    });
+    await sleep(400);
+    await p.click('#relpanel .mgr-btn');
+    await p.run((text) => {
+      [...document.querySelectorAll('#relpanel .mgr button')].find((b) => b.textContent === text).click();
+    }, T['rel.release']);
+    await p.click('#relpanel .mgr .confirm button.primary');
+    await sleep(900);
+    const r = await p.run(() => ({
+      was: window.__m.store.releases['1.0'].d.status,
+      next: window.__m.store.releases['1.1'].d.status,
+    }));
+    ok(
+      r.was !== 'released' && r.next === 'planned',
+      '234 a release whose open tasks could not move on is not marked as released ' + JSON.stringify(r),
+    );
+  });
   t('122', {}, async (p) => {
     await p.until(cards);
     await hook(p, 'items', (real, op, d) =>

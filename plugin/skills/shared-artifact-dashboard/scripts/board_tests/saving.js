@@ -330,6 +330,19 @@ module.exports = (t, tools) => {
     const proj = await val(p, 'projects', 'xyz', 'name');
     ok(proj === 'Theirs', '30 a new project never replaces one that already exists in the database (' + proj + ')');
   });
+  t('235', {}, async (p) => {
+    await p.until(cards);
+    await p.click('#pp-btn');
+    await p.click('#pp-menu .rel.add');
+    const seen = [];
+    for (let i = 0; i < 9; i++) {
+      for (const type of ['keyDown', 'keyUp']) {
+        await p.send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+      }
+      seen.push(await p.run(() => !!document.activeElement.closest('#pp-form')));
+    }
+    ok(seen.every(Boolean), '235 Tab stays inside the form of a project ' + JSON.stringify(seen));
+  });
   t('37', {}, async (p) => {
     await p.until(cards);
     await put(p, 'releases', '2.0', { name: '2.0', status: 'released', order: 9, notes: 'theirs' });

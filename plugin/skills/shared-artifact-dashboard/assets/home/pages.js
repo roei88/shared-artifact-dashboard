@@ -312,8 +312,23 @@ function usersScript(texts, me) {
     const name = el('span', '', { className: 'name' });
     name.append(el('bdi', p.name));
     li.append(name);
-    const kind = p.kind === 'agent' ? T('home.agent_of', { name: owner || '?' }) : roles[p.role];
-    li.append(el('span', p.left ? T('home.users_left') : kind, { className: 'note' }));
+    if (!p.left && p.kind === 'person' && p.id !== me.id && me.role === 'owner') {
+      const role = el('select', '', { className: 'role' });
+      role.setAttribute('aria-label', T('home.users_role'));
+      for (const value of Object.keys(roles)) {
+        role.append(el('option', roles[value], { value: value }));
+      }
+      role.value = p.role;
+      role.onchange = () =>
+        api('/api/users', 'PATCH', { id: p.id, role: role.value }).then(load, (e) => {
+          role.value = p.role;
+          failed(e);
+        });
+      li.append(role);
+    } else {
+      const kind = p.kind === 'agent' ? T('home.agent_of', { name: owner || '?' }) : roles[p.role];
+      li.append(el('span', p.left ? T('home.users_left') : kind, { className: 'note' }));
+    }
     // how this person signs in
     if (!p.left && p.kind === 'person') {
       const how = p.email ? T('home.type_email') + ' \u00b7 ' + p.email : T('home.type_link');

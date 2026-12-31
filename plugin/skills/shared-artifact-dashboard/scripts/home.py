@@ -438,7 +438,9 @@ def deploy(a):
     status, text = with_sender(a.name, out, lambda more: npx([*args, *more], out))
     if status:
         if signed_out and re.search(r"temporary.*(limit|too many|rate)|too many.*temporary", text, re.I | re.S):
-            raise Stop("Cloudflare gives no more temporary self-hosted boards for now. Sign in instead: npx wrangler login")
+            raise Stop(
+                "Cloudflare gives no more temporary self-hosted boards for now. Sign in instead: npx wrangler login"
+            )
         raise Stop("wrangler did not deploy:\n" + hidden(text))
     version = re.search(r"Version ID: ([0-9a-f-]{36})", text)
     if version:
@@ -509,7 +511,9 @@ def claimed(a):
     if claim_left(a.name) <= 0:
         give_up(a.name)
         raise Stop("it was not claimed in time, and nothing was in it; run deploy again")
-    raise Stop("this account does not have the self-hosted board yet; finish the claim page, or sign in to that account")
+    raise Stop(
+        "this account does not have the self-hosted board yet; finish the claim page, or sign in to that account"
+    )
 
 
 # ---- a container ----
@@ -736,7 +740,9 @@ def import_(a):
     # what the page stores by itself, a daily backup, is nobody's work
     if [d for d in moving_docs(there["docs"]) if d["path"] != "board_state/backup"]:
         if not a.replace:
-            raise Stop("the self-hosted board has data; with --replace a copy of it is saved first, and then they are replaced")
+            raise Stop(
+                "the self-hosted board has data; with --replace a copy of it is saved first, and then they are replaced"
+            )
         kept = state_dir("backups", f"{a.name}-{time.strftime('%Y%m%d-%H%M%S')}", "x")[:-2]
         write_copy(state, kept)
         say(f"A copy of what was there is in {kept}")

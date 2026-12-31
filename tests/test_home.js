@@ -1109,7 +1109,8 @@ test('a key of an agent ends, unless its person chose no end', async (h) => {
   }
   assert.equal((await h.call(usual.json.key, '/api/docs')).status, 200);
   await h.kill();
-  const past = "d=sqlite3.connect(sys.argv[1]);d.execute('update keys set ends=1000 where ends is not null');d.commit()";
+  const past =
+    "d=sqlite3.connect(sys.argv[1]);d.execute('update keys set ends=1000 where ends is not null');d.commit()";
   sqlite(h, past);
   await h.start();
   const ended = await h.call(usual.json.key, '/api/docs');
@@ -1353,14 +1354,18 @@ test('broken input is refused, never a fault of the home', async (h) => {
     wrong.push('a person made with "key": null has no short name: ' + person.text.slice(0, 80));
   }
   for (const field of ['title', 'status', 'owner', 'type', 'release', 'pkg', 'source']) {
-    const set = { changes: [{ key, set: { [field]: bad } }] };
-    await expect(400, 'set ' + field, agent, '/api/change', set);
+    const changed = { changes: [{ key, set: { [field]: bad } }] };
+    await expect(400, 'set ' + field, agent, '/api/change', changed);
     await expect(400, 'create ' + field, agent, '/api/change', { changes: [{ create: { title: 't', [field]: bad } }] });
   }
   await expect(400, 'requestId', agent, '/api/change', { requestId: bad, changes: [{ create: { title: 't' } }] });
   await expect(400, 'project', agent, '/api/change', { project: bad, changes: [{ create: { title: 't' } }] });
   await expect(400, 'key', agent, '/api/change', { changes: [{ key: bad, set: { sev: 2 } }] });
-  for (const [status, action] of [[400, bad], [400, 'x'.repeat(201)], [200, 'x'.repeat(200)]]) {
+  for (const [status, action] of [
+    [400, bad],
+    [400, 'x'.repeat(201)],
+    [200, 'x'.repeat(200)],
+  ]) {
     const body = { changes: [{ create: { title: 'act' }, action }] };
     await expect(status, 'action ' + JSON.stringify(action).slice(0, 20), agent, '/api/change', body);
   }

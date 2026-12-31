@@ -118,9 +118,9 @@ function drawRoom() {
     onClick(button, deleteOldLog);
     box.appendChild(button);
   }
-  var today = new Date().toISOString().slice(0, 10);
-  if (readSetting('room_toast') !== today) {
-    saveSetting('room_toast', today);
+  var day = new Date().toISOString().slice(0, 10);
+  if (readSetting('room_toast') !== day) {
+    saveSetting('room_toast', day);
     toast(T('room.toast'), 6000);
   }
 }

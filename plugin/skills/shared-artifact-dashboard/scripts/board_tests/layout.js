@@ -273,7 +273,7 @@ module.exports = (t, tools) => {
   const manyProjects = Object.fromEntries(
     Array.from({ length: 11 }, (_, i) => [
       'p' + i,
-      { name: 'Project number ' + i + ' with a name of sixty characters, to the letter' , symbol: 'PR' + i },
+      { name: 'Project number ' + i + ' with a name of sixty characters, to the letter', symbol: 'PR' + i },
     ]),
   );
   const crowded = {
@@ -331,13 +331,19 @@ module.exports = (t, tools) => {
       }));
       ok(
         m.scrolls && m.wide && m.sym && r.focus === 'pp-row' && r.shown.startsWith('Project number') && !r.open,
-        '247 at ' + width + ': the menu of projects scrolls inside, and gives the focus back ' + JSON.stringify({ m, r }),
+        '247 at ' +
+          width +
+          ': the menu of projects scrolls inside, and gives the focus back ' +
+          JSON.stringify({ m, r }),
       );
     });
     t('248', { width, data: crowded }, async (p) => {
       await onPage(p);
       const rowOf = (name) =>
-        p.run((n) => [...document.querySelectorAll('#relpanel .vpage .rel')].findIndex((e) => e.textContent.includes(n)), name);
+        p.run(
+          (n) => [...document.querySelectorAll('#relpanel .vpage .rel')].findIndex((e) => e.textContent.includes(n)),
+          name,
+        );
       const cut = await p.run((n) => {
         const b = [...document.querySelectorAll('#relpanel .vpage .rel > b')].find((e) => e.textContent === n);
         return b.scrollWidth > b.clientWidth;
@@ -366,14 +372,18 @@ module.exports = (t, tools) => {
     await p.click('#relpanel details.mgr .mgr-x');
     await p.click('#relpanel .vcard .vb-arc');
     await p.click('.cf-dlg .danger.solid');
-    await p.until(() => Object.values(window.__m.store.releases).some((x) => x.d.name === '1.0' && x.d.status === 'archived'));
+    await p.until(() =>
+      Object.values(window.__m.store.releases).some((x) => x.d.name === '1.0' && x.d.status === 'archived'),
+    );
     await sleep(500);
     const closed = await p.run(() => document.querySelector('#relpanel .vb-arch-toggle').getAttribute('aria-expanded'));
     if (closed === 'false') {
       await p.click('#relpanel .vb-arch-toggle');
     }
     await p.click('#relpanel .vpage .restore');
-    const back = await p.until(() => Object.values(window.__m.store.releases).filter((x) => x.d.status === 'archived').length === 1);
+    const back = await p.until(
+      () => Object.values(window.__m.store.releases).filter((x) => x.d.status === 'archived').length === 1,
+    );
     await sleep(500);
     await p.click('#relpanel .vcard .vb-del');
     const asked = await p.until(() => !!document.querySelector('#relpanel details.mgr[open] .confirm:not([hidden])'));
@@ -382,7 +392,8 @@ module.exports = (t, tools) => {
     const made = await p.until(() => !!document.getElementById('nr-name'));
     ok(
       managed && back && asked && made,
-      '249 manage, archive, bring back, delete and a new version from the page ' + JSON.stringify({ managed, back, asked, made }),
+      '249 manage, archive, bring back, delete and a new version from the page ' +
+        JSON.stringify({ managed, back, asked, made }),
     );
   });
   t('250', { width: 390 }, async (p) => {
@@ -390,10 +401,14 @@ module.exports = (t, tools) => {
     await p.run(() => (window.__m.failWrites = true));
     await p.click('#relpanel .vcard .vb-arc');
     await p.click('.cf-dlg .danger.solid');
-    const said = await p.until(() => {
-      const toast = document.getElementById('toast');
-      return toast && toast.checkVisibility() && !toast.hidden && toast.textContent;
-    }, [], 10000);
+    const said = await p.until(
+      () => {
+        const toast = document.getElementById('toast');
+        return toast && toast.checkVisibility() && !toast.hidden && toast.textContent;
+      },
+      [],
+      10000,
+    );
     ok(!!said, '250 a failed save is still announced on this page ' + JSON.stringify(said));
   });
   t('6', { width: 390 }, async (p) => {
@@ -847,7 +862,8 @@ module.exports = (t, tools) => {
             under: top.every((x) => x.bottom - 4 <= t5.top + 1),
             apart: top.every((x, i) => top.every((y, j) => i === j || x.right <= y.left + 1 || y.right <= x.left + 1)),
             // on one line, or on the two that "sky" gives a title in the columns
-            cut: c.querySelector('h3').scrollWidth > c.querySelector('h3').clientWidth ||
+            cut:
+              c.querySelector('h3').scrollWidth > c.querySelector('h3').clientWidth ||
               c.querySelector('h3').scrollHeight > c.querySelector('h3').clientHeight,
           };
         });
@@ -970,7 +986,15 @@ module.exports = (t, tools) => {
         await see('menu of projects');
         await press('#pp-menu .add');
         await see('form of a project');
-        ok(!Object.keys(bad).length, '251 sky, ' + (dark ? 'dark' : 'light') + ' at ' + width + ': words and edges are readable ' + JSON.stringify(bad));
+        ok(
+          !Object.keys(bad).length,
+          '251 sky, ' +
+            (dark ? 'dark' : 'light') +
+            ' at ' +
+            width +
+            ': words and edges are readable ' +
+            JSON.stringify(bad),
+        );
       });
     }
   }

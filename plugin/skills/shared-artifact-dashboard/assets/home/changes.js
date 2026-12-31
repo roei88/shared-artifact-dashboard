@@ -222,8 +222,8 @@ class Plan {
       refuseIf(bad, `${where}: ${message}`);
     }
     refuseIf(k === 'title' && !v.trim(), `${where}: empty title`);
-    // marks of direction are ordinary in Hebrew and Arabic: only control characters
-    refuseIf(k === 'title' && /\p{Cc}/u.test(v), `${where}: title has a line break or another control character`);
+    // marks of direction are ordinary in Hebrew and Arabic: only control characters. A tab in a title was always taken
+    refuseIf(k === 'title' && /(?!\t)\p{Cc}/u.test(v), `${where}: title has a line break or another control character`);
   }
 
   // the same wording the page writes in its own log entries

@@ -55,7 +55,12 @@ function projectRow() {
   var image = document.createElement('img');
   image.src = iconOf(project);
   image.alt = '';
-  row.append(image, el('span', 'pp-name', project.name), el('b', 'pp-sym', project.symbol), el('span', 'pp-arrow', '▾'));
+  row.append(
+    image,
+    el('span', 'pp-name', project.name),
+    el('b', 'pp-sym', project.symbol),
+    el('span', 'pp-arrow', '▾'),
+  );
   row.setAttribute('aria-haspopup', 'menu');
   row.setAttribute('aria-expanded', $('pp-menu') && menuOpenerId === 'pp-row' ? 'true' : 'false');
   row.setAttribute('aria-label', T('project.pick_label', { name: project.name, symbol: project.symbol }));

@@ -422,7 +422,10 @@ module.exports = (t, tools) => {
     await p.run(() => window.__m.emit('releases'));
     await sleep(300);
     const second = await offered();
-    ok(first === 'v1.1' && second === 'beta 2', '243 the name offered for a new version ' + JSON.stringify([first, second]));
+    ok(
+      first === 'v1.1' && second === 'beta 2',
+      '243 the name offered for a new version ' + JSON.stringify([first, second]),
+    );
   });
   const logged = (n, key, pid = 'main') => ({
     project: pid,
@@ -492,7 +495,11 @@ module.exports = (t, tools) => {
     await p.click('.cf-dlg .danger.solid');
     await p.until(() => !document.querySelector('#room-del[disabled]') && window.refused === 3, [], 20000);
     await sleep(1500);
-    const left = await p.run(() => Object.values(window.__m.store.log).map((x) => x.d.title).sort());
+    const left = await p.run(() =>
+      Object.values(window.__m.store.log)
+        .map((x) => x.d.title)
+        .sort(),
+    );
     ok(
       left.join() === 'entry 1,entry 10,entry 2,entry 8,entry 9',
       '245 the oldest entries go; the newest and the highest number of each project stay ' + JSON.stringify(left),

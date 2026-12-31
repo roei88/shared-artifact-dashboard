@@ -31,8 +31,8 @@ import os
 import re
 import secrets
 import sys
-import unicodedata
 import time
+import unicodedata
 
 from board_config import enums, fill, find_board, load_config, load_docs, load_lang, read_json, use_source
 
@@ -198,7 +198,7 @@ class Planner:
                 raise RequestError(f"{where}: due must be YYYY-MM-DD") from None
         if k == "title" and not v.strip():
             raise RequestError(f"{where}: empty title")
-        if k == "title" and any(unicodedata.category(c) == "Cc" for c in v):
+        if k == "title" and any(c != "\t" and unicodedata.category(c) == "Cc" for c in v):
             raise RequestError(f"{where}: title has a line break or another control character")
         if k == "reporters" and (type(v) is not int or v < 1):
             raise RequestError(f"{where}: reporters must be a positive number")

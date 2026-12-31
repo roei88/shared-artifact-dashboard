@@ -175,6 +175,7 @@ function copyText(text) {
 
 // runs in the browser, sent once beside the two scripts: the day the key of an agent ends, in the language of the
 // page. Marked from 7 days before; null for an agent without an end
+// eslint-disable-next-line no-shadow -- the T of the script that calls it
 function keyEnd(a, T) {
   if (!a.ends) {
     return null;
@@ -182,8 +183,9 @@ function keyEnd(a, T) {
   const at = new Date(a.ends);
   const left = at - Date.now();
   const day = at.toLocaleDateString(document.documentElement.lang);
+  const soon = left < 7 * 864e5 ? 'soon' : 'note';
   return Object.assign(document.createElement('span'), {
-    className: left <= 0 ? 'ended' : left < 7 * 864e5 ? 'soon' : 'note',
+    className: left <= 0 ? 'ended' : soon,
     textContent: left <= 0 ? T('home.agent_ended') : T('home.agent_ends', { date: `\u2068${day}\u2069` }),
   });
 }

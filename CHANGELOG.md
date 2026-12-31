@@ -8,12 +8,11 @@ A board gets these when it is built and published again, a home when it is deplo
 
 Changed:
 
-- The symbol of a project, other than the main one, can be changed. The board keeps the old letters: a key written before still finds its task in the search and for agents, and is not given to another task. No project can take the letters that another has or had.
+- The symbol of a project, other than the main one, can be changed. The board keeps the old letters: a key written before still finds its task in the search and for agents, and is not given to another task. No project can take the letters that another has or had, also not through a copy that is put back into a home, and a backup that brings an earlier symbol back keeps the later one.
 - Agents read and change the tasks of every project of a home, not only the main one.
 - On a narrow screen the page of versions lists every version of the project, and under them every project, also one with no version yet. A wide screen has the same in a tab "Versions".
 - The script that writes to an Artifact board (`board_write.py`) works on every project, not only the main one: read `projects` and pass `--projects`.
-
-- The live demo opens in the dark green look, and the pictures of the README and of 0.1.5 and 0.1.6 are taken in it. A board of your own keeps the look its config names.
+- The live demo opens in the dark green look, and the pictures of the README and of the release pages are taken in it, each page from the code of its own version (0.1.0 had no green look, and one picture shows the editor look). A board of your own keeps the look its config names.
 
 Fixed:
 

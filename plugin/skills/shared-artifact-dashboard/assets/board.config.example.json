@@ -13,8 +13,5 @@
     ["task", "Change the version number to {v}", "", "omer"],
     ["task", "Check everything before the release", "", "omer"]
   ],
-  "eggs": {
-    "label": "Confetti when a task is done (on this device)",
-    "rules": [{ "id": "done", "on": { "change": "status", "to": ["closed"] }, "scene": "burst", "at": "card", "seconds": 3 }]
-  }
+  "eggs": { "preset": "dogs" }
 }

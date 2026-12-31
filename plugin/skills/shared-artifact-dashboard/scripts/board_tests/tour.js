@@ -328,4 +328,21 @@ module.exports = (t, tools) => {
       }
     }
   }
+  for (const width of [1280, 390]) {
+    t('232', { tour: true, width }, async (p) => {
+      const dogs = () =>
+        [...document.querySelectorAll('.tour-dog')].filter((d) => d.offsetWidth && d.naturalWidth).length;
+      const both = await p.until(
+        () => [...document.querySelectorAll('.tour-dog')].filter((d) => d.offsetWidth).length === 2,
+        [],
+        8000,
+      );
+      await sleep(300);
+      const seen = await p.run(dogs);
+      ok(
+        both && seen === 2,
+        '232 at ' + width + ': the two dogs are in the tour of a board that does not turn them off ' + seen,
+      );
+    });
+  }
 };

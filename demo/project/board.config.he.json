@@ -15,6 +15,7 @@
     ["task", "בדיקה לפני שחרור", "", "tal"]
   ],
   "eggs": {
+    "preset": "dogs",
     "label": "אנימציות (במכשיר הזה)",
     "rules": [
       { "id": "done", "on": { "change": "status", "to": "closed" }, "scene": "burst", "at": "card", "seconds": 3 },

@@ -13,8 +13,5 @@
     ["task", "העלאת מספר הגרסה ל-{v}", "", "omer"],
     ["task", "בדיקה לפני שחרור", "", "omer"]
   ],
-  "eggs": {
-    "label": "קונפטי כשמשלימים משימה (במכשיר הזה)",
-    "rules": [{ "id": "done", "on": { "change": "status", "to": ["closed"] }, "scene": "burst", "at": "card", "seconds": 3 }]
-  }
+  "eggs": { "preset": "dogs" }
 }

@@ -71,7 +71,7 @@ class Lang(unittest.TestCase):
                 list(c["packages"]),
                 list(c["sources"]),
                 [(r[0], r[3]) for r in c["release_template"]],
-                c["eggs"]["rules"],
+                c["eggs"],
             )
 
         self.assertEqual(shape(en), shape(he))

@@ -180,6 +180,7 @@ class Fake:
 
     def __init__(self, signed_in=True, claim=True, limit=False, listed=True, accounts=()):
         self.accounts = accounts
+        self.version = self.listed_version = None
         self.signed_in, self.claim, self.limit, self.listed = signed_in, claim, limit, listed
         self.args, self.setup_hash, self.codes = [], None, []
 
@@ -194,11 +195,13 @@ class Fake:
             return 0, ""
         if args[0] == "deployments":
             here = not self.accounts or account == self.accounts[-1]  # without a name wrangler looks in the first
-            return (0 if self.listed and here else 1), ""
+            return (0 if self.listed and here else 1), self.listed_version or ""
         self.setup_hash = args[args.index("--var") + 1].split(":", 1)[1]
         if self.limit:
             return 1, "Error: temporary account limit reached, too many requests"
         claim = f"Claim URL: {self.CLAIM}\n" if "--temporary" in args and self.claim else ""
+        if self.version:
+            claim += f"Current Version ID: {self.version}\n"
         return 0, f"{claim}Deployed triggers\n  {self.ADDRESS}\n"
 
     def api(self, state, path, method="GET", body=None, raw=None, ctype=None, key=None):
@@ -311,8 +314,21 @@ class Cloudflare(Base):
         fake = self.use(Fake())
         out, stopped = self.deploy()
         self.assertIsNone(stopped, out)
-        self.assertIn("MAILER:" + url, json.dumps(fake.args))
-        self.assertNotIn(kept["secret"], out)
+        said = json.dumps(fake.args)
+        self.assertIn("--secrets-file", said)
+        self.assertNotIn(kept["secret"], out + said)
+        self.assertFalse(os.path.exists(self.path(".shared-board", "build", "team", "secrets.json")))
+
+    def test_an_older_worker_of_the_same_name_is_not_the_claimed_one(self):
+        fake = self.use(Fake(signed_in=False))
+        fake.version = "11111111-2222-3333-4444-555555555555"
+        self.deploy("--accept-terms")
+        fake.listed_version = "99999999-0000-0000-0000-000000000000"
+        _, stopped = self.cli("claimed", "--name", "team")
+        self.assertIn("does not have the home yet", stopped)
+        self.assertTrue(home.load("team")["temporary"])
+        fake.listed_version = fake.version
+        self.assertIn("is yours", self.ok("claimed", "--name", "team"))
 
     def test_a_claim_that_came_too_late(self):
         self.use(Fake(signed_in=False, listed=False))
@@ -411,6 +427,7 @@ class Container(Base):
         self.assertIn(b"PUBLIC_URL", done.stderr)
 
     def test_railway_with_a_stand_in(self):
+        home.save("box", {"url": "https://script.google.com/macros/s/abc/exec", "secret": "the-secret"}, "mailer")
         ran = []
 
         def fake(args, **more):
@@ -428,6 +445,8 @@ class Container(Base):
         state = home.load("box")
         self.assertEqual(state["address"], "https://made-up.up.railway.app")
         self.assertIn("PUBLIC_URL=https://made-up.up.railway.app", ran[3])
+        self.assertIn("MAILER=https://script.google.com/macros/s/abc/exec", ran[3])
+        self.assertIn("MAILER_SECRET=the-secret", ran[3])
         self.assertNotIn(state["code"], json.dumps(ran) + out)
 
 

@@ -410,18 +410,51 @@ test(
       const mail = mails(h)[0];
       assert.equal(mail.to, 'omer@example.com');
       const code = codeIn(mail);
-      assert.ok(mail.text.includes('/signin?email='), 'a link that signs in with one button');
+      assert.ok(mail.text.includes('/signin?t='), 'a link that signs in with one button');
       await ask({ email: 'omer@example.com' });
       await home.sleep(300);
       assert.equal(mails(h).length, 1, 'not again within a minute');
       const wrong = code === '000000' ? '111111' : '000000';
       assert.equal((await ask({ email: 'omer@example.com', code: wrong })).status, 401);
-      const opened = await h.call('', '/signin?email=omer%40example.com&code=' + code);
+      const opened = await h.call('', '/signin?t=' + /signin\?t=([A-Za-z0-9_-]+)/.exec(mail.text)[1]);
       assert.equal(opened.headers.get('set-cookie'), null, 'opening the link changes nothing');
       const inside = await ask({ email: 'omer@example.com', code });
       assert.equal(inside.status, 303, inside.text);
       assert.equal((await h.call(keyOf(inside), '/api/home')).json.me.name, 'Omer');
       assert.equal((await ask({ email: 'omer@example.com', code })).status, 401, 'a code works once');
+    } finally {
+      await h.stop();
+    }
+  },
+  { bare: true },
+);
+
+test(
+  'email sign-in cannot be shut by a stranger: the link of the mail survives wrong codes, and a removed address is gone',
+  async () => {
+    const h = local();
+    const ask = (fields) => submit(h, '/signin', fields);
+    try {
+      await h.start();
+      await h.setup();
+      const made = (await h.call(h.owner, '/api/users', 'POST', { name: 'Omer', email: 'omer@example.com' })).json;
+      await ask({ email: 'omer@example.com' });
+      const mail = (await mailed(h, 1))[0];
+      const code = codeIn(mail);
+      const wrong = code === '000000' ? '111111' : '000000';
+      for (let i = 0; i < 6; i++) {
+        await ask({ email: 'omer@example.com', code: wrong });
+      }
+      assert.equal((await ask({ email: 'omer@example.com', code })).status, 401, 'the digits took their tries');
+      const token = /signin\?t=([A-Za-z0-9_-]+)/.exec(mail.text)[1];
+      const inside = await ask({ t: token });
+      assert.equal(inside.status, 303, 'the link still signs in');
+      assert.equal((await ask({ t: token })).status, 401, 'once');
+      const bad = await h.call('', '/signin', 'POST', { email: 'x' });
+      assert.equal(bad.status, 400);
+      await h.call(h.owner, '/api/users', 'DELETE', { id: made.id });
+      const list = (await h.call(h.owner, '/api/users')).json;
+      assert.ok(!JSON.stringify(list).includes('omer@'), 'the address went with the person');
     } finally {
       await h.stop();
     }

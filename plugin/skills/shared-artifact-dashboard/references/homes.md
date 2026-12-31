@@ -65,7 +65,7 @@ Without it, people get one-time links. With it, the owner writes down each perso
 
 1. `home.py mailer --name team` writes the script, with a secret of its own.
 2. Paste it into a new project at script.google.com, then Deploy, New deployment, Web app, "Execute as: Me", "Who has access: Anyone", and allow it to send mail.
-3. `home.py mailer --name team --url <the web app's address>`, then deploy or run the home again.
+3. `home.py mailer --name team --url <the web app's address>`, then deploy or run the home again. On Railway the same `home.py container --railway`; on a server of your own set `MAILER` and `MAILER_SECRET` in `.env` (both are in `~/.shared-board/team.mailer`).
 4. On `/users`, invite with an email. A person who already has a link can be given one with "Set email".
 
 Limits: a free Gmail account sends to 100 addresses a day (1,500 on Workspace); the home sends at most 90 a day, one a minute and 5 an hour for one address; a code works once, for 10 minutes, with 5 tries. Whoever can read the person's mail can sign in as them.

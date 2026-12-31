@@ -157,6 +157,20 @@ def mail_vars(name):
     return {"MAILER": kept["url"], "MAILER_SECRET": kept["secret"]} if kept.get("url") else {}
 
 
+def with_sender(name, out, deploy_with):
+    """the sender's address and secret go in a private file for the length of one deploy, not on the command line"""
+    values = mail_vars(name)
+    if not values:
+        return deploy_with([])
+    path = os.path.join(out, "secrets.json")
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        json.dump(values, f)
+    try:
+        return deploy_with(["--secrets-file", path])
+    finally:
+        os.remove(path)
+
+
 def mailer(a):
     kept = load(a.name, "mailer", must=False) or {"secret": secrets.token_urlsafe(24)}
     if a.url:
@@ -271,7 +285,8 @@ def run(a):
     state["address"] = f"http://127.0.0.1:{a.port}"
     # a new code each start: it is what gives the owner a key when the one kept here is lost
     state["code"], hashed = new_code()
-    with open(os.path.join(out, ".env"), "w", encoding="utf-8") as f:
+    private = os.open(os.path.join(out, ".env"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(private, "w", encoding="utf-8") as f:
         f.write(f"SETUP={hashed}\nKIND=computer\n")
         f.write("".join(f"{k}={v}\n" for k, v in mail_vars(a.name).items()))
     args = [exe, "serve", ".", "--experimental", "--env-file", ".env", "--data-dir", store]
@@ -371,12 +386,14 @@ def deploy(a):
     state = state or {"kind": "cloudflare", "temporary": signed_out, **people_of(cfg)}
     code, hashed = new_code()
     args = ["deploy", "--var", f"SETUP:{hashed}"] + (["--temporary"] if signed_out else [])
-    args += [x for k, v in mail_vars(a.name).items() for x in ("--var", f"{k}:{v}")]
-    status, text = npx(args, out)
+    status, text = with_sender(a.name, out, lambda more: npx([*args, *more], out))
     if status:
         if signed_out and re.search(r"temporary.*(limit|too many|rate)|too many.*temporary", text, re.I | re.S):
             raise Stop("Cloudflare gives no more temporary homes for now. Sign in instead: npx wrangler login")
         raise Stop("wrangler did not deploy:\n" + hidden(text))
+    version = re.search(r"Version ID: ([0-9a-f-]{36})", text)
+    if version:
+        state["version"] = version.group(1)
     if signed_out:
         link = CLAIM_URL.search(text)
         if not link:
@@ -424,7 +441,9 @@ def claimed(a):
     accounts = re.findall(r"\b[0-9a-f]{32}\b", npx(["whoami"], out)[1]) or [None]
     found = False
     for account in accounts:
-        if npx(["deployments", "list", "--name", a.name], out, account=account)[0] == 0:
+        status, listed = npx(["deployments", "list", "--name", a.name], out, account=account)
+        # a worker of the same name that was there before is another home: the version must be the one deployed here
+        if status == 0 and state.get("version", "") in listed:
             found = True
             if account:
                 state["account"] = account
@@ -551,11 +570,13 @@ def container(a):
     if "key" not in state:
         state["code"], hashed = new_code()
     if a.railway:
-        railway(out, state, hashed or new_code()[1])
+        railway(out, state, hashed or new_code()[1], [f"{k}={v}" for k, v in mail_vars(a.name).items()])
     save(a.name, state)
     say(f"The files are in {out}.")
     if hashed and not a.railway:
         say(f"Set these where it runs: PUBLIC_URL={state['address']}  SETUP={hashed}")
+        if mail_vars(a.name):
+            say(f"and MAILER and MAILER_SECRET, as kept in {state_file(a.name, 'mailer')} (url and secret)")
     say(f"When it answers: home.py owner-link --name {a.name}")
 
 
@@ -578,8 +599,8 @@ def owner_link(a):
     save(a.name, state)
     if state["kind"] == "cloudflare":
         out = state_dir("build", a.name, "x")[:-2]
-        mail = [x for k, v in mail_vars(a.name).items() for x in ("--var", f"{k}:{v}")]
-        status, text = npx(["deploy", "--var", f"SETUP:{hashed}", *mail], out, account=state.get("account"))
+        args = ["deploy", "--var", f"SETUP:{hashed}"]
+        status, text = with_sender(a.name, out, lambda more: npx([*args, *more], out, account=state.get("account")))
         if status:
             raise Stop("wrangler did not deploy:\n" + hidden(text))
         set_up(a.name, state, tries=10)

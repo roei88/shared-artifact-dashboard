@@ -50,11 +50,10 @@ const needInvitePage = (mail) =>
 const signInPage = (mail) => (mail ? htmlPage(T('home.signin_title'), emailForm()) : needInvitePage(false));
 
 // from the link of the email: opening it changes nothing, mail programs open links; one button signs in
-const confirmPage = (email, code) =>
+const confirmPage = (token) =>
   htmlPage(
     T('home.signin_title'),
-    `<form method="post" action="/signin"><input type="hidden" name="email" value="${escapeHtml(email)}">
-<input type="hidden" name="code" value="${escapeHtml(code)}">
+    `<form method="post" action="/signin"><input type="hidden" name="t" value="${escapeHtml(token)}">
 <button class="main" autofocus>${escapeHtml(T('home.signin_go'))}</button></form>`,
   );
 
@@ -414,14 +413,15 @@ function agentForm() {
 <section id="agent-rules"></section>`;
 }
 
-function usersPage(me, framed, mail) {
+function usersPage(me, framed, mail, mailFailed) {
   const texts = Object.fromEntries(Object.entries(TEXTS).filter(([k]) => k.startsWith('home.')));
   const quoted = (v) => JSON.stringify(v).replaceAll('<', '\\u003c');
   const data = [texts, { id: me.id, role: me.role, mail }].map(quoted);
   const agents = me.kind === 'person' && me.role !== 'viewer';
   const mine = `(${agentsScript})(${data[0]},${quoted(ABOUT.project.symbol)},${toolLines});`;
   const back = framed ? '' : `<p><a href="/">${escapeHtml(T('home.users_back'))}</a></p>`;
-  const body = `${back}
+  const failed = mailFailed && me.role === 'owner' ? paragraph(T('home.mail_failed')) : '';
+  const body = `${back}${failed}
 ${me.role === 'owner' ? inviteForm(mail) : ''}<div id="out" role="status"></div>
 ${agents ? agentForm() : ''}<script>(${usersScript})(${data.join(',')});${agents ? mine : ''}</script>`;
   return htmlPage(T('home.users_title'), body, { policy: "; script-src 'unsafe-inline'; connect-src 'self'", framed });

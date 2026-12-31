@@ -279,6 +279,8 @@ const SCHEMA = [
   'create table if not exists emails(email text primary key, person text)',
   'create table if not exists codes(email text primary key, hash text, made integer, tries integer)',
   'create table if not exists sends(email text, at integer)',
+  'create table if not exists links(hash text primary key, email text, made integer)',
+  'create table if not exists fails(email text, at integer)',
   'create table if not exists writes(person text, key text, seq integer, at text, primary key(person, key))',
   'create table if not exists files(id text primary key, type text, size integer, at text, by text)',
   'create table if not exists parts(id text, n integer, body blob, primary key(id, n))',
@@ -551,8 +553,12 @@ export class Board extends DurableObject {
     const seen = socket.deserializeAttachment();
     const me = seen && this.who(seen.person);
     try {
-      if (!me || !this.hasKey(seen.key)) {
+      if (!me) {
         socket.close(4401, 'removed');
+        return;
+      }
+      if (!this.hasKey(seen.key)) {
+        socket.close(4402, 'signed out'); // not removed: what this browser kept stays, and the next request says so
         return;
       }
       const news = this.since(seen.seq, seen.home, me);
@@ -598,10 +604,10 @@ export class Board extends DurableObject {
       this.waiting.add(wake);
       await change;
       clearTimeout(timer);
+      this.waiting.delete(wake);
       if (!this.hasKey(me.hash)) {
         throw new Refusal('signed_out', 'you were signed out on this device');
       }
-      this.waiting.delete(wake);
       const still = this.who(me.id);
       if (!still) {
         throw new Refusal('removed', 'your access to this board ended');
@@ -777,10 +783,19 @@ export class Board extends DurableObject {
       console.log('MAIL ' + JSON.stringify({ ...body, secret: undefined }));
       return;
     }
+    let failed = '';
     try {
-      await fetch(this.env.MAILER, { method: 'POST', body: JSON.stringify(body) });
+      const answer = await fetch(this.env.MAILER, { method: 'POST', body: JSON.stringify(body) });
+      const said = (await answer.text()).trim();
+      failed = answer.ok && said === 'ok' ? '' : 'it answered ' + answer.status; // never the answer itself
     } catch (e) {
-      console.log('the sender of email did not answer: ' + String((e && e.message) || e)); // the person asks again
+      failed = String((e && e.message) || e);
+    }
+    if (failed) {
+      console.log('the sender of email did not send: ' + failed);
+      this.sql.exec('insert or replace into about values(?,?)', 'mailfail', new Date().toISOString());
+    } else {
+      this.sql.exec("delete from about where k='mailfail'");
     }
   }
 
@@ -909,6 +924,11 @@ export class Board extends DurableObject {
       throw new Refusal('invalid_argument', 'there is no such person, or they are the last owner');
     }
     this.sql.exec('update people set left=1 where id=? or of=?', target.id, target.id);
+    // their address and the ways in that wait go with them; their keys stay, to tell "removed" from "signed out"
+    this.sql.exec('delete from codes where email in (select email from emails where person=?)', target.id);
+    this.sql.exec('delete from links where email in (select email from emails where person=?)', target.id);
+    this.sql.exec('delete from emails where person=?', target.id);
+    this.sql.exec('delete from invites where person=? and used is null', target.id);
     this.news();
     return { ok: true };
   }
@@ -1087,7 +1107,7 @@ export class Board extends DurableObject {
       return oauth(this, request, path, me);
     }
     if (path === '/users' && method === 'GET') {
-      return usersPage(me, url.searchParams.has('frame'), !!this.env.MAILER);
+      return usersPage(me, url.searchParams.has('frame'), !!this.env.MAILER, !!this.about('mailfail'));
     }
     if (path.startsWith('/lang/') && method === 'GET') {
       return this.language(path);

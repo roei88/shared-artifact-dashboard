@@ -1096,6 +1096,24 @@ export class Board extends DurableObject {
     return `BOARD_${ABOUT.project.symbol}_${label(agent.tool)}${before ? '_' + (before + 1) : ''}`;
   }
 
+  // the owner gives a person another role; their agents never have more than they do. One owner always stays
+  changeRole({ id, role }, me) {
+    if (me.kind !== 'person' || me.role !== 'owner') {
+      throw new Refusal('permission_denied', 'only the owner changes roles');
+    }
+    const target = this.who(String(id));
+    if (!target || target.kind !== 'person' || !ROLES.includes(role)) {
+      throw new Refusal('invalid_argument', 'there is no such person or role');
+    }
+    const owners = this.get("select count(*) n from people where role='owner' and kind='person' and not left").n;
+    if (target.role === 'owner' && role !== 'owner' && owners < 2) {
+      throw new Refusal('invalid_argument', 'the last owner stays an owner');
+    }
+    this.sql.exec('update people set role=? where id=?', role, target.id);
+    this.news();
+    return { ok: true };
+  }
+
   // the owner removes anyone but the last owner; a person removes their own agents
   remove({ id }, me) {
     const target = this.get('select id,role,kind,of from people where id=?', String(id));
@@ -1398,6 +1416,12 @@ export class Board extends DurableObject {
     }
     if (method === 'DELETE') {
       return json(this.remove(await body(), me));
+    }
+    if (method === 'PATCH') {
+      return json(this.changeRole(await body(), me));
+    }
+    if (method !== 'GET') {
+      throw new Refusal('invalid_argument', 'this address does not take that method', undefined, 405);
     }
     const mine = me.kind === 'person' && url.searchParams.has('mine');
     if (me.kind !== 'person' || (me.role !== 'owner' && !mine)) {

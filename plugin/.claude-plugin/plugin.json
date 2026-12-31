@@ -1,6 +1,6 @@
 {
   "name": "shared-artifact-dashboard",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Build and run shared, database-backed claude.ai Artifact boards (task, kanban, bug and release trackers), or the same board in your own Cloudflare account or container, in 10 languages, Arabic and Hebrew right to left, and update their tickets safely.",
   "author": { "name": "Roy Cohen" },
   "homepage": "https://roei88.github.io/shared-artifact-dashboard/",

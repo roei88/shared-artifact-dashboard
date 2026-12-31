@@ -59,7 +59,7 @@ The home never listens beyond this computer without `PUBLIC_URL`.
 
 ## People and agents
 
-The owner invites on `/users`: a link works once, for 7 days. Under "My agents" each person chooses a tool and gets its lines. An agent never has more rights than its person, and ends with them.
+The owner invites on `/users`: a link works once, for 7 days. There the owner also changes a person's role (owner, editor, viewer); one owner always stays. Under "My agents" each person chooses a tool and gets its lines. An agent never has more rights than its person, and ends with them.
 
 Signing in is the first way: the tool gets the address `<home>/mcp`, the browser opens, and the person presses "Allow". No key is made.
 
@@ -82,8 +82,10 @@ A key is the second way, for Cursor, Codex, Claude Code, another tool and a shel
 - Cloudflare free: 100,000 requests, 5 million rows read and 100,000 written a day, 5 GB stored, 10 ms of processor time a request. Over a daily limit, operations fail until 00:00 UTC; nothing is charged. The board shows no count of its own yet: the Cloudflare dashboard does.
 - A file is up to 7 MB.
 - The home holds each member to a pace and the board to a size (`429` with `Retry-After`, or `quota_exceeded`). What can stop a board, the numbers and the official pages: `docs/limits.md` of the repository.
-- Cloudflare can take a board back to any moment of the last 30 days. Elsewhere, run `home.py copy --name team --out <folder>` on a schedule of your own. The copy has the documents and files, never keys.
+- Cloudflare can take a board back to any moment of the last 30 days. Elsewhere, run `home.py copy --name team --out <folder>` on a schedule of your own. The copy has the documents, the files and the people (name, role, email address), never keys. `import` adds the people who are missing, with their roles, and prints a link for each one who signs in with a link.
 - A lost owner key: `home.py owner-link --name team` makes a new one.
+- A lost computer, or another one: what was kept in `~/.shared-board/` is not there. Sign in to wrangler with the same Cloudflare account and run `home.py deploy --config board.config.json --name team` with the same name and config. The board, its data and its people stay, you are the owner again, and a new link is printed. Tried on Cloudflare; not tried for a container.
+- The details for a fault report are copied, not sent: ask the person to press "Copy" under the diagnostics and send you the text.
 
 ## Lifting the limits: Cloudflare's paid plan (optional)
 

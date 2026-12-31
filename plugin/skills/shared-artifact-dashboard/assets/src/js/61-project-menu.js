@@ -356,6 +356,17 @@ async function saveProject(form, project, close) {
   scheduleMirror();
   toast(isNew ? T('project.created', { name: name, symbol: symbol }) : T('project.updated'));
 }
+// a modal form: Tab goes round inside it, and never to the page behind
+function keepTabInside(form, event) {
+  var parts = Array.prototype.filter.call(form.querySelectorAll('button, input, select, textarea'), function (part) {
+    return !part.disabled && part.getClientRects().length;
+  });
+  var at = parts.indexOf(document.activeElement);
+  if (event.shiftKey ? at <= 0 : at === parts.length - 1) {
+    event.preventDefault();
+    parts[event.shiftKey ? parts.length - 1 : 0].focus();
+  }
+}
 function openProjectForm(project) {
   var old = $('pp-form');
   if (old) {
@@ -398,6 +409,8 @@ function openProjectForm(project) {
     if (event.key === 'Escape') {
       event.preventDefault();
       close();
+    } else if (event.key === 'Tab') {
+      keepTabInside(form, event);
     }
   });
   form.addEventListener('submit', function (event) {

@@ -134,6 +134,16 @@ test(
   { timeout: 70000 },
 );
 
+test('the diagnostics of a home are copied, not sent: nobody there would receive them', async (h) => {
+  await fill(h);
+  const p = await open(h, await ownerLink(h));
+  const r = await p.run(() => ({
+    send: document.getElementById('diag-send').hidden,
+    copy: document.getElementById('diag-copy').hidden,
+  }));
+  assert.deepEqual(r, { send: true, copy: false });
+});
+
 test('on a phone: an open question is answered, the answer changed twice, and two files attached', async (h) => {
   await fill(h);
   const p = await open(h, (await h.invite('Phone')).link, { width: 390 });

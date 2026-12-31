@@ -23,7 +23,7 @@ Only the latest version gets fixes.
 - Each person can sign out their other devices, and the owner anybody's; agents stay connected. Signing out also ends invite links and emailed codes that were not used yet. An agent never has more rights than its person, and ends when the person is removed.
 - One member cannot stop the board for the others: documents have a depth and the board a size, and agents and people a pace (`docs/limits.md`).
 - A key of an agent is shown once. Keep it in a variable, not in a file of the repository.
-- A copy made with `home.py copy` has the documents and files, never keys.
+- A copy made with `home.py copy` has the documents, the files and the people (name, role, email address), never keys. Keep it like the board itself.
 
 How to set one up, and what was not tried: `plugin/skills/shared-artifact-dashboard/references/homes.md`.
 

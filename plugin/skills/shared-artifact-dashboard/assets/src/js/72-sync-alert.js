@@ -114,7 +114,7 @@ function showSyncAlert() {
     var tab = $('tt-diag');
     if (tab) {
       tab.click();
-      var send = $('diag-send');
+      var send = $(HOME ? 'diag-copy' : 'diag-send');
       if (send) {
         send.scrollIntoView({ block: 'center' });
         send.focus({ preventScroll: true });
@@ -152,3 +152,7 @@ function hideSyncAlert(recovered) {
 })();
 onClick($('diag-send'), sendDiag);
 onClick($('diag-copy'), copyDiag);
+// in a home what is sent stays with the sender, where nobody reads it: there the details are only copied
+if (HOME) {
+  $('diag-send').hidden = true;
+}

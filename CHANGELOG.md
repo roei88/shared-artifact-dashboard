@@ -1,6 +1,22 @@
 # Changelog
 
-What is new in each version, with pictures: [0.1.4](docs/releases/0.1.4.md), [0.1.3](docs/releases/0.1.3.md), [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+What is new in each version, with pictures: [0.1.5](docs/releases/0.1.5.md), [0.1.4](docs/releases/0.1.4.md), [0.1.3](docs/releases/0.1.3.md), [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+
+## 0.1.5 - 2026-12-31
+
+Repairs. A board gets them when it is built and published again, a home when it is deployed again. No data changes.
+
+Fixed:
+
+- A home put back from a copy keeps its people: everyone invited on the board is there again with the same role, and someone who was removed stays removed. Until now only the people of the config came back, all as editors, and the others were gone without a word. A copy now holds each person's name, role and email address; keys stay out. A copy made before 0.1.5 does not name its people.
+- In a home the button "Send details for checking" is gone: what it sent stayed with the sender and nobody received it, while the page said it was sent. "Copy" stays.
+- Deleting a version, keeping its tasks: when the tasks cannot be moved out of it, the version stays. Releasing a version and moving the open tasks on: when they cannot be moved, the version is not marked as released. Until now both went on.
+- The form of a project keeps the Tab key inside it.
+- `home.py owner-link` on a computer that did not set the home up says what to do: deploy with the same name and config, then ask again.
+
+Changed:
+
+- The owner of a home changes the role of a person on the page of people and agents: owner, editor or viewer. One owner always stays.
 
 ## 0.1.4 - 2026-12-31
 

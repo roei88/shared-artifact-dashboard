@@ -625,6 +625,11 @@ def container(a):
 
 
 def owner_link(a):
+    if not load(a.name, must=False):
+        raise Stop(
+            f"nothing is kept here about {a.name}. From another computer than the one that set it up: "
+            f"home.py deploy with the same name and config, then owner-link"
+        )
     state = load(a.name)
     if "code" in state:
         set_up(a.name, state, tries=3)
@@ -730,16 +735,47 @@ def import_(a):
     say(f"{len(docs)} documents and {len(attached(docs)) - len(left)} files are in the home.")
     if left:
         say("Left out: " + ", ".join(left))
-    add_people(state)
+    add_people(state, people_in_copy(a.source))
     check(a)
 
 
-def add_people(state):
-    have = {p["key"] for p in api(state, "/api/users") if p["kind"] == "person"}
-    for m in state["members"]:
-        if m["key"] not in have:
-            got = api(state, "/api/users", "POST", {"name": m["name"], "key": m["key"], "role": "editor"})
-            say(f"A link for {m['name']}, it works once: {got['link']}")
+def people_in_copy(folder):
+    """who a copy of a home says was there; None for dumps of a board and for a copy made before 0.1.5"""
+    board = os.path.join(folder, "board.json")
+    if not os.path.exists(board):
+        return None
+    with open(board, encoding="utf-8") as f:
+        return json.load(f).get("people")
+
+
+def add_person(state, body, email):
+    if email:
+        try:
+            return api(state, "/api/users", "POST", {**body, "email": email})
+        except Stop as e:
+            if "no sender of email" not in str(e):
+                raise
+            say(f"{body['name']} signs in by email, and this home has no sender of email: a link instead")
+    return api(state, "/api/users", "POST", body)
+
+
+def add_people(state, people=None):
+    """the people of the copy, each with their role, also those who were removed; without them those of the config"""
+    if people is None:
+        people = [{**m, "role": "editor"} for m in state["members"]]
+    there = {p["key"]: p for p in api(state, "/api/users") if p["kind"] == "person"}
+    for p in people:
+        have = there.get(p["key"])
+        left = p.get("left")
+        if not have:
+            body = {"name": p["name"], "key": p["key"], "role": p["role"]}
+            got = add_person(state, body, None if left else p.get("email"))
+            if left:
+                api(state, "/api/users", "DELETE", {"id": got["id"]})
+            elif "link" in got:
+                say(f"A link for {p['name']}, it works once: {got['link']}")
+        elif not left and not have["left"] and have["role"] != p["role"] and have["role"] != "owner":
+            api(state, "/api/users", "PATCH", {"id": have["id"], "role": p["role"]})
 
 
 def check(a):
@@ -770,6 +806,11 @@ def write_copy(state, out):
         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "from": {"kind": state["kind"], "url": state["address"]},
         "members": [state["owner"], *state["members"]],
+        "people": [
+            {k: p[k] for k in ("key", "name", "role", "left", "email") if k in p}
+            for p in api(state, "/api/users")
+            if p["kind"] == "person"
+        ],
         "docs": moving_docs(got["docs"]),
         "files": got["files"],
     }

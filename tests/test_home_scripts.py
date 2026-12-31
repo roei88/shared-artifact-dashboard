@@ -175,6 +175,15 @@ class Computer(Base):
         self.assertNotIn("A link for", out, "the people are there already")
         self.assertEqual(len(os.listdir(os.path.join(self.tmp, ".shared-board", "backups"))), 1)
 
+        # someone invited on the board itself, and someone of the config who was removed there
+        home.api(state, "/api/users", "POST", {"name": "Tal", "key": "tal", "role": "viewer"})
+        gone = next(p for p in home.api(state, "/api/users") if p["key"] == state["members"][0]["key"])
+        home.api(state, "/api/users", "DELETE", {"id": gone["id"]})
+
+        def people(name):
+            users = home.api(home.load(name), "/api/users")
+            return sorted((p["key"], p["role"], p["left"]) for p in users if p["kind"] == "person")
+
         self.ok("copy", "--name", "one", "--out", self.path("copy"))
         with open(self.path("copy", "board.json"), encoding="utf-8") as f:
             text = f.read()
@@ -191,6 +200,7 @@ class Computer(Base):
         self.start("two")
         out = self.ok("import", "--name", "two", "--from", self.path("copy"))
         self.assertIn("5 of 5 documents are the same", out)
+        self.assertEqual(people("two"), people("one"), "who was there is there again, with the same role")
         self.assertIn("5 of 5", self.ok("check", "--name", "two", "--from", src))
 
         out = self.ok("owner-link", "--name", "one")

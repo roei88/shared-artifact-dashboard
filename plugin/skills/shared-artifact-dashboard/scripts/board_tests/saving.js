@@ -885,4 +885,113 @@ module.exports = (t, tools) => {
       },
     );
   }
+  // ---- 0.1.4 ----
+  const fiveLines = { ...data, items: { ...data.items, s2: { ...data.items.s2, note: 'a\nb\nc\nd\ne' } } };
+  for (const [theirs, want] of [
+    ['a\nb\nC\nd\ne', 'A\nb\nC\nd\nE'],
+    ['a2\nb\nc\nd\ne', 'A\na2\nb\nc\nd\nE'],
+  ]) {
+    t('227', { data: fiveLines }, async (p) => {
+      // this person's change waits, and somebody else changes the same text: nobody is asked
+      await p.until(cards);
+      await failing(p, true);
+      await change(p, 'e-note-s2', 'A\nb\nc\nd\nE');
+      await sleep(500);
+      await other(p, 's2', { note: theirs });
+      const told = await p.until(
+        (text) => {
+          const box = document.getElementById('toast');
+          return !!box && !box.hidden && box.textContent.includes(text);
+        },
+        [T['merge.done'].split('}').pop().trim()],
+        3000,
+      );
+      await failing(p, false);
+      const there = await saved(p, 's2', 'note', want, 40000);
+      ok(
+        there && !!told === want.includes('a2'),
+        '227 two people change different lines of one text: each line once, and the person is told only when both ' +
+          'versions of a line stay ' +
+          JSON.stringify([await val(p, 'items', 's2', 'note'), !!told]),
+      );
+    });
+  }
+  t('228', {}, async (p) => {
+    const second = await tools.b.open({ ctx: p.ctx });
+    const type = async (page, id, text) => {
+      await openCard(page, 'e-note-' + id);
+      await page.until((i) => !!document.getElementById('e-note-' + i), [id]);
+      await page.run(
+        (i, v) => {
+          const field = document.getElementById('e-note-' + i);
+          field.value = v;
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+        },
+        id,
+        text,
+      );
+    };
+    await type(p, 's1', 'typed in the first tab');
+    await type(second, 's2', 'typed in the second tab');
+    await second.close();
+    await again(p);
+    await openCard(p, 'e-note-s1');
+    const note = await p.until(() => (document.getElementById('e-note-s1') || {}).value);
+    ok(
+      note === 'typed in the first tab',
+      '228 a text typed in one tab and not saved is not lost when another tab keeps one too ' + JSON.stringify(note),
+    );
+  });
+  t('229', { canWrite: false }, async (p) => {
+    await p.until(cards);
+    await sleep(300);
+    await openCard(p, 'e-due-s1');
+    await p.run(() => {
+      const field = document.getElementById('e-due-s1');
+      field.value = '2027-05-05';
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+      field.dispatchEvent(new Event('blur'));
+    });
+    await sleep(300);
+    const said = await toastText(p);
+    ok(
+      said === T['msg.no_connection'],
+      '229 a due date that was not saved is not said to be saved ' + JSON.stringify(said),
+    );
+  });
+  const answered = { ...data, items: { ...data.items, s4: { ...data.items.s4, answer: 'do it', status: 'new' } } };
+  for (const refused of [false, true]) {
+    t('230', { data: answered }, async (p) => {
+      await p.until(cards);
+      await failing(p, refused);
+      const before = await p.run(() => Object.keys(window.__m.store.items).length);
+      await p.run(() => {
+        [...document.querySelectorAll('#items [data-id="s4"] summary')].forEach((x) => x.click());
+      });
+      await p.until(
+        (x) => [...document.querySelectorAll('.acts button')].some((y) => y.textContent === x),
+        [T['card.task_from_answer']],
+      );
+      await p.run((x) => {
+        const button = [...document.querySelectorAll('.acts button')].find((y) => y.textContent === x);
+        button.click();
+        button.click();
+      }, T['card.task_from_answer']);
+      const said = await p.until(
+        () => {
+          const box = document.getElementById('toast');
+          return box && !box.hidden ? box.textContent : '';
+        },
+        [],
+        9000,
+      );
+      const made = (await p.run(() => Object.keys(window.__m.store.items).length)) - before;
+      const failure = T['form.not_saved'].split('{')[0];
+      ok(
+        refused ? made === 0 && said.startsWith(failure) : made === 1,
+        '230 a task from an answer: two presses make one, and one that was refused is said ' +
+          JSON.stringify([made, said]),
+      );
+    });
+  }
 };

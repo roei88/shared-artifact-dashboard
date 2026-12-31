@@ -226,10 +226,11 @@ async function sendUpdate(col, id, data) {
         if (!(field in entry.d)) {
           return;
         }
-        var value =
-          isSame(cur[field], entry.d[field]) || isKnownValue(entry, field, cur[field])
-            ? entry.d[field]
-            : mergeField(entry, field, cur[field]);
+        var isMine = isSame(cur[field], entry.d[field]) || isKnownValue(entry, field, cur[field]);
+        var value = isMine ? entry.d[field] : mergeField(entry, field, cur[field]);
+        if (!isMine) {
+          tellBothKept(entry, field, cur[field]);
+        }
         if (!isSame(value, data[field])) {
           doc[field] = value;
         }

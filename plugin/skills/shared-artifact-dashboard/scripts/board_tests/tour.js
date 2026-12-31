@@ -101,7 +101,8 @@ module.exports = (t, tools) => {
         ]),
       );
     // the daily backup is written by the board itself some seconds after it opens, however long the tour takes
-    const writeN = (p) => p.run(() => window.__m.writes.filter((w) => !String(w[1]).startsWith('backup')).length);
+    // not the daily copy, which the board makes by itself some 8 seconds after it opened
+    const writeN = (p) => p.run(() => window.__m.writes.filter((w) => !/^(backup|board_state)/.test(w[1])).length);
     for (const [width, dark] of [
       [1280, false],
       [390, true],

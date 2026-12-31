@@ -20,9 +20,9 @@ function uiState() {
   var scrolls = {};
   var createBox = $('createbox');
   var form = null;
-  Array.prototype.forEach.call(document.querySelectorAll('column'), function (b) {
-    if (b.scrollTop) {
-      scrolls[b.dataset.col] = b.scrollTop;
+  Array.prototype.forEach.call(document.querySelectorAll('#items .col-b'), function (column) {
+    if (column.scrollTop) {
+      scrolls[column.dataset.col] = column.scrollTop;
     }
   });
   if (createBox && !createBox.hidden) {

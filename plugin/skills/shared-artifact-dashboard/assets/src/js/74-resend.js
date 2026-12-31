@@ -87,6 +87,11 @@ async function resend(write) {
     if (!Object.keys(changed).length) {
       return false;
     }
+    Object.keys(changed).forEach(function (field) {
+      if (!isKnownValue(edit, field, cur[field])) {
+        tellBothKept(edit, field, cur[field]);
+      }
+    });
     write.upto = lastHeldEntryId(edit);
     write.data = changed;
     rememberEdit(write.col, write.id, changed, cur);

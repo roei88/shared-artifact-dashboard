@@ -627,18 +627,20 @@ module.exports = (t, tools) => {
                 const m = window.__m;
                 const s = m.snapOf(Object.keys(m.store.items).map((id) => ({ id, d: m.store.items[id].d })));
                 s.metadata = { fromCache: false, hasPendingWrites: true };
-                setTimeout(() => f(s), 50);
+                setTimeout(() => {
+                  f(s);
+                  // the teammate's change comes right after it, and no answer brings it: the page has to ask
+                  m.store.items.s2 = { v: 9, d: { ...m.store.items.s2.d, title: 'renamed by a teammate' } };
+                }, 50);
                 return () => {};
               },
             };
       };
     });
-    await sleep(3600);
-    await other(p, 's2', { title: 'renamed by a teammate' });
     const seen = await p.until(
       () => document.querySelector('#items').textContent.includes('renamed by a teammate'),
       [],
-      6000,
+      15000,
     );
     ok(seen, "185 a connection that starts with this person's own change is asked again a moment later");
   });

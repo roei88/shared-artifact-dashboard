@@ -59,26 +59,31 @@ function saveCache() {
     }
   }, 3000);
 }
-var drafts = (function () {
+function readDrafts() {
   try {
-    return JSON.parse(readSetting('drafts', '{}'));
+    return JSON.parse(readSetting('drafts', '{}')) || {};
   } catch (error) {
     return {};
   }
-})();
+}
+var drafts = readDrafts();
 Object.keys(drafts).forEach(function (key) {
   var draft = drafts[key];
   if (draft && typeof draft === 'object' && Date.now() - (draft.t || 0) > 1209600000) {
     delete drafts[key];
   }
 });
+// only this one draft is written: another tab of the same browser keeps its own beside it
 function saveDraft(key, value) {
-  if (value) {
-    drafts[key] = value;
-  } else {
-    delete drafts[key];
-  }
+  var stored = readDrafts();
+  [drafts, stored].forEach(function (all) {
+    if (value) {
+      all[key] = value;
+    } else {
+      delete all[key];
+    }
+  });
   if (keepOn()) {
-    saveSetting('drafts', JSON.stringify(drafts));
+    saveSetting('drafts', JSON.stringify(stored));
   }
 }

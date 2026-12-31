@@ -17,6 +17,7 @@ import tarfile
 import tempfile
 import threading
 import unittest
+import urllib.error
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,6 +35,31 @@ def workerd():
     own = os.path.join(HERE, "..", "node_modules", "@cloudflare", "workerd-" + system, "bin", exe)
     found = os.environ.get("WORKERD") or own
     return found if os.path.isfile(found) else None
+
+
+class TooFast(unittest.TestCase):
+    """a home that says "too fast" says how long to wait: a copy of many files waits and goes on"""
+
+    def ask(self, answers, sleeps):
+        def answer(request, timeout):
+            code, seconds = answers.pop(0)
+            if code == 200:
+                return contextlib.closing(io.BytesIO(b'{"ok": true}'))
+            body = io.BytesIO(json.dumps({"message": "too fast"}).encode())
+            raise urllib.error.HTTPError(request.full_url, code, "x", {"Retry-After": seconds}, body)
+
+        with mock.patch.object(home.OPENER, "open", answer), mock.patch.object(home.time, "sleep", sleeps.append):
+            return home.api({"address": "http://127.0.0.1:1", "key": "k"}, "/api/home")
+
+    def test_waits_as_told_and_goes_on(self):
+        sleeps = []
+        self.assertEqual(self.ask([(429, "20"), (429, "3"), (200, "")], sleeps), {"ok": True})
+        self.assertEqual(sleeps, [21, 4])
+
+    def test_gives_up_when_the_day_is_used_up_or_it_never_ends(self):
+        for answers in ([(429, "40000")], [(429, "1")] * 4, [(403, "1")]):
+            with self.assertRaises(home.Stop):
+                self.ask(list(answers), [])
 
 
 class Base(unittest.TestCase):

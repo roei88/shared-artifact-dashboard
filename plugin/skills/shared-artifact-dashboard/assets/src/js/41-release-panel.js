@@ -477,10 +477,11 @@ function releaseStateFields(release) {
   dateLabel.htmlFor = 'r-date';
   dateLabel.textContent = T('field.due');
   dateLabel.appendChild(
-    dateField('r-date', release.targetDate, function (value) {
-      updateDoc('releases', release.id, { targetDate: value });
+    dateField('r-date', release.targetDate, async function (value) {
       var date = value ? formatDate(value) : T('common.removed');
-      toast(T('rel.due_set', { name: release.name, date: date }));
+      if (await updateDoc('releases', release.id, { targetDate: value })) {
+        toast(T('rel.due_set', { name: release.name, date: date }));
+      }
     }),
   );
   grid.appendChild(dateLabel);

@@ -2,9 +2,9 @@
 // Node 22+ and an installed Chrome, Edge or Chromium (set CHROME=<path> if it is not found). Nothing leaves this computer.
 const { spawn } = require('child_process');
 const fs = require('fs');
+const http = require('http');
 const os = require('os');
 const path = require('path');
-const { pathToFileURL } = require('url');
 
 // A missing tool is one line that says what to do, not a stack trace.
 const need = (msg) => {
@@ -335,22 +335,61 @@ function addReading(p, S) {
   };
 }
 
-// a real mouse click: fails when the element is hidden or covered, as it would for a person
+// a real mouse click: fails when the element is hidden or covered, as it would for a person. The board can be drawn again
+// between the press and the release: then the click reaches nothing, and it is pressed again, as a person would
 async function clickElement(p, S, sel, at) {
+  for (let tries = 0; tries < 4; tries++) {
+    await pressElement(p, S, sel, at);
+    // undefined: the click has loaded another page
+    if ((await p.run(() => window.__clicked).catch(() => undefined)) !== false) {
+      return;
+    }
+  }
+}
+
+async function pressElement(p, S, sel, at) {
   const r = await p.run(
-    (s, i) => {
-      const e = document.querySelectorAll(s)[i];
-      if (!e) {
-        return { why: 'missing' };
+    async (s, i) => {
+      // a person presses what stands still: a picture that loads, or fails to, moves what is under it
+      const frame = () => new Promise((next) => setTimeout(next, 20));
+      let e;
+      let b = null;
+      for (let n = 0; n < 25; n++) {
+        const was = b;
+        e = document.querySelectorAll(s)[i];
+        if (!e) {
+          return { why: 'missing' };
+        }
+        e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+        b = e.getBoundingClientRect();
+        if (was && was.x === b.x && was.y === b.y && was.width === b.width) {
+          break;
+        }
+        await frame();
       }
-      e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-      const b = e.getBoundingClientRect();
       const x = b.x + b.width / 2;
       const y = b.y + b.height / 2;
       const t = document.elementFromPoint(x, y);
-      return b.width && t && (e.contains(t) || t.contains(e))
-        ? { x, y }
-        : { why: 'hidden or covered by ' + (t ? t.tagName + '.' + t.className : 'nothing') };
+      if (!(b.width && t && (e.contains(t) || t.contains(e)))) {
+        return { why: 'hidden or covered by ' + (t ? t.tagName + '.' + t.className : 'nothing') };
+      }
+      // only when what lies there is taken away under the pointer was the click lost
+      window.__clicked = undefined;
+      const reached = ({ target }) => {
+        // what was there, or its successor at the same place
+        window.__clicked = t.contains(target) || !!(target.closest && target.closest(s));
+      };
+      window.addEventListener('click', reached, { capture: true, once: true });
+      window.addEventListener(
+        'mouseup',
+        () =>
+          setTimeout(() => {
+            window.removeEventListener('click', reached, true);
+            window.__clicked = window.__clicked ?? t.isConnected;
+          }, 0),
+        { capture: true, once: true },
+      );
+      return { x, y };
     },
     sel,
     at,
@@ -462,20 +501,41 @@ async function closeChrome(proc, send, dir) {
   }
 }
 
+// The page comes from an address, as on claude.ai and in a home. From a file, Chrome on Linux comes back from about every
+// second reload with its storage empty (35 of 72; from an address 0 of 72)
+function servePage(files) {
+  const server = http.createServer((request, response) => {
+    const body = files.get(request.url.split('?')[0]);
+    const type = request.url.includes('.js') ? 'text/javascript' : 'text/html';
+    response.writeHead(body ? 200 : 404, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store' });
+    response.end(body);
+  });
+  return new Promise((resolve, reject) => {
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve(server));
+  });
+}
+
 async function launch(builtFile, data) {
   const chrome = findChrome(); // first: without Chrome that is the one line to say, whatever else is wrong
   const prefix = (/"storagePrefix":"(\w+)"/.exec(fs.readFileSync(builtFile, 'utf8')) || [])[1];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
-  const file = path.join(dir, 'page.html');
-  fs.writeFileSync(file, wrap(fs.readFileSync(builtFile, 'utf8')));
-  // the files of the other languages stand beside the built page, so they stand beside its copy too
+  const files = new Map([['/page.html', wrap(fs.readFileSync(builtFile, 'utf8'))]]);
+  // the files of the other languages stand beside the built page
   const lang = path.join(path.dirname(path.resolve(builtFile)), 'lang');
-  if (fs.existsSync(lang)) {
-    fs.cpSync(lang, path.join(dir, 'lang'), { recursive: true });
+  for (const name of fs.existsSync(lang) ? fs.readdirSync(lang) : []) {
+    files.set('/lang/' + name, fs.readFileSync(path.join(lang, name)));
   }
   const started = startChrome(chrome, dir);
   const { send, on } = await connect(await started.url);
-  const browser = { send, on, data, url: pathToFileURL(file).href, tourKey: prefix && prefix + '_tour' };
-  return { url: browser.url, open: (opt) => openPage(browser, opt), close: () => closeChrome(started.proc, send, dir) };
+  const server = await servePage(files);
+  const url = `http://127.0.0.1:${server.address().port}/page.html`;
+  const browser = { send, on, data, url, tourKey: prefix && prefix + '_tour' };
+  const close = async () => {
+    await closeChrome(started.proc, send, dir);
+    server.closeAllConnections();
+    server.close();
+  };
+  return { url, open: (opt) => openPage(browser, opt), close };
 }
 module.exports = { launch, loadData, sleep };

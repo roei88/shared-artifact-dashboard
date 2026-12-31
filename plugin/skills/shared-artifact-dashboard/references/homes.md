@@ -61,7 +61,7 @@ The home never listens beyond this computer without `PUBLIC_URL`.
 
 ## People and agents
 
-The owner invites on `/users`: a link works once, for 7 days. Signing in is kept in one browser: each other device or browser of the same person (also Chrome beside Safari on one phone, or a private window) needs a new link, opened there. Both stay signed in, as the same person. The owner makes it with "New link" in that person's row; for the owner's own second device: `home.py owner-link`. With codes by email each person does it alone. There the owner also changes a person's role (owner, editor, viewer); one owner always stays. Under "My agents" each person chooses a tool and gets its lines. An agent never has more rights than its person, and ends with them.
+The owner invites on `/users`: a link works once, for 7 days. Signing in is kept in one browser: each other device or browser of the same person (also Chrome beside Safari on one phone, or a private window) needs a new link, opened there. Both stay signed in, as the same person. The owner makes it with "New link" in that person's row; for the owner's own second device: `home.py owner-link`. With codes by email each person does it alone. On `/users` the owner also changes a person's role (owner, editor, viewer); one owner always stays. Under "My agents" each person chooses a tool and gets its lines. An agent never has more rights than its person, and ends with them.
 
 An agent works on every project of the board. A key names its project by its letters; to list or create in a project other than the main one, `read_tasks` and `change_tasks` (and `/api/tasks`, `/api/change`) take `project`, its letters. One request changes one project.
 

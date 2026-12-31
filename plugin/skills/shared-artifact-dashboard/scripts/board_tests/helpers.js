@@ -19,39 +19,47 @@ module.exports = (tools) => {
         [],
         10000,
       );
-    // A runner's browser sometimes comes back from a reload with its storage empty, or with values gone back to older
-    // ones. What it holds at the very moment of leaving is noted in history.state (only this page can write it), and the
-    // next load puts back whatever differs, before the page's own code runs
-    await p.run(() => {
+    const had = await p.run(() => {
       window.__old = 1;
-      window.addEventListener('pagehide', () => {
-        try {
-          history.replaceState({ ...history.state, test_storage: { ...localStorage } }, '');
-        } catch (e) {}
-      });
-    });
-    const keep = await p.send('Page.addScriptToEvaluateOnNewDocument', {
-      source: `(${() => {
-        try {
-          const state = history.state;
-          const was = state && state.test_storage;
-          if (!was) {
-            return;
-          }
-          const rest = { ...state };
-          delete rest.test_storage;
-          history.replaceState(Object.keys(rest).length ? rest : null, '');
-          const lost = Object.keys(was).filter((key) => localStorage.getItem(key) !== was[key]);
-          lost.forEach((key) => localStorage.setItem(key, was[key]));
-          if (lost.length) {
-            console.log('NOTE the browser lost storage at a reload: put back before the page ran');
-          }
-        } catch (e) {}
-      }})()`,
+      try {
+        localStorage.setItem('test_mark', '1');
+        return { ...localStorage };
+      } catch (e) {
+        return {};
+      }
     });
     await p.send('Page.reload');
     await loaded();
-    await p.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: keep.identifier });
+    for (
+      let k = 0;
+      k < 3 &&
+      had.test_mark &&
+      // all of it can be gone, or only what was written last: the edits that are not saved yet
+      (await p.run(
+        (keys) => {
+          try {
+            return keys.some((key) => localStorage.getItem(key) === null);
+          } catch (e) {
+            return false;
+          }
+        },
+        Object.keys(had).filter((key) => key === 'test_mark' || key.endsWith('_local3')),
+      ));
+      k++
+    ) {
+      console.log('NOTE the browser emptied its storage at a reload: put back, loaded again');
+      await p
+        .run((had2) => {
+          window.__old = 1;
+          localStorage.clear();
+          for (const k2 in had2) {
+            localStorage.setItem(k2, had2[k2]);
+          }
+          location.reload();
+        }, had)
+        .catch(() => {});
+      await loaded();
+    }
     await sleep(300);
   };
   // hook(): fn(real, op, data) stands in for every write to one collection; real() does the write

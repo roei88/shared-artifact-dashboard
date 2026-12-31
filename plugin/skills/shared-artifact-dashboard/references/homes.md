@@ -1,6 +1,6 @@
 # A home for the board: for people without a Claude account
 
-A home is the board's own server, instead of a claude.ai Artifact. There are two kinds that others can reach: a Cloudflare account, and a container (Railway or a server of your own); it can also run on one computer only, to try it. It is one small program that serves the same board page and keeps the data itself. People join with a link, without an account. Agents of any tool read and change tasks with a key of their own. Everything is set up with `scripts/home.py` (`python3` on Mac and Linux).
+A home is the board's own server, instead of a claude.ai Artifact. There are two kinds that others can reach: a Cloudflare account, and a container (Railway or a server of your own); it can also run on one computer only, to try it. It is one small program that serves the same board page and keeps the data itself. People join with a link, without an account. Agents of any tool read and change tasks: they sign in, or use a key of their own. Everything is set up with `scripts/home.py` (`python3` on Mac and Linux).
 
 ## Which home
 
@@ -10,11 +10,14 @@ A home is the board's own server, instead of a claude.ai Artifact. There are two
 - **This computer only** (`home.py run`): to try it, or for one person. Nobody else can reach it.
 - **A static host, Notion, an Artifact of another tool:** they can hold a link to the board, not the board. Nothing there keeps data for people without an account.
 
+**Set a home up from Claude Code on a computer, not from a cloud session** (claude.ai/code, a phone). A cloud session does not reach Cloudflare or Railway by default, the page that claims a home opens in the browser of the machine that runs the command, and the owner's key is kept in `~/.shared-board/` there, which a cloud session loses. In a cloud session: fill in the config, build and show the board, give the person the config and the `texts` folder, and say that the rest is done on a computer.
+
 ## Cloudflare, three steps
 
-1. `home.py deploy --config board.config.json --name team`. It runs `npx wrangler@4.177.0`.
-   - Signed in to wrangler: an ordinary deploy. Running it again updates the code and keeps data and people. `--domain board.example.com` uses a domain of yours.
-   - Not signed in: it names Cloudflare's terms and privacy policy and stops. `--accept-terms` goes on with a temporary home: on the internet and **empty**, gone after 60 minutes unless claimed.
+1. `home.py deploy --config board.config.json --name team`. It needs Node.js with `npx`, and runs `npx wrangler@4.177.0`.
+   - Signed in to wrangler (`npx wrangler login`): an ordinary deploy. Running it again updates the code and keeps data and people. `--domain board.example.com` uses a domain of yours, and is remembered for the next deploys.
+   - Not signed in, a new home: it names Cloudflare's terms and privacy policy and stops. `--accept-terms` goes on with a temporary home: on the internet and **empty**, gone after 60 minutes unless claimed.
+   - It refuses a permanent home while you are signed out (sign in first), and a temporary home once you are signed in (claim it, then `home.py claimed`).
 2. A temporary home only: `home.py claim --name team` opens the page where it becomes yours. There the person does what only a person can: password, the mail to confirm, the check that they are human. Then `home.py claimed --name team`.
 3. Copy the tasks in (`moving.md`), and send each person their link.
 
@@ -52,6 +55,8 @@ A key is the second way, for Cursor, Codex, Claude Code, another tool and a shel
 - A firewall or bot protection in front of a domain of your own must let `/mcp`, `/oauth/` and `/.well-known/` through.
 - A connection ends after 90 days. Allow it again then.
 
+`board_url` stays empty for a home: the board knows its own address. `.claude/board.json` is for Artifact boards only; a session finds a home through its MCP connection or its key.
+
 ## Limits and copies
 
 - Cloudflare free: 100,000 requests, 5 million rows read and 100,000 written a day, 5 GB. Over it, operations fail until 00:00 UTC; nothing is charged.
@@ -65,11 +70,11 @@ Without it, people get one-time links. With it, the owner writes down each perso
 
 1. `home.py mailer --name team` writes the script, with a secret of its own.
 2. Paste it into a new project at script.google.com, then Deploy, New deployment, Web app, "Execute as: Me", "Who has access: Anyone", and allow it to send mail.
-3. `home.py mailer --name team --url <the web app's address>`, then deploy or run the home again. On Railway the same `home.py container --railway`; on a server of your own set `MAILER` and `MAILER_SECRET` in `.env` (both are in `~/.shared-board/team.mailer`).
+3. `home.py mailer --name team --url <the web app's address>`, then deploy or run the home again. On Railway the same `home.py container --railway`; on a server of your own set `MAILER` and `MAILER_SECRET` in `.env` (in `~/.shared-board/team.mailer`: `MAILER` is its `url` and `MAILER_SECRET` its `secret`).
 4. On `/users`, invite with an email. A person who already has a link can be given one with "Set email".
 
-Limits: a free Gmail account sends to 100 addresses a day (1,500 on Workspace); the home sends at most 90 a day, one a minute and 5 an hour for one address; a code works once, for 10 minutes, with 5 tries. Whoever can read the person's mail can sign in as them.
+Limits: a free Gmail account sends to 100 addresses a day (1,500 on Workspace); the home sends at most 90 a day, and for one address one a minute, 5 an hour and 10 a day (on Cloudflare also 20 a day for one asker, 4 of them for one address). A code works once, for 10 minutes, with 5 tries, and after 15 wrong codes in a day only the link of a mail signs that address in. Somebody who knows an address and asks from several places can still use up its mails for a day; a link from the owner works then. Whoever can read the person's mail can sign in as them.
 
 ## Not tried yet
 
-Tried so far: a temporary Cloudflare home that was then claimed, a phone on it, and the container built and run with Docker on one computer (Linux, x64). Not tried: Railway, the container behind a real https address or on arm64, Safari, Cursor and ChatGPT.
+Tried so far: a temporary Cloudflare home that was then claimed, a phone on it, and the container built and run with Docker on one computer (Linux, x64). Not tried: Railway, the container behind a real https address or on arm64, the real email script, Safari, Cursor, ChatGPT and Claude on the web.

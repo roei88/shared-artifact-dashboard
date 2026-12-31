@@ -180,7 +180,7 @@ class Fake:
 
     def __init__(self, signed_in=True, claim=True, limit=False, listed=True, accounts=()):
         self.accounts = accounts
-        self.version = self.listed_version = None
+        self.version = self.listed_version = "0badc0de-0000-4000-8000-000000000001"
         self.signed_in, self.claim, self.limit, self.listed = signed_in, claim, limit, listed
         self.args, self.setup_hash, self.codes = [], None, []
 
@@ -330,6 +330,39 @@ class Cloudflare(Base):
         fake.listed_version = fake.version
         self.assertIn("is yours", self.ok("claimed", "--name", "team"))
 
+    def test_signed_out_never_replaces_a_home_that_stays(self):
+        fake = self.use(Fake())
+        self.deploy()
+        fake.signed_in, before = False, home.load("team")
+        _, stopped = self.deploy("--accept-terms")
+        self.assertIn("wrangler login", stopped)
+        self.assertEqual(home.load("team"), before)
+
+    def test_a_temporary_home_is_not_deployed_again_into_an_account(self):
+        fake = self.use(Fake(signed_in=False))
+        self.deploy("--accept-terms")
+        fake.signed_in, before = True, home.load("team")
+        _, stopped = self.deploy()
+        self.assertIn("home.py claimed", stopped)
+        self.assertEqual(home.load("team"), before)
+
+    def test_a_domain_is_remembered(self):
+        self.use(Fake())
+        self.deploy("--domain", "board.example.com")
+        out, stopped = self.deploy()
+        self.assertIsNone(stopped, out)
+        self.assertEqual(home.load("team")["address"], "https://board.example.com")
+        with open(self.path(".shared-board", "build", "team", "wrangler.jsonc"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["routes"][0]["pattern"], "board.example.com")
+
+    def test_without_a_version_id_no_worker_counts_as_the_claimed_one(self):
+        fake = self.use(Fake(signed_in=False))
+        fake.version, fake.listed_version = None, ""
+        self.deploy("--accept-terms")
+        _, stopped = self.cli("claimed", "--name", "team")
+        self.assertIn("does not have the home yet", stopped)
+        self.assertTrue(home.load("team")["temporary"])
+
     def test_a_claim_that_came_too_late(self):
         self.use(Fake(signed_in=False, listed=False))
         self.deploy("--accept-terms")
@@ -428,11 +461,13 @@ class Container(Base):
 
     def test_railway_with_a_stand_in(self):
         home.save("box", {"url": "https://script.google.com/macros/s/abc/exec", "secret": "the-secret"}, "mailer")
-        ran = []
+        ran, said_volume = [], []
 
         def fake(args, **more):
             ran.append(args[1:])
             said = "https://made-up.up.railway.app" if args[1] == "domain" else ""
+            if args[1] == "volume" and said_volume:
+                return subprocess.CompletedProcess(args, 1, "", said_volume[0])
             return subprocess.CompletedProcess(args, 0, said, "")
 
         with (
@@ -440,7 +475,14 @@ class Container(Base):
             mock.patch.object(home.subprocess, "run", fake),
         ):
             out, stopped = self.make("--railway")
-        self.assertIsNone(stopped, out)
+            self.assertIsNone(stopped, out)
+            first = list(ran)
+            said_volume.append("Error: A volume is already mounted on service box")
+            ran.clear()
+            again, stopped = self.make("--railway")
+            self.assertIsNone(stopped, again)
+            self.assertEqual([a[0] for a in ran], [a[0] for a in first])
+            ran[:] = first
         self.assertEqual([a[0] for a in ran], ["up", "volume", "domain", "variable", "up"])
         state = home.load("box")
         self.assertEqual(state["address"], "https://made-up.up.railway.app")

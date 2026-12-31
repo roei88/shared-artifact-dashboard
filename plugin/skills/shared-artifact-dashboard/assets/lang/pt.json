@@ -641,7 +641,7 @@
 "home.signout_mine": "Sair nos meus outros aparelhos",
 "home.signout_other": "Desconectar os aparelhos",
 "home.signout_mine_ask": "Sair nos seus outros aparelhos? Este navegador continua conectado. Os agentes continuam conectados: remova-os à parte.",
-"home.signout_ask": "Desconectar {name} em todos os aparelhos? Será preciso um novo link para voltar. Os agentes continuam conectados: remova-os à parte.",
+"home.signout_ask": "Desconectar {name} em todos os aparelhos? Para voltar, será preciso um novo link ou um código por e-mail. Os agentes continuam conectados: remova-os à parte.",
 "home.signout_done": "Desconectado.",
 "home.link_warn": "{name} recebe um link de uso único. Vale por 7 dias, e quem abrir primeiro entra como {name}: envie só para essa pessoa. O navegador dela fica conectado, sem senha. Para encerrar, desconecte os aparelhos ou remova a pessoa.",
 "home.type_email": "Entra com e-mail",

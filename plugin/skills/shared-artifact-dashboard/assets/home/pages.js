@@ -47,7 +47,12 @@ const needInvitePage = (mail) =>
     ? htmlPage(T('home.signin_title'), emailForm() + paragraph(T('home.invite_needed_text')), { status: 401 })
     : htmlPage(T('home.invite_needed_title'), paragraph(T('home.invite_needed_text')), { status: 401 });
 
-const signInPage = (mail) => (mail ? htmlPage(T('home.signin_title'), emailForm()) : needInvitePage(false));
+const signInPage = (mail, wrong) =>
+  mail
+    ? htmlPage(T('home.signin_title'), (wrong ? paragraph(T('home.signin_wrong')) : '') + emailForm(), {
+        status: wrong ? 401 : 200,
+      })
+    : needInvitePage(false);
 
 // from the link of the email: opening it changes nothing, mail programs open links; one button signs in
 const confirmPage = (token) =>

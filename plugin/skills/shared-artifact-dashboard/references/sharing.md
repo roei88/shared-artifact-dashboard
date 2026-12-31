@@ -23,8 +23,8 @@ The board this skill grew from is shared by two people, each from their own acco
 
 It was reported that a shared link can stay on the version from the moment of sharing (https://github.com/anthropics/claude-code/issues/82820). If the board is shared, ask the person to check in the share menu that the shared version is the new one.
 
+The `lang/` files of the build are published with the page, at every publish. A board with its own texts: the folder `texts` moves together with `board.config.json`.
+
 ## Writes by someone who did not create the artifact
 
 It was reported that Claude asks them to approve every write (https://github.com/anthropics/claude-code/issues/119849). Do not promise unattended or scheduled updates to anyone but the owner.
-
-The `lang/` files of the build are published with the page, at every publish. A board with its own texts: the folder `texts` moves together with `board.config.json`.

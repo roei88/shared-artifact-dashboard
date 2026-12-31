@@ -501,6 +501,145 @@ test(
   { bare: true },
 );
 
+test(
+  'signing out ends a mail that waits; a used link leads to a form that works; digits of another script',
+  async () => {
+    const h = local();
+    const ask = (fields) => submit(h, '/signin', fields);
+    const arabic = (code) => code.replace(/\d/g, (d) => String.fromCharCode(0x660 + Number(d)));
+    try {
+      await h.start();
+      await h.setup();
+      const made = (await h.call(h.owner, '/api/users', 'POST', { name: 'Omer', email: 'omer@example.com' })).json;
+      await ask({ email: 'omer@example.com' });
+      const mail = (await mailed(h, 1))[0];
+      const token = /signin\?t=([A-Za-z0-9_-]+)/.exec(mail.text)[1];
+      assert.equal((await h.call(h.owner, '/api/signout', 'POST', { id: made.id })).status, 200);
+      const used = await ask({ t: token });
+      assert.equal(used.status, 401, 'the link of the mail ended');
+      assert.ok(used.text.includes('type="email"'), 'and the page asks for the email again');
+      assert.equal((await ask({ email: 'omer@example.com', code: codeIn(mail) })).status, 401, 'so did the code');
+
+      await h.call(h.owner, '/api/users', 'POST', { name: 'Noa', email: 'noa@example.com' });
+      await ask({ email: 'noa@example.com' });
+      const second = (await mailed(h, 2))[1];
+      assert.equal((await ask({ email: 'noa@example.com', code: arabic(codeIn(second)) })).status, 303);
+    } finally {
+      await h.stop();
+    }
+  },
+  { bare: true },
+);
+
+test('a part of a file, for a video player; and the key of a sixth board on one address', async (h) => {
+  const id = (await h.upload(h.owner, '0123456789', 'video/mp4')).json.id;
+  const part = (range) => h.call(h.owner, '/_blob/' + id, 'GET', undefined, { Range: range });
+  for (const [range, text, header] of [
+    ['bytes=0-1', '01', 'bytes 0-1/10'],
+    ['bytes=7-', '789', 'bytes 7-9/10'],
+    ['bytes=-3', '789', 'bytes 7-9/10'],
+    ['bytes=8-99', '89', 'bytes 8-9/10'],
+  ]) {
+    const r = await part(range);
+    assert.deepEqual([r.status, r.text, r.headers.get('content-range')], [206, text, header], range);
+  }
+  assert.equal((await part('bytes=10-')).status, 416);
+  const whole = await h.call(h.owner, '/_blob/' + id);
+  assert.deepEqual([whole.status, whole.headers.get('accept-ranges')], [200, 'bytes']);
+  const others = [1, 2, 3, 4, 5].map((n) => 'board_o' + n + '=brd_other' + n).join('; ');
+  assert.equal(
+    (await h.call('', '/api/home', 'GET', undefined, { Cookie: others + '; board_x=' + h.owner })).status,
+    200,
+  );
+});
+
+test(
+  'a stranger who asks for mails from one place does not use up a person day',
+  async () => {
+    const { DatabaseSync } = require('node:sqlite');
+    const source = fs.readFileSync(
+      path.join(__dirname, '../plugin/skills/shared-artifact-dashboard/assets/home/signin.js'),
+      'utf8',
+    );
+    const mayAsk = new Function(source + '; return mayAsk;')();
+    const db = new DatabaseSync(':memory:');
+    db.exec('create table sends(email text, at integer)');
+    const fake = {
+      sql: { exec: (q, ...a) => db.prepare(q).run(...a) },
+      get: (q, ...a) => db.prepare(q).get(...a),
+    };
+    const hourAgo = Date.now() - 2 * 3600000;
+    const sent = (to, caller) => {
+      for (const row of [to, 'caller:' + caller, 'pair:' + caller + ' ' + to]) {
+        db.prepare('insert into sends values(?,?)').run(row, hourAgo);
+      }
+    };
+    for (let i = 0; i < 4; i++) {
+      sent('omer@example.com', '203.0.113.9');
+    }
+    assert.equal(mayAsk(fake, 'omer@example.com', '203.0.113.9'), false, 'the stranger is stopped');
+    assert.equal(mayAsk(fake, 'omer@example.com', '198.51.100.7'), true, 'the person is not');
+  },
+  { bare: true },
+);
+
+test(
+  'on a home, somebody who left or was never there is no default owner and gets no task of a release',
+  async () => {
+    const source = fs.readFileSync(
+      path.join(__dirname, '../plugin/skills/shared-artifact-dashboard/assets/src/js/01-home.js'),
+      'utf8',
+    );
+    const setUp = source.slice(0, source.indexOf('// people and agents:'));
+    const CONFIG = {
+      defaultOwner: 'maya',
+      requestOwner: 'omer',
+      storagePrefix: 'x',
+      releaseTemplate: [
+        ['task', 'a', '', 'omer'],
+        ['task', 'b', '', 'nobody'],
+        ['task', 'c', '', 'noa'],
+      ],
+    };
+    const person = (key, more) => ({ key, id: 'u_' + key, name: key, role: 'editor', ...more });
+    const me = person('noa', { role: 'owner' });
+    const members = [me, person('omer', { left: true })];
+    new Function('window', 'CONFIG', setUp)({ BOARD_HOME: { me, members, address: '', board: 'b' } }, CONFIG);
+    assert.deepEqual([CONFIG.defaultOwner, CONFIG.requestOwner], ['noa', 'noa']);
+    assert.deepEqual(
+      CONFIG.releaseTemplate.map((row) => row[3]),
+      ['none', 'none', 'noa'],
+    );
+  },
+  { bare: true },
+);
+
+test(
+  'a restore does not put back a file that was deleted for good',
+  async () => {
+    const source = fs.readFileSync(
+      path.join(__dirname, '../plugin/skills/shared-artifact-dashboard/assets/src/js/54-restore.js'),
+      'utf8',
+    );
+    const code = /async function filesThatExist[\s\S]*?\n}\n/.exec(source)[0];
+    const answers = { gone: 404, there: 206 };
+    const fetchFake = async (id) => {
+      if (!(id in answers)) {
+        throw new Error('blocked');
+      }
+      return { status: answers[id] };
+    };
+    const filesThatExist = new Function('fetch', 'blobUrl', code + 'return filesThatExist;')(fetchFake, (id) => id);
+    const files = ['gone', 'there', 'unknown', 'kept'].map((id) => ({ id }));
+    const out = await filesThatExist(files, [{ id: 'kept' }]);
+    assert.deepEqual(
+      out.map((f) => f.id),
+      ['there', 'unknown', 'kept'],
+    );
+  },
+  { bare: true },
+);
+
 test('files, for people with a key, and never as a page', async (h) => {
   const text = await h.upload(h.owner, 'hello', 'text/plain');
   const svg = await h.upload(h.owner, '<svg/>', 'image/svg+xml');

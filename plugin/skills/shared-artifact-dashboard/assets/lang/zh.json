@@ -621,7 +621,7 @@
 "home.signout_mine": "退出我的其他设备",
 "home.signout_other": "退出其设备",
 "home.signout_mine_ask": "退出你的其他设备？此浏览器保持登录。代理保持连接：请单独移除。",
-"home.signout_ask": "让 {name} 在所有设备上退出？需要新链接才能返回。其代理保持连接：请单独移除。",
+"home.signout_ask": "让 {name} 在所有设备上退出？需要新链接或邮件验证码才能返回。其代理保持连接：请单独移除。",
 "home.signout_done": "已退出。",
 "home.link_warn": "{name} 将获得一个一次性链接。有效期 7 天，谁先打开谁就以 {name} 身份进入：请只发给本人。之后其浏览器保持登录，无需密码。要结束访问，请退出其设备或将其移除。",
 "home.type_email": "使用邮箱登录",

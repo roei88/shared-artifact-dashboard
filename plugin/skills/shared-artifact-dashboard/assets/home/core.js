@@ -126,7 +126,7 @@ function keysOf(request) {
     return bearer.startsWith('brd_') ? [bearer] : [];
   }
   const cookies = request.headers.get('Cookie') || '';
-  return [...cookies.matchAll(/(?:^|;\s*)board_[A-Za-z0-9_-]+=(brd_[A-Za-z0-9_-]+)/g)].map((m) => m[1]).slice(0, 5);
+  return [...cookies.matchAll(/(?:^|;\s*)board_[A-Za-z0-9_-]+=(brd_[A-Za-z0-9_-]+)/g)].map((m) => m[1]).slice(0, 30); // boards of one address share its cookies
 }
 
 const OPEN = ['/api/setup', '/join', '/signin']; // answered without a key
@@ -843,6 +843,9 @@ export class Board extends DurableObject {
     }
     this.sql.exec('delete from keys where person=? and hash<>?', target.id, me.hash || '');
     this.sql.exec('delete from invites where person=? and used is null', target.id);
+    // a mail that waits is a way in too
+    this.sql.exec('delete from codes where email in (select email from emails where person=?)', target.id);
+    this.sql.exec('delete from links where email in (select email from emails where person=?)', target.id);
     this.news();
     return { ok: true };
   }
@@ -980,7 +983,7 @@ export class Board extends DurableObject {
     return { deleted };
   }
 
-  blob(id) {
+  blob(id, range) {
     const file = this.get('select type,size from files where id=?', id);
     if (!file) {
       throw new Refusal('invalid_argument', 'there is no such file', undefined, 404);
@@ -992,8 +995,22 @@ export class Board extends DurableObject {
       at += part.body.byteLength;
     }
     const shown = SHOWN.test(file.type);
-    return new Response(body, {
+    // one range, as a video player asks: Safari plays nothing without it
+    const [, from, to] = /^bytes=(\d*)-(\d*)$/.exec(range || '') || [];
+    let status = 200;
+    let start = 0;
+    let end = file.size - 1;
+    if (from || to) {
+      start = from ? Number(from) : Math.max(file.size - Number(to), 0);
+      end = from && to ? Math.min(Number(to), end) : end;
+      status = start > end ? 416 : 206;
+    }
+    return new Response(status === 416 ? null : body.subarray(start, end + 1), {
+      status,
       headers: {
+        'Accept-Ranges': 'bytes',
+        ...(status === 206 && { 'Content-Range': `bytes ${start}-${end}/${file.size}` }),
+        ...(status === 416 && { 'Content-Range': `bytes */${file.size}` }),
         'Content-Type': shown ? file.type : 'application/octet-stream',
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'none'; sandbox",
@@ -1125,7 +1142,7 @@ export class Board extends DurableObject {
       return this.live(url, me);
     }
     if (path.startsWith('/_blob/')) {
-      return this.blob(path.slice(7));
+      return this.blob(path.slice(7), request.headers.get('Range'));
     }
     return this.act(request, url, me);
   }

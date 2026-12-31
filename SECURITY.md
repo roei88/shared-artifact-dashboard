@@ -19,8 +19,8 @@ Only the latest version gets fixes.
 ## A board on its own server (a "home")
 
 - The data is on the owner's server: their Cloudflare account or their container (or their computer, for a board only that computer reaches), not on claude.ai. Everyone who is signed in sees the whole board; a viewer changes nothing.
-- A person signs in with an invite link (works once, for 7 days) or, if the owner set it up, with a 6-digit code sent to their email (once, 10 minutes, 5 tries). Whoever has the link, or can read the mail, can sign in as that person. The claim link and the owner link are worth the whole board: never paste them into a chat.
-- Each person can sign out their other devices, and the owner anybody's; agents stay connected. An agent never has more rights than its person, and ends when the person is removed.
+- A person signs in with an invite link (works once, for 7 days) or, if the owner set it up, with a 6-digit code or the link beside it, sent to their email (once, 10 minutes; 5 tries for a code, and after 15 wrong codes in a day only the link works). Whoever has the link, or can read the mail, can sign in as that person. The claim link and the owner link are worth the whole board: never paste them into a chat.
+- Each person can sign out their other devices, and the owner anybody's; agents stay connected. Signing out also ends invite links and emailed codes that were not used yet. An agent never has more rights than its person, and ends when the person is removed.
 - A key of an agent is shown once. Keep it in a variable, not in a file of the repository.
 - A copy made with `home.py copy` has the documents and files, never keys.
 

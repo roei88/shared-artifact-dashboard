@@ -10,6 +10,7 @@ const EMAIL_GAP_MS = 60000;
 const EMAILS_AN_HOUR = 5;
 const EMAILS_AN_ADDRESS_A_DAY = 10;
 const EMAILS_A_CALLER_A_DAY = 20; // where the platform says who asks (CF-Connecting-IP)
+const EMAILS_A_CALLER_AN_ADDRESS_A_DAY = 4; // so that one stranger does not use up the day of a person
 const EMAILS_A_DAY = 90; // all addresses together: a free Gmail account sends to 100 a day
 
 const emailOf = (value) => {
@@ -31,7 +32,7 @@ function mayAsk(home, email, caller) {
   const now = Date.now();
   home.sql.exec('delete from sends where at<?', now - 86400000);
   const count = (where, ...a) => home.get('select count(*) n from sends where ' + where, ...a).n;
-  if (count("email not like 'caller:%'") >= EMAILS_A_DAY) {
+  if (count("email not like 'caller:%' and email not like 'pair:%'") >= EMAILS_A_DAY) {
     console.log('sign-in: the daily limit of mails is reached');
     return false;
   }
@@ -39,7 +40,8 @@ function mayAsk(home, email, caller) {
     count('email=? and at>?', email, now - EMAIL_GAP_MS) ||
     count('email=? and at>?', email, now - 3600000) >= EMAILS_AN_HOUR ||
     count('email=?', email) >= EMAILS_AN_ADDRESS_A_DAY ||
-    (caller && count('email=?', 'caller:' + caller) >= EMAILS_A_CALLER_A_DAY)
+    (caller && count('email=?', 'caller:' + caller) >= EMAILS_A_CALLER_A_DAY) ||
+    (caller && count('email=?', 'pair:' + caller + ' ' + email) >= EMAILS_A_CALLER_AN_ADDRESS_A_DAY)
   );
 }
 
@@ -52,6 +54,7 @@ async function sendCode(home, email, caller, address) {
   home.sql.exec('insert into sends values(?,?)', email, now);
   if (caller) {
     home.sql.exec('insert into sends values(?,?)', 'caller:' + caller, now);
+    home.sql.exec('insert into sends values(?,?)', 'pair:' + caller + ' ' + email, now);
   }
   const code = sixDigits();
   const token = random(24);
@@ -92,6 +95,13 @@ async function checkLink(home, token) {
   return row ? personOfEmail(home, row.email) : null;
 }
 
+// some keyboards type the digits of their own script: Arabic, Persian, Devanagari, full width
+const westernDigits = (text) =>
+  text.replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f\uff10-\uff19]/g, (c) => {
+    const n = c.charCodeAt(0);
+    return String(n - [0xff10, 0x966, 0x6f0, 0x660].find((zero) => n >= zero));
+  });
+
 async function signin(home, request, address) {
   if (!home.env.MAILER || request.method !== 'POST') {
     const token = String(new URL(request.url).searchParams.get('t') || '');
@@ -105,7 +115,7 @@ async function signin(home, request, address) {
   }
   const token = String(form.get('t') || '');
   const email = emailOf(form.get('email'));
-  const code = String(form.get('code') || '').trim();
+  const code = westernDigits(String(form.get('code') || '').trim());
   if (!token && !email) {
     return signInPage(true);
   }
@@ -115,5 +125,8 @@ async function signin(home, request, address) {
     return codePage(email, false);
   }
   const me = token ? await checkLink(home, token) : await checkCode(home, email, code);
-  return me ? home.signedIn(await home.newKey(me.id), address) : codePage(email, true);
+  if (me) {
+    return home.signedIn(await home.newKey(me.id), address);
+  }
+  return token ? signInPage(true, true) : codePage(email, true); // a link holds no email: ask for it again
 }

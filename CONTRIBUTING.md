@@ -8,7 +8,7 @@ Say what you did, what you expected and what happened, with the language of the 
 
 ## Setting up
 
-How the code is built, what you need, the first ten minutes and the coding standards: [docs/development.md](docs/development.md). The board and its scripts need no packages; `npm run lint` needs the two developer tools of `package.json` and Ruff.
+How the code is built, what you need, the first ten minutes and the coding standards: [docs/development.md](docs/development.md). The board and its scripts need no packages. Before the tests run `npm ci --ignore-scripts` once: the tests of a home need `workerd`, and `npm run lint` needs the other tools of `package.json` and Ruff.
 The tests on GitHub run on Python 3.9, the oldest that is supported (the python3 of the macOS Command Line Tools). Before a release, run them once on a recent Python as well.
 
 ## Before a pull request, run all of these
@@ -40,7 +40,7 @@ For a change of Markdown files only, it is enough to run `py -m unittest tests/t
 - No text that people see stands in the source. Give it a key in `assets/lang/en.json` and a translation in every other language: `references/languages.md` of the skill says how.
 - A change of behaviour comes with a test that you saw fail without it. Do not loosen a test to make it pass.
 - Size limits (`tests/test_size.py`): 48 KiB for a source file of the page, 192 KiB for any other file, 512 KiB for the built page (the platform takes 16 MiB; this keeps the page quick to load and to read), and 256 KiB more for the pictures of a ready egg.
-- Layout changes: run `measure_layout.js`, look at 1280 to 1920 and at 390 px, light and dark, in both languages, and give the numbers before and after.
+- Layout changes: run `measure_layout.js`, look at 1280 to 1920 and at 390 px, light and dark, in English and Hebrew, and give the numbers before and after.
 - No new dependency and no new outside host without saying why. A new outside host also goes under "Your data" in the README.
 - Read `references/pitfalls.md` before you touch data code, menus, forms or layout.
 

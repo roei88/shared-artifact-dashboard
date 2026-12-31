@@ -641,7 +641,7 @@
 "home.signout_mine": "Sign out my other devices",
 "home.signout_other": "Sign out their devices",
 "home.signout_mine_ask": "Sign out your other devices? This browser stays signed in. Agents stay connected: remove them separately.",
-"home.signout_ask": "Sign out {name} on all devices? They need a new link to come back. Their agents stay connected: remove them separately.",
+"home.signout_ask": "Sign out {name} on all devices? To come back they need a new link, or a code by email. Their agents stay connected: remove them separately.",
 "home.signout_done": "Signed out.",
 "home.link_warn": "{name} gets a one-time link. It works for 7 days, and whoever opens it first becomes {name}: send it only to them. Their browser then stays signed in, with no password. To end it, sign out their devices or remove them.",
 "home.type_email": "Signs in with email",

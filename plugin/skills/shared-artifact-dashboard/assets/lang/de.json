@@ -641,7 +641,7 @@
 "home.signout_mine": "Meine anderen Geräte abmelden",
 "home.signout_other": "Geräte abmelden",
 "home.signout_mine_ask": "Ihre anderen Geräte abmelden? Dieser Browser bleibt angemeldet. Agenten bleiben verbunden: entfernen Sie sie einzeln.",
-"home.signout_ask": "{name} auf allen Geräten abmelden? Für die Rückkehr ist ein neuer Link nötig. Die Agenten bleiben verbunden: entfernen Sie sie einzeln.",
+"home.signout_ask": "{name} auf allen Geräten abmelden? Für die Rückkehr ist ein neuer Link oder ein Code per E-Mail nötig. Die Agenten bleiben verbunden: entfernen Sie sie einzeln.",
 "home.signout_done": "Abgemeldet.",
 "home.link_warn": "{name} bekommt einen Einmallink. Er gilt 7 Tage, und wer ihn zuerst öffnet, ist {name}: schicken Sie ihn nur dieser Person. Ihr Browser bleibt danach ohne Passwort angemeldet. Zum Beenden melden Sie ihre Geräte ab oder entfernen sie.",
 "home.type_email": "Meldet sich per E-Mail an",

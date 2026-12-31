@@ -82,12 +82,36 @@ function writeCompared(ref, op, values, row, now) {
   }
   return ref[op](values, now ? { ifVersion: row.version } : { strict: true });
 }
+// a file that was deleted for good stays off the task. Only a clear "not found" counts: anything else keeps the file
+async function filesThatExist(files, kept) {
+  var out = [];
+  for (var i = 0; i < files.length; i++) {
+    var file = files[i];
+    var there = kept.some(function (other) {
+      return other.id === file.id;
+    });
+    if (!there) {
+      try {
+        there = (await fetch(blobUrl(file.id), { headers: { Range: 'bytes=0-0' } })).status !== 404;
+      } catch (error) {
+        there = true;
+      }
+    }
+    if (there) {
+      out.push(file);
+    }
+  }
+  return out;
+}
 // writes one chosen row; a document that is still there gets only the fields that were shown. Before a second try it is read
 // and compared again: seconds have passed
 async function writeRow(row, now, at, moved) {
   var ref = db.collection(row.col).doc(row.doc.id);
   var values = row.gone ? withoutViewFields(row.doc) : Object.assign({}, row.ch);
   delete values.id;
+  if (Array.isArray(values.files)) {
+    values.files = await filesThatExist(values.files, (now && now.files) || []);
+  }
   var tries = 0;
   var stop = null;
   if (row.gone) {

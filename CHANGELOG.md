@@ -15,7 +15,6 @@ New:
 - Texts of your own: a board can replace any text, add new ones and add a whole language, in a folder that an update does not touch (`"texts"` in the config, `scripts/translate.py`). A missing text stops the build.
 - The 16 places for languages without a translation left; a config that names one stops with the list of those there are. A new board offers all 10.
 - An Artifact board that is built again is published together with its `lang/` files.
-
 - A home can sign people in with a code sent to their email (Google Apps Script in your Gmail; `home.py mailer`). Links stay the default, and are warned about before one is made.
 - A home: "Sign out my other devices" for every person, and the owner can sign somebody's devices out. For a lost or shared device.
 - A file can be deleted for good: the × beside it takes it off the task and deletes it from the storage, after a yes. Editors and the owner.
@@ -24,8 +23,12 @@ New:
 Fixed:
 
 - Restoring from a backup no longer drops what you typed in other fields and was not saved yet, also when the restore fails. Before a second try it looks again whether somebody changed the task. A board of 0.1.2 and before gets this only when it is built and published again.
+- Restoring a task from a backup leaves out a file that was deleted for good, instead of bringing back a name with nothing behind it.
+- On a home, somebody who left is not the default owner of a new task.
+- Signing somebody's devices out also ends an emailed code or link that was not used yet; a video plays on Safari (byte ranges); digits of another script are accepted in the sign-in code.
+- `home.py`: a second `--railway` run finishes, a domain is remembered, and a deploy no longer replaces the record of another home.
 
-Not tried yet: Railway, the container behind a real https address or on arm64, Safari, Cursor and ChatGPT.
+Not tried yet: Railway, the container behind a real https address or on arm64, the real email script, Safari, Cursor, ChatGPT and Claude on the web.
 
 ## 0.1.2 - 2026-12-30
 

@@ -5,8 +5,8 @@
   "tags": { "he": ["ניהול משימות", "לוח קנבן", "מעקב באגים", "עבודת צוות"], "en": ["task-management", "kanban", "bug-tracker", "artifacts"] },
   "display_name": { "he": "לוח משימות משותף", "en": "Shared Artifact Board" },
   "display_description": {
-    "he": "לוח משימות, באגים וגרסאות לצוות קטן, בעשר שפות, ובהן עברית ואנגלית, בתוך Artifact אחד של קלוד, עם עדכון חי ועדכון משימות בטוח מקלוד.",
-    "en": "A task, bug and release board for a small team in one Claude Artifact, in 10 languages, Arabic and Hebrew right to left, live for everyone, with safe ticket updates from Claude."
+    "he": "לוח משימות, באגים וגרסאות לצוות קטן, בעשר שפות, ובהן עברית ואנגלית, בתוך Artifact אחד של קלוד או בשרת משלכם, עם עדכון חי ועדכון משימות בטוח מקלוד.",
+    "en": "A task, bug and release board for a small team in one Claude Artifact or on your own server, in 10 languages, Arabic and Hebrew right to left, live for everyone, with safe ticket updates from Claude."
   },
   "supported_agents": ["claude-code"]
 }

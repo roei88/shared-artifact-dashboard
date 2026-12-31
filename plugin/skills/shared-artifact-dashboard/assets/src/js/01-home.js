@@ -17,15 +17,22 @@ if (HOME) {
         owner = person;
       }
     });
+    function here(key) {
+      return Object.prototype.hasOwnProperty.call(members, key) && !Object.prototype.hasOwnProperty.call(left, key);
+    }
     CONFIG.members = members;
     CONFIG.left = left;
     CONFIG.userIds = ids;
     CONFIG.ownerKey = owner.key;
     CONFIG.ownerName = owner.name;
     ['defaultOwner', 'requestOwner'].forEach(function (name) {
-      if (!Object.prototype.hasOwnProperty.call(members, CONFIG[name])) {
+      if (!here(CONFIG[name])) {
         CONFIG[name] = owner.key;
       }
+    });
+    // the tasks of a new release go to people who are here
+    CONFIG.releaseTemplate = (CONFIG.releaseTemplate || []).map(function (row) {
+      return here(row[3]) ? row : [row[0], row[1], row[2], 'none'];
     });
     CONFIG.boardUrl = HOME.address;
     // what one person typed here is theirs: another person, or another board at this address, does not see it

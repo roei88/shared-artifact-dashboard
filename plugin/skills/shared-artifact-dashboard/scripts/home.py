@@ -371,8 +371,9 @@ def deploy(a):
     config = build_home.wrangler(cfg, a.name)
     if state and state.get("account"):
         config["account_id"] = state["account"]
-    if a.domain:
-        config["routes"] = [{"pattern": a.domain, "custom_domain": True}]
+    domain = a.domain or (state or {}).get("domain")
+    if domain:
+        config["routes"] = [{"pattern": domain, "custom_domain": True}]
     with open(os.path.join(out, "wrangler.jsonc"), "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2)
 
@@ -383,6 +384,11 @@ def deploy(a):
             f"{TERMS}. To go on with a temporary home, run this again with --accept-terms; "
             "to sign in: npx wrangler login"
         )
+    if state and signed_out and not state.get("temporary"):
+        raise Stop(f"the home {a.name} is kept in your account; sign in first: npx wrangler login")
+    if state and state.get("temporary") and not signed_out:
+        # a deploy now would go to another account and make a second home, with no owner
+        raise Stop(f"{a.name} is a temporary home; claim it, then run: home.py claimed --name {a.name}")
     state = state or {"kind": "cloudflare", "temporary": signed_out, **people_of(cfg)}
     code, hashed = new_code()
     args = ["deploy", "--var", f"SETUP:{hashed}"] + (["--temporary"] if signed_out else [])
@@ -402,8 +408,8 @@ def deploy(a):
         fresh = not old or old["url"] != link[0]
         save(a.name, {"url": link[0], "at": time.time() if fresh else old["at"]}, "claim")
     found = ADDRESS.search(text)
-    if a.domain:
-        state["address"] = "https://" + a.domain
+    if domain:
+        state["domain"], state["address"] = domain, "https://" + domain
     elif found:
         state["address"] = found[0]
     if "address" not in state:
@@ -443,7 +449,7 @@ def claimed(a):
     for account in accounts:
         status, listed = npx(["deployments", "list", "--name", a.name], out, account=account)
         # a worker of the same name that was there before is another home: the version must be the one deployed here
-        if status == 0 and state.get("version", "") in listed:
+        if status == 0 and state.get("version") and state["version"] in listed:
             found = True
             if account:
                 state["account"] = account
@@ -537,7 +543,11 @@ def railway(out, state, hashed, mail=()):
     # the first deploy may sign the person in: its page is theirs
     if subprocess.run([exe, "up", "-y"], cwd=out).returncode:
         raise Stop("railway up did not finish")
-    call("volume", "add", "--mount-path", "/data")
+    try:
+        call("volume", "add", "--mount-path", "/data")
+    except Stop as e:
+        if "already mounted" not in str(e):  # a second run: the service has its volume
+            raise
     found = re.search(r"https://[a-z0-9.-]+\.up\.railway\.app", call("domain"))
     if not found:
         raise Stop("railway gave no address")

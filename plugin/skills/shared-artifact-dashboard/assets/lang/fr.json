@@ -641,7 +641,7 @@
 "home.signout_mine": "Déconnecter mes autres appareils",
 "home.signout_other": "Déconnecter ses appareils",
 "home.signout_mine_ask": "Déconnecter vos autres appareils ? Ce navigateur reste connecté. Les agents restent connectés : retirez-les séparément.",
-"home.signout_ask": "Déconnecter {name} de tous les appareils ? Un nouveau lien sera nécessaire pour revenir. Ses agents restent connectés : retirez-les séparément.",
+"home.signout_ask": "Déconnecter {name} de tous les appareils ? Pour revenir, il faudra un nouveau lien ou un code par e-mail. Ses agents restent connectés : retirez-les séparément.",
 "home.signout_done": "Déconnecté.",
 "home.link_warn": "{name} reçoit un lien à usage unique. Il vaut 7 jours, et la première personne qui l’ouvre entre en tant que {name} : ne l’envoyez qu’à cette personne. Son navigateur reste ensuite connecté, sans mot de passe. Pour y mettre fin, déconnectez ses appareils ou retirez-la.",
 "home.type_email": "Entre avec un e-mail",

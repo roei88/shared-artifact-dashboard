@@ -610,6 +610,7 @@
 "hint.privacy": "de clientes",
 "home.invite_needed_title": "Necesitas un enlace de invitación",
 "home.invite_needed_text": "Este tablero es privado. Abre el enlace de invitación personal que te dio quien lo administra.",
+"home.invite_needed_device": "El acceso se guarda en un solo navegador. Para otro dispositivo o navegador, pide un enlace nuevo y ábrelo allí.",
 "home.sign_in_first_title": "Primero inicia sesión en el tablero",
 "home.sign_in_first_text": "Abre primero tu tablero en este navegador y vuelve a empezar desde tu herramienta. Si aún no tienes acceso, abre tu enlace de invitación personal.",
 "home.used_title": "Este enlace ya no funciona",

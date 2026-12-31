@@ -8,6 +8,7 @@ A board gets these when it is built and published again, a home when it is deplo
 
 Changed:
 
+- In a home, the page that asks for an invite link says that signing in is kept in one browser.
 - The symbol of a project, other than the main one, can be changed. The board keeps the old letters: a key written before still finds its task in the search and for agents, and is not given to another task. No project can take the letters that another has or had, also not through a copy that is put back into a home, and a backup that brings an earlier symbol back keeps the later one.
 - Agents read and change the tasks of every project of a home, not only the main one.
 - On a narrow screen the page of versions lists every version of the project, and under them every project, also one with no version yet. A wide screen has the same in a tab "Versions".
@@ -25,6 +26,10 @@ Fixed:
 For developers:
 
 - A Copilot agent in the cloud gets the developer packages before it starts, so that it can run the lint and the tests of a home.
+
+Known limits:
+
+- A board lives in one place. A home opens in a browser, at its own address, and is not in the list of artifacts in Claude. An Artifact board opens in Claude only, for people with a Claude account. One board that opens both ways does not exist yet. Signing in is kept in one browser.
 
 ## 0.1.5 - 2026-12-31
 

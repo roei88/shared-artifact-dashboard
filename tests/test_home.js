@@ -32,6 +32,12 @@ test('says what it is, and who asks', async (h) => {
   assert.equal(j.address, h.base);
 });
 
+test('the page without a key says that signing in is kept in one browser', async (h) => {
+  const r = await h.call('', '/');
+  assert.equal(r.status, 401);
+  assert.ok(r.text.includes('Signing in is kept in one browser.'), r.text.slice(0, 600));
+});
+
 test(
   'nothing without a key, and without a call to the object',
   async (h) => {

@@ -590,6 +590,7 @@
 "hint.privacy": "客户的",
 "home.invite_needed_title": "你需要邀请链接",
 "home.invite_needed_text": "此看板不公开。请打开管理者发给你的个人邀请链接。",
+"home.invite_needed_device": "登录状态只保存在一个浏览器中。如需在其他设备或浏览器上使用，请索取新链接并在那里打开。",
 "home.sign_in_first_title": "请先登录看板",
 "home.sign_in_first_text": "请先在此浏览器中打开你的看板，再从你的工具重新开始。如果还没有访问权限，请打开你的个人邀请链接。",
 "home.used_title": "此链接已失效",

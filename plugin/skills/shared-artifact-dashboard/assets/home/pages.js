@@ -46,7 +46,11 @@ const emailForm = () => `<form method="post" action="/signin"><label>${escapeHtm
 const needInvitePage = (mail) =>
   mail
     ? htmlPage(T('home.signin_title'), emailForm() + paragraph(T('home.invite_needed_text')), { status: 401 })
-    : htmlPage(T('home.invite_needed_title'), paragraph(T('home.invite_needed_text')), { status: 401 });
+    : htmlPage(
+        T('home.invite_needed_title'),
+        paragraph(T('home.invite_needed_text')) + paragraph(T('home.invite_needed_device')),
+        { status: 401 },
+      );
 
 const signInPage = (mail, wrong) =>
   mail

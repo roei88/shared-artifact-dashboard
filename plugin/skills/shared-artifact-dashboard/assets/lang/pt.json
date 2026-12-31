@@ -610,6 +610,7 @@
 "hint.privacy": "de clientes",
 "home.invite_needed_title": "Você precisa de um link de convite",
 "home.invite_needed_text": "Este quadro é privado. Abra o link de convite pessoal que você recebeu de quem o gerencia.",
+"home.invite_needed_device": "O acesso fica guardado em um só navegador. Para outro dispositivo ou navegador, peça um novo link e abra-o lá.",
 "home.sign_in_first_title": "Primeiro entre no quadro",
 "home.sign_in_first_text": "Abra primeiro seu quadro neste navegador e depois comece de novo pela sua ferramenta. Se ainda não tem acesso, abra seu link de convite pessoal.",
 "home.used_title": "Este link não funciona mais",

@@ -610,6 +610,7 @@
 "hint.privacy": "de clients",
 "home.invite_needed_title": "Il vous faut un lien d'invitation",
 "home.invite_needed_text": "Ce tableau est privé. Ouvrez le lien d'invitation personnel reçu de la personne qui le gère.",
+"home.invite_needed_device": "La connexion est conservée dans un seul navigateur. Pour un autre appareil ou navigateur, demandez un nouveau lien et ouvrez-le là-bas.",
 "home.sign_in_first_title": "Connectez-vous d'abord au tableau",
 "home.sign_in_first_text": "Ouvrez d'abord votre tableau dans ce navigateur, puis recommencez depuis votre outil. Si vous n'avez pas encore d'accès, ouvrez votre lien d'invitation personnel.",
 "home.used_title": "Ce lien ne fonctionne plus",

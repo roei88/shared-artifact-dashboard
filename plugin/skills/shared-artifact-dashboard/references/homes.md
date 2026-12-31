@@ -2,6 +2,8 @@
 
 **Only for people who do not use the board inside claude.ai.** An Artifact board needs none of this page: no server, no Cloudflare account, no limits of theirs. A home is for people without a Claude account and agents of other tools.
 
+**One place for each board.** A board lives in one place. A home opens in a browser, at its own address, and is not in the list of artifacts in Claude. An Artifact board opens in Claude only, for people with a Claude account. One board that opens both ways does not exist yet.
+
 **Correct as of the release of 0.1.3 (31.12.26).** What this page says about other companies (Cloudflare, Railway, Google, and the tools that connect): their prices, free limits, screens and terms. They change these without notice; before relying on one, or paying, check the company's own pages. This is not an offer or a promise on their behalf.
 
 A home is the board's own server, instead of a claude.ai Artifact. On Cloudflare that means: in your own account, with no server to run. A server you look after is only the container way. There are two kinds that others can reach: a Cloudflare account, and a container (Railway or a server of your own); it can also run on one computer only, to try it. It is one small program that serves the same board page and keeps the data itself. People join with a link, without an account. Agents of any tool read and change tasks: they sign in, or use a key of their own. Everything is set up with `scripts/home.py` (`python3` on Mac and Linux).
@@ -59,7 +61,7 @@ The home never listens beyond this computer without `PUBLIC_URL`.
 
 ## People and agents
 
-The owner invites on `/users`: a link works once, for 7 days. There the owner also changes a person's role (owner, editor, viewer); one owner always stays. Under "My agents" each person chooses a tool and gets its lines. An agent never has more rights than its person, and ends with them.
+The owner invites on `/users`: a link works once, for 7 days. Signing in is kept in one browser: each other device or browser of the same person (also Chrome beside Safari on one phone, or a private window) needs a new link, opened there. Both stay signed in, as the same person. The owner makes it with "New link" in that person's row; for the owner's own second device: `home.py owner-link`. With codes by email each person does it alone. There the owner also changes a person's role (owner, editor, viewer); one owner always stays. Under "My agents" each person chooses a tool and gets its lines. An agent never has more rights than its person, and ends with them.
 
 An agent works on every project of the board. A key names its project by its letters; to list or create in a project other than the main one, `read_tasks` and `change_tasks` (and `/api/tasks`, `/api/change`) take `project`, its letters. One request changes one project.
 

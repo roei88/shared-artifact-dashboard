@@ -610,6 +610,7 @@
 "hint.privacy": "von Kunden",
 "home.invite_needed_title": "Sie brauchen einen Einladungslink",
 "home.invite_needed_text": "Dieses Board ist privat. Öffnen Sie den persönlichen Einladungslink, den Sie von der verwaltenden Person erhalten haben.",
+"home.invite_needed_device": "Die Anmeldung gilt nur für einen Browser. Bitten Sie für ein anderes Gerät oder einen anderen Browser um einen neuen Link und öffnen Sie ihn dort.",
 "home.sign_in_first_title": "Zuerst beim Board anmelden",
 "home.sign_in_first_text": "Öffnen Sie zuerst Ihr Board in diesem Browser und starten Sie dann erneut in Ihrem Tool. Wenn Sie noch keinen Zugang haben, öffnen Sie Ihren persönlichen Einladungslink.",
 "home.used_title": "Dieser Link funktioniert nicht mehr",

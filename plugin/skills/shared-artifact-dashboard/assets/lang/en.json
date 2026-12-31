@@ -610,6 +610,7 @@
 "hint.privacy": "of customers",
 "home.invite_needed_title": "You need an invite link",
 "home.invite_needed_text": "This board is private. Open the personal invite link that you got from the person who manages it.",
+"home.invite_needed_device": "Signing in is kept in one browser. For another device or browser, ask for a new link and open it there.",
 "home.sign_in_first_title": "Sign in to the board first",
 "home.sign_in_first_text": "Open your board in this browser first, then start again from your tool. If you have no access yet, open your personal invite link.",
 "home.used_title": "This link no longer works",

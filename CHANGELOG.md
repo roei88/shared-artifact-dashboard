@@ -2,7 +2,7 @@
 
 What is new in each version, with pictures: [0.1.4](docs/releases/0.1.4.md), [0.1.3](docs/releases/0.1.3.md), [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
 
-## 0.1.4 - 2027-01-01
+## 0.1.4 - 2026-12-31
 
 Repairs, and the two dogs are on. Nothing to set up: a board gets them when it is built and published again, a home when it is deployed again. No data changes.
 

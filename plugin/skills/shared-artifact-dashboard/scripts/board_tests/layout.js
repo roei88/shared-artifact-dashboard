@@ -1,7 +1,7 @@
 // Board tests: how the board looks: looks, widths, cards and the menus.
 
 module.exports = (t, tools) => {
-  const { T, again, before, cards, data, drag, fakeSortable, ok, order, sleep, toastText, val, writes } = tools;
+  const { T, again, before, cards, data, drag, fakeSortable, ok, order, other, sleep, toastText, val, writes } = tools;
   t('1', {}, async (p) => {
     const n = await p.until(cards);
     const r = await p.run(() => ({
@@ -215,6 +215,24 @@ module.exports = (t, tools) => {
     ok(
       r.versions.length >= 2 && r.projects.length >= 1,
       '236 the page of versions of a narrow screen lists every version and every project ' + JSON.stringify(r),
+    );
+  });
+  t('240', { width: 390 }, async (p) => {
+    await p.until(() => document.querySelectorAll('#relpanel .vpage .rel').length > 1);
+    await p.click('#tab-side');
+    const label = () => (document.activeElement.querySelector('b') || document.activeElement).textContent;
+    await p.run(() => document.querySelectorAll('#relpanel .vpage .rel')[1].focus());
+    const was = await p.run(label);
+    await other(p, 's1', { title: 'changed elsewhere' });
+    await sleep(500);
+    const r = await p.run(() => ({
+      menus: document.querySelectorAll('.vpage[role="menu"], .vpage [role^="menuitem"]').length,
+    }));
+    const after = await p.run(label);
+    ok(
+      was === after && !r.menus,
+      '240 the page of versions keeps the focus when it is drawn again, and is a list, not a menu ' +
+        JSON.stringify({ was, after, ...r }),
     );
   });
   t('238', { width: 1440 }, async (p) => {

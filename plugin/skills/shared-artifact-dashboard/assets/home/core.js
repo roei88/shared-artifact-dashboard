@@ -556,6 +556,26 @@ export class Board extends DurableObject {
   }
 
   // one operation inside a transaction
+  // the letters of a key mean one project: no project takes those that another has or had. A change that keeps the
+  // letters as they were is not asked
+  checkLetters(path, now, before) {
+    const letters = (d) => [d.symbol, ...(Array.isArray(d.aliases) ? d.aliases : [])].filter(Boolean);
+    const fresh = letters(now).filter((s) => !letters(before).includes(s));
+    if (!fresh.length) {
+      return;
+    }
+    const others = Object.entries(this.collection('projects'))
+      .filter(([id]) => 'projects/' + id !== path)
+      .flatMap(([, d]) => letters(d.data));
+    if (path !== 'projects/' + ABOUT.project.id) {
+      others.push(ABOUT.project.symbol);
+    }
+    const taken = fresh.find((s) => others.includes(s));
+    if (taken) {
+      throw new Refusal('invalid_argument', `another project has or had the letters "${String(taken).slice(0, 20)}"`);
+    }
+  }
+
   apply(o, seq, by) {
     const row = this.get('select data,v from docs where path=?', o.path);
     const have = !!row && row.data !== null;
@@ -574,6 +594,9 @@ export class Board extends DurableObject {
       if (new TextEncoder().encode(data).length > MAX_DOC) {
         throw new Refusal('too_large', `"${o.path}" is over ${MAX_DOC / 1024} KiB`);
       }
+    }
+    if (data !== null && colOf(o.path) === 'projects') {
+      this.checkLetters(o.path, JSON.parse(data), have ? JSON.parse(row.data) : {});
     }
     const size = (text) => (text === null || text === undefined ? 0 : new TextEncoder().encode(text).length);
     const change = size(data) - size(row && row.data);
@@ -699,10 +722,6 @@ export class Board extends DurableObject {
       throw new Refusal('invalid_argument', '"requestId" is up to 128 letters, digits, _ . or -');
     }
     const answer = this.transaction(() => {
-      const done = requestId && this.get('select result from requests where person=? and id=?', me.id, requestId);
-      if (done) {
-        return JSON.parse(done.result);
-      }
       const creates = Array.isArray(request.changes) && request.changes.some((c) => c && c.create);
       const docs = {
         items: this.collection('items'),
@@ -716,6 +735,14 @@ export class Board extends DurableObject {
         throw new Refusal('invalid_argument', 'one request changes one project: send one for each');
       }
       const about = { ...this.aboutFor(me), project: named[0] || ABOUT.project };
+      // a request sent twice is written once; the same id on another project is another request
+      if (requestId !== undefined && about.project.id !== ABOUT.project.id) {
+        requestId = about.project.id + '/' + requestId;
+      }
+      const done = requestId && this.get('select result from requests where person=? and id=?', me.id, requestId);
+      if (done) {
+        return JSON.parse(done.result);
+      }
       const { ops, keys, notes } = planChange(request, docs, about, new Date());
       let seq = this.top();
       const before = { ...this.stored() };

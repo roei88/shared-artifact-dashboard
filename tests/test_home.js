@@ -306,6 +306,34 @@ test('a copy with a document that is too large is refused whole, and what is the
   );
 });
 
+test('letters that another project has or had cannot be taken, also not by a write of its own', async (h) => {
+  const put = (id, data, op = 'set') => h.write([{ op, path: 'projects/' + id, data }]);
+  assert.equal((await put('a', { name: 'A', symbol: 'NEW', aliases: ['OLD'] })).status, 200);
+  for (const data of [{ symbol: 'OLD' }, { symbol: 'NEW' }, { symbol: 'BBB', aliases: ['OLD'] }, { symbol: 'PRJ' }]) {
+    const r = await put('b', { name: 'B', ...data });
+    assert.equal(r.status, 400, JSON.stringify(data) + ' ' + r.text);
+  }
+  assert.equal((await put('b', { name: 'B', symbol: 'BBB' })).status, 200);
+  assert.equal((await put('b', { symbol: 'OLD' }, 'update')).status, 400);
+  assert.equal((await put('a', { name: 'renamed' }, 'update')).status, 200);
+});
+
+test('one request id on two projects is two requests', async (h) => {
+  const agent = await h.agent(h.owner, 'Codex');
+  await h.write([{ op: 'set', path: 'projects/abc', data: { name: 'Second', symbol: 'ABC' } }]);
+  const make = async (project) =>
+    (
+      await h.call(agent, '/api/change', 'POST', {
+        requestId: 'same',
+        project,
+        changes: [{ create: { title: 't', release: '' } }],
+      })
+    ).json.keys;
+  assert.deepEqual(await make('ABC'), ['ABC-1']);
+  assert.deepEqual(await make(undefined), ['PRJ-1']);
+  assert.deepEqual(await make('ABC'), ['ABC-1'], 'sent twice, written once');
+});
+
 test('a removed person is out, with their agents, and their socket closes', async (h) => {
   const editor = await h.person('Tal', 'editor');
   const agent = await h.agent(editor, 'Codex');

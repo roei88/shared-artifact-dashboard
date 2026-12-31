@@ -348,6 +348,26 @@ module.exports = (t, tools) => {
       '237 the symbol of a project changes, and the old one is kept ' + JSON.stringify(r),
     );
   });
+  t('239', { data: two }, async (p) => {
+    await p.until(cards);
+    await p.click('#pp-btn');
+    await p.click('#pp-menu .pp-it', 1);
+    await p.click('#pp-btn');
+    await p.click('#pp-menu .pp-edit');
+    // someone else changes the letters while the form is open
+    await put(p, 'projects', 'abc', { ...two.projects.abc, symbol: 'ZZZ', aliases: [two.projects.abc.symbol] });
+    await p.run(() => {
+      document.getElementById('pp-sym').value = 'NEW';
+    });
+    await p.click('#pp-form .primary');
+    await p.click('.cf-dlg button');
+    await sleep(500);
+    const had = await val(p, 'projects', 'abc', 'aliases');
+    ok(
+      had.includes('ZZZ') && had.includes(two.projects.abc.symbol),
+      '239 letters that someone else gave meanwhile are kept too ' + JSON.stringify(had),
+    );
+  });
   t('235', {}, async (p) => {
     await p.until(cards);
     await p.click('#pp-btn');

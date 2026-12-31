@@ -276,10 +276,17 @@ function projectFormProblem(fields, project, name, symbol) {
   });
   return isTaken ? { text: T('project.exists', { symbol: symbol }), field: fields.symbol } : null;
 }
+// all the letters the project had, also those someone else gave it while the form was open
+function lettersKept(stored, changes) {
+  return [].concat(stored.aliases || [], stored.symbol || [], changes.aliases || []).filter(function (had, at, all) {
+    return had !== changes.symbol && all.indexOf(had) === at;
+  });
+}
 // writes the project and gives back what was written; null when someone made it meanwhile
 async function writeProject(id, project, data) {
   var ref = db.collection('projects').doc(id);
-  var isThere = (await withTimeout(ref.get(), 15000)).exists;
+  var found = await withTimeout(ref.get(), 15000);
+  var isThere = found.exists;
   if (!project && isThere) {
     return null;
   }
@@ -290,6 +297,9 @@ async function writeProject(id, project, data) {
         changes[key] = data[key];
       }
     });
+    if (changes.symbol) {
+      changes.aliases = lettersKept(found.data() || {}, changes);
+    }
     data = changes;
   }
   await retry(function () {

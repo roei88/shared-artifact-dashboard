@@ -8,7 +8,7 @@ A board gets these when it is built and published again, a home when it is deplo
 
 Changed:
 
-- The symbol of a project, other than the main one, can be changed. The board keeps the old letters: a key written before still finds its task in the search and for agents, and is not given to another task.
+- The symbol of a project, other than the main one, can be changed. The board keeps the old letters: a key written before still finds its task in the search and for agents, and is not given to another task. No project can take the letters that another has or had.
 - Agents read and change the tasks of every project of a home, not only the main one.
 - On a narrow screen the page of versions lists every version of the project, and under them every project, also one with no version yet. A wide screen has the same in a tab "Versions".
 - The script that writes to an Artifact board (`board_write.py`) works on every project, not only the main one: read `projects` and pass `--projects`.

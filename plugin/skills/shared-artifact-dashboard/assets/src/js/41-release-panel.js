@@ -344,7 +344,9 @@ function placeReleaseMenu() {
 window.addEventListener('resize', placeReleaseMenu);
 function renderReleasePanel() {
   var reopen = !!$('vb-menu');
+  var held = pageFocus();
   drawReleasePanel();
+  restorePageFocus(held);
   setTimeout(placeReleaseManager, 0);
   if (reopen && !$('vb-menu')) {
     var opener = document.querySelector('#relpanel .vb-pick');
@@ -665,7 +667,7 @@ function releaseManager(release) {
    a narrow screen, and in the tab of versions of a wide one */
 function versionsPage(panel) {
   var versions = el('div', 'vb-menu vpage');
-  versions.setAttribute('role', 'menu');
+  versions.setAttribute('role', 'group');
   versions.setAttribute('aria-label', T('rel.all'));
   sortedReleases()
     .filter(function (release) {
@@ -676,10 +678,41 @@ function versionsPage(panel) {
       versions.appendChild(openReleaseEntry(release));
     });
   var projectList = el('div', 'vb-menu vpage pp-menu');
-  projectList.setAttribute('role', 'menu');
+  projectList.setAttribute('role', 'group');
   projectList.setAttribute('aria-label', T('project.all'));
   fillProjects(projectList);
+  [versions, projectList].forEach(asList);
   panel.append(versions, projectList);
+}
+// the entries are those of the menus; on a page they are buttons that Tab reaches, and the chosen one is marked
+function asList(list) {
+  Array.prototype.forEach.call(list.children, function (entry) {
+    if (entry.getAttribute('aria-checked') === 'true') {
+      entry.setAttribute('aria-current', 'true');
+    }
+    entry.removeAttribute('role');
+    entry.removeAttribute('aria-checked');
+  });
+}
+var PAGE_LISTS = '#relpanel .vpage > button, #lp-vers .vpage > button';
+function entryName(entry) {
+  return (entry.querySelector('b') || entry).textContent;
+}
+// which entry of the page of versions has the focus: found again after the page is drawn anew
+function pageFocus() {
+  var at = document.activeElement;
+  var box = at && at.closest && at.closest('.vpage');
+  return box ? { box: box.parentElement.id, name: entryName(at) } : null;
+}
+function restorePageFocus(held) {
+  var again =
+    held &&
+    Array.prototype.filter.call(document.querySelectorAll(PAGE_LISTS), function (entry) {
+      return entry.closest('.vpage').parentElement.id === held.box && entryName(entry) === held.name;
+    })[0];
+  if (again) {
+    again.focus({ preventScroll: true });
+  }
 }
 function drawReleasePanel() {
   if (isTypingIn('relpanel')) {

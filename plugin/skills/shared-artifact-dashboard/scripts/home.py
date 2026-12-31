@@ -435,6 +435,7 @@ RUN if [ "$TARGETARCH" = arm64 ]; then s=linux-arm64; sum={sums["linux-arm64"]};
 
 FROM debian:trixie-slim
 COPY --from=get /tmp/package/bin/workerd /usr/local/bin/workerd
+COPY --from=get /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 RUN useradd --system --uid 10001 board
 COPY worker.js wrangler.jsonc /app/
 COPY start.sh /start.sh

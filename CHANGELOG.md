@@ -20,7 +20,7 @@ Fixed:
 
 - Restoring from a backup no longer drops what you typed in other fields and was not saved yet, also when the restore fails. Before a second try it looks again whether somebody changed the task. A board of 0.1.2 and before gets this only when it is built and published again.
 
-Not tried yet: a real Cloudflare account, Railway, a built container, a real phone, Safari, Cursor and ChatGPT.
+Not tried yet: Railway, the container behind a real https address or on arm64, Safari, Cursor and ChatGPT.
 
 ## 0.1.2 - 2026-12-30
 

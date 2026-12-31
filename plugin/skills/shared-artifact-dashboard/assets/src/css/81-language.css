@@ -62,16 +62,29 @@
   border-radius: 0;
   border-inline-start: 1px solid var(--line);
 }
-/* on a home one more button stands here: the controls stand a little closer and the search is narrower, so the name of
-   the board is not cut */
+/* where the top row is tight, the search is a small field, wide enough to type in, that grows while it is used: the name
+   of the board gets the room */
 @media (min-width: 1180px) and (max-width: 1440px) {
-  .topacts:has(#users-btn),
-  .topacts:has(#users-btn) .tasks-actions {
+  .topacts,
+  .topacts .tasks-actions {
     gap: 4px;
   }
-  .topacts:has(#users-btn) .tasks-actions input[type='search'] {
-    flex-basis: 94px !important;
-    width: 94px;
-    min-width: 88px !important;
+  .topacts .tasks-actions input[type='search'] {
+    flex-basis: 84px !important;
+    width: 84px;
+    min-width: 80px !important;
+    padding-inline: 8px 22px !important;
+    background-position: var(--end) 7px center;
+    text-overflow: ellipsis;
+  }
+  /* in use it floats over what stands before it: large enough to type in, and nothing in the row moves */
+  .topacts .tasks-actions input[type='search']:focus,
+  .topacts .tasks-actions input[type='search']:not(:placeholder-shown) {
+    position: relative;
+    z-index: 30;
+    flex-basis: 300px !important;
+    width: 300px;
+    margin-inline-start: -216px;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
   }
 }

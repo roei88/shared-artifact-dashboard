@@ -61,4 +61,4 @@ A key is the second way, for Cursor, Codex, Claude Code, another tool and a shel
 
 ## Not tried yet
 
-A real Cloudflare account, Railway, a built container, a real phone, Safari, Cursor and ChatGPT.
+Tried so far: a temporary Cloudflare home that was then claimed, a phone on it, and the container built and run with Docker on one computer (Linux, x64). Not tried: Railway, the container behind a real https address or on arm64, Safari, Cursor and ChatGPT.

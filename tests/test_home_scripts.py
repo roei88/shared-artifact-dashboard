@@ -374,6 +374,9 @@ class Container(Base):
             self.assertNotIn(hashed, text, name)
         self.assertIn(base64.b64decode(home.WORKERD_SUMS["linux-64"]).hex(), files["Dockerfile"])
         self.assertIn("sha512sum -c", files["Dockerfile"])
+        # workerd does not start in a system without certificates, so the image that runs has them
+        running = files["Dockerfile"].split("\nFROM ")[-1]
+        self.assertIn("/etc/ssl/certs/ca-certificates.crt", running)
         self.assertNotIn("\r", files["start.sh"])
         self.assertNotIn(code, out)
 

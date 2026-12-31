@@ -1,6 +1,6 @@
 // The door for agents: MCP in both of its eras, the same reading over plain HTTP, and the instructions as text.
 // core.js gives what reads and changes; nothing here touches the documents by itself.
-/* global ABOUT, Refused */
+/* global ABOUT, Refused, currentKey */
 /* eslint no-unused-vars: ["error", { "args": "none", "varsIgnorePattern": "^(readTasks|guideText|mcp)$" }] */
 
 const MODERN = '2026-07-28';

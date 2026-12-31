@@ -37,6 +37,8 @@ BASES = [
 MADE = {
     "board.html",
     "board-he.html",
+    "build/en/board.html",
+    "build/he/board.html",
     "board.config.json",
     "request.json",
     "plan.json",

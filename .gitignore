@@ -7,7 +7,6 @@ node_modules/
 plan.json
 request.json
 /plugin/evals/results/
-/board.html
-/board-he.html
+/build/
 # plan, status and research of the work on this repository
 /local/

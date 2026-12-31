@@ -687,8 +687,17 @@ async function control() {
     await u.until(
       () => document.documentElement.lang === 'ar' && document.querySelectorAll('#items .card.item').length,
     );
-    await u.click('#items .card.item summary');
-    await u.until(() => document.querySelector('#items .card.item .bidi-line'));
+    // opened by the element itself, again if a redraw closed it: a click by place misses while the page still settles
+    await u.until(() => {
+      const card = document.querySelector('#items .card.item');
+      if (card && card.querySelector('.bidi-line')) {
+        return true;
+      }
+      if (card && !card.querySelector('details[open]') && !card.matches('[open]')) {
+        card.querySelector('summary').click();
+      }
+      return false;
+    });
     const line = await u.run(() => (document.querySelector('#items .card.item .bidi-line') || {}).dir);
     ok(line === 'ltr', 'control: in Arabic a Russian description reads left to right (' + line + ')');
     await u.close();

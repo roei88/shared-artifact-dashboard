@@ -154,7 +154,8 @@ class SharedFolder(unittest.TestCase):
             stopped = run(os.path.join(tmp, "b.json"), "b.html")
             self.assertNotEqual(stopped.returncode, 0)
             self.assertIn("its own folder", stopped.stderr)
-            self.assertEqual(run(os.path.join(tmp, "b.json"), "a.html").returncode, 0, "the same page may change")
+            self.assertFalse(os.path.exists(os.path.join(tmp, "b.html")), "no page beside another board's files")
+            self.assertEqual(run(example, "index.html").returncode, 0, "the same board under another name")
 
 
 if __name__ == "__main__":

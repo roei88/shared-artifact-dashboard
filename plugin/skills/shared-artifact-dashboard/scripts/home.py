@@ -302,6 +302,10 @@ def claim_left(name):
 
 
 def give_up(name):
+    # "does not answer" is not proof that it is gone: the owner's key is put aside, never deleted
+    state = load(name, must=False)
+    if state:
+        save(name, state, f"given-up-{time.strftime('%Y%m%d-%H%M%S')}")
     forget(name, "claim")
     forget(name, "json")
 
@@ -603,13 +607,14 @@ def import_(a):
     docs, files = read_source(a.source, a.files)
     docs = moving_docs(docs)
     there = api(state, "/api/copy")
-    if there["docs"]:
+    # what the page stores by itself, a daily backup, is nobody's work
+    if [d for d in moving_docs(there["docs"]) if d["path"] != "board_state/backup"]:
         if not a.replace:
             raise Stop("the home has data; with --replace a copy of it is saved first, and then they are replaced")
         kept = state_dir("backups", f"{a.name}-{time.strftime('%Y%m%d-%H%M%S')}", "x")[:-2]
         write_copy(state, kept)
         say(f"A copy of what was there is in {kept}")
-    api(state, "/api/copy", "POST", {"docs": docs, "replace": a.replace})
+    api(state, "/api/copy", "POST", {"docs": docs, "replace": True})
     left = []
     for fid, ftype in attached(docs).items():
         path = files.get(fid)

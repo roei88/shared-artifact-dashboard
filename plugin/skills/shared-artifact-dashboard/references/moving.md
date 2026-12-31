@@ -23,7 +23,7 @@ Moving for real: agree on a moment when nobody edits, repeat steps 1, 6 and 8 wi
 
 The home is set up first. Then, with the dumps of step 1 and a folder with the attached files, each named by its id:
 
-1. `py home.py import --name team --from <dumps> --files <folder>`. Ids stay, so no text changes. The people of the config get a link each. A file over 7 MB is named and left out. A home that already has tasks is refused; `--replace` saves a copy of it first.
+1. `py home.py import --name team --from <dumps> --files <folder>`. Ids stay, so no text changes. The people of the config get a link each. A file over 7 MB is named and left out. A home that already has anything a person made (a task, a version, a request) is refused; `--replace` saves a copy of it first.
 2. `py home.py check --name team --from <dumps>` compares every document.
 
 Nothing is written to the board you come from. `py home.py copy --name team --out <folder>` makes a folder that `import` reads again.

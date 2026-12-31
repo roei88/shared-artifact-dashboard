@@ -114,28 +114,31 @@ def language_files(cfg, template):
     }
 
 
-def write_language_files(cfg, template, folder, page=None):
-    """<folder>/lang/<code>.js beside the page. Another board's are not written over"""
+def write_language_files(cfg, template, folder, own=False):
+    """<folder>/lang/<code>.js beside the page. `own`: the files of another board are not written over"""
     files = language_files(cfg, template)
-    mark = os.path.join(folder, "lang", ".page")
-    if page and os.path.isfile(mark):
+    mark = os.path.join(folder, "lang", ".boards")
+    me = json.dumps([cfg["project"], cfg.get("texts") or ""], sort_keys=True, ensure_ascii=False)
+    boards = []
+    if own and os.path.isfile(mark):
         with open(mark, encoding="utf-8") as f:
-            other = f.read()
+            boards = f.read().splitlines()
+    if [x for x in boards if x != me]:
         for code, content in files.items():
             there = os.path.join(folder, "lang", code + ".js")
-            if other != page and os.path.isfile(there):
+            if os.path.isfile(there):
                 with open(there, encoding="utf-8", newline="") as f:
                     if f.read() != content:
                         raise SystemExit(
-                            f"{folder}/lang holds the languages of {other}; build {page} into its own folder"
+                            f"{folder}/lang holds the languages of another board; build into its own folder"
                         )
     for code, content in files.items():
         os.makedirs(os.path.join(folder, "lang"), exist_ok=True)
         with open(os.path.join(folder, "lang", code + ".js"), "w", encoding="utf-8", newline="") as f:
             f.write(content)
-    if page and files:
+    if own and files:
         with open(mark, "w", encoding="utf-8") as f:
-            f.write(page)
+            f.write("\n".join(sorted({*boards, me})))
     return files
 
 
@@ -251,13 +254,13 @@ if __name__ == "__main__":
     use_source(a.src)
     cfg = load_config(a.config)
     page = build(cfg, read_source(cfg))
-    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    folder = os.path.dirname(os.path.abspath(a.out))
+    os.makedirs(folder, exist_ok=True)
+    # before the page: a build that is refused leaves no page beside another board's languages
+    files = write_language_files(cfg, read_source(cfg), folder, own=True)
     with open(a.out, "w", encoding="utf-8", newline="") as f:
         f.write(page)
     print("built", a.out, len(page.encode()), "bytes")
-    files = write_language_files(
-        cfg, read_source(cfg), os.path.dirname(os.path.abspath(a.out)), os.path.basename(a.out)
-    )
     for code, content in files.items():
         print(f"built lang/{code}.js {len(content.encode())} bytes")
     for note in notes(cfg, read_source(cfg)):

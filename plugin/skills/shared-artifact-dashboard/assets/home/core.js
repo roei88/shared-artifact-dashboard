@@ -656,7 +656,7 @@ export class Board extends DurableObject {
     this.sql.exec('insert or replace into about values(?,?)', 'setup', hash);
     let owner = this.get("select id from people where role='owner' and kind='person' and not left order by rowid");
     if (!owner) {
-      const short = KEY.test(key) ? key : String(key || 'owner').slice(0, 20);
+      const short = typeof key === 'string' && KEY.test(key) ? key : String(key || 'owner').slice(0, 20);
       owner = { id: this.addPerson({ name: cleanName(name), key: short, role: 'owner', kind: 'person' }) };
     }
     return { id: owner.id, key: await this.newKey(owner.id) };
@@ -867,14 +867,13 @@ export class Board extends DurableObject {
     }
     docs.forEach((d) => checkOps([{ op: 'set', path: d && d.path, data: d && d.data }]));
     this.ctx.storage.transactionSync(() => {
-      if (!replace && this.get('select 1 from docs where data is not null limit 1')) {
+      // what a copy does not carry stays: each person's own documents and the stored backups
+      const carried = "path not like 'data/users/%' and path not like 'backups/%' and path not like 'backup_parts/%'";
+      if (!replace && this.get('select 1 from docs where data is not null and ' + carried + ' limit 1')) {
         throw new Refusal('conflict', 'the board has documents; send "replace": true to put the copy in their place');
       }
       let seq = this.top();
-      // what a copy does not carry stays: each person's own documents and the stored backups
-      this.sql.exec(
-        "delete from docs where path not like 'data/users/%' and path not like 'backups/%' and path not like 'backup_parts/%'",
-      );
+      this.sql.exec('delete from docs where ' + carried);
       for (const d of docs) {
         this.sql.exec(
           'insert or replace into docs values(?,?,?,?,?,?,?)',

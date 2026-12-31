@@ -559,14 +559,13 @@ export class Board extends DurableObject {
   // the letters of a key mean one project: no project takes those that another has or had. A change that keeps the
   // letters as they were is not asked
   checkLetters(path, now, before) {
-    const letters = (d) => [d.symbol, ...(Array.isArray(d.aliases) ? d.aliases : [])].filter(Boolean);
-    const fresh = letters(now).filter((s) => !letters(before).includes(s));
+    const fresh = lettersOf(now).filter((s) => !lettersOf(before).includes(s));
     if (!fresh.length) {
       return;
     }
     const others = Object.entries(this.collection('projects'))
       .filter(([id]) => 'projects/' + id !== path)
-      .flatMap(([, d]) => letters(d.data));
+      .flatMap(([, d]) => lettersOf(d.data));
     if (path !== 'projects/' + ABOUT.project.id) {
       others.push(ABOUT.project.symbol);
     }
@@ -1302,6 +1301,7 @@ export class Board extends DurableObject {
     if (large) {
       throw new Refusal('too_large', `"${large.path}" is over ${MAX_DOC / 1024} KiB`);
     }
+    checkCopiedLetters(docs);
     this.transaction(() => {
       // what a copy does not carry stays: each person's own documents and the stored backups
       const carried = "path not like 'data/users/%' and path not like 'backups/%' and path not like 'backup_parts/%'";
@@ -1538,6 +1538,24 @@ export class Board extends DurableObject {
 
 // the letters of a key: "PRJ" of "PRJ-3"
 const symbolOf = (key) => (/^([A-Z][A-Z0-9]{1,4})-\d+$/.exec(String(key || '')) || [])[1];
+
+// all the letters a project has or had
+const lettersOf = (d) => [d.symbol, ...(Array.isArray(d.aliases) ? d.aliases : [])].filter(Boolean);
+
+// a copy is held to the rule of checkLetters, over all its projects together
+function checkCopiedLetters(docs) {
+  const owner = new Map([[ABOUT.project.symbol, ABOUT.project.id]]);
+  for (const d of docs.filter((other) => colOf(other.path) === 'projects')) {
+    const id = d.path.slice('projects/'.length);
+    for (const letters of lettersOf(d.data)) {
+      if (owner.has(letters) && owner.get(letters) !== id) {
+        const both = `"${String(letters).slice(0, 20)}": "${owner.get(letters)}" and "${id}"`;
+        throw new Refusal('invalid_argument', `two projects of the copy have or had the letters ${both}`);
+      }
+      owner.set(letters, id);
+    }
+  }
+}
 
 function cleanName(name) {
   const clean = String(name || '')

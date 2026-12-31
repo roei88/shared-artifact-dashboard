@@ -306,6 +306,33 @@ test('a copy with a document that is too large is refused whole, and what is the
   );
 });
 
+test('a copy whose projects share letters is refused whole, and what is there stays', async (h) => {
+  await h.write([{ op: 'set', path: 'releases/r1', data: { name: '1.0' } }]);
+  const put = (projects) => {
+    const docs = Object.entries(projects).map(([id, data]) => ({ path: 'projects/' + id, data }));
+    return h.call(h.owner, '/api/copy', 'POST', { docs, replace: true });
+  };
+  for (const projects of [
+    { a: { name: 'A', symbol: 'NEW' }, b: { name: 'B', symbol: 'NEW' } },
+    { a: { name: 'A', symbol: 'NEW', aliases: ['OLD'] }, b: { name: 'B', symbol: 'OLD' } },
+    { a: { name: 'A', symbol: 'NEW', aliases: ['OLD'] }, b: { name: 'B', symbol: 'BBB', aliases: ['OLD'] } },
+    { b: { name: 'B', symbol: 'PRJ' } },
+  ]) {
+    const r = await put(projects);
+    assert.equal(r.status, 400, JSON.stringify(projects) + ' ' + r.text);
+    assert.deepEqual(
+      (await h.docs()).docs.map((d) => d.path),
+      ['releases/r1'],
+    );
+  }
+  const good = await put({
+    main: { name: 'Main', symbol: 'PRJ' },
+    a: { name: 'A', symbol: 'NEW', aliases: ['OLD', 'NEW'] },
+    b: { name: 'B', symbol: 'BBB' },
+  });
+  assert.equal(good.status, 200, good.text);
+});
+
 test('letters that another project has or had cannot be taken, also not by a write of its own', async (h) => {
   const put = (id, data, op = 'set') => h.write([{ op, path: 'projects/' + id, data }]);
   assert.equal((await put('a', { name: 'A', symbol: 'NEW', aliases: ['OLD'] })).status, 200);

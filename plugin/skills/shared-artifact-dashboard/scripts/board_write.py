@@ -259,7 +259,8 @@ class Planner:
         data = {**new, "updatedAt": stamp_after(self.now, cur.get("updatedAt"))}
         if data["updatedAt"] != iso(self.now):
             self.warn.append(
-                f"{key}: the task already carries a time in the future ({cur['updatedAt']}); kept in order after it"
+                f"{key}: the task already carries a time in the future ({iso(parse(cur['updatedAt']))}); "
+                "kept in order after it"
             )
         details = " · ".join(
             fill(self.t, "log.change", field=self.t["field." + k], old=self.show(k, cur.get(k)), new=self.show(k, v))

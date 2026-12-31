@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-/* global URLSearchParams */
+/* global URLSearchParams, ReadableStream */
 const assert = require('assert/strict');
 const home = require('./home_kit.js');
 
@@ -705,6 +705,93 @@ test('special texts on a home: written, read, changed and deleted as they are; f
   const long = (await h.call(h.owner, '/api/users', 'POST', { name: 'y'.repeat(59) + '\u{1F44D}\u{1F44D}' })).json;
   const all = (await h.call(h.owner, '/api/users')).json;
   assert.equal(all.find((p) => p.id === long.id).name, 'y'.repeat(59) + '\u{1F44D}');
+});
+
+test('a body that says no length is held to the same limit', async (h) => {
+  // sent in pieces, so no Content-Length: the home has to count while it reads
+  const pieces = (mb) => {
+    let left = mb;
+    return new ReadableStream({
+      pull(c) {
+        return left-- > 0 ? c.enqueue(new Uint8Array(1e6).fill(32)) : c.close();
+      },
+    });
+  };
+  const send = async (where, mb, key, type) => {
+    const headers = { 'Content-Type': type, ...(key && { Authorization: 'Bearer ' + key }) };
+    const r = await fetch(h.base + where, { method: 'POST', headers, body: pieces(mb), duplex: 'half' });
+    return [r.status, await r.text()];
+  };
+  for (const [where, key, type] of [
+    ['/api/write', h.owner, 'application/json'],
+    ['/api/files', h.owner, 'text/plain'],
+    ['/signin', '', 'application/x-www-form-urlencoded'],
+  ]) {
+    const [status, text] = await send(where, 16, key, type);
+    assert.ok(status === 413 && text.includes('too_large'), where + ' ' + status + ' ' + text.slice(0, 80));
+  }
+  const [status] = await send('/api/files', 1, h.owner, 'text/plain');
+  assert.equal(status, 200, 'a small one goes through');
+});
+
+test('one write cannot take the board away: depth, reserved names, file entries, kinds of files, totals', async (h) => {
+  const editor = await h.person('Omer', 'editor');
+  const agent = await h.agent(h.owner, 'bot');
+  const nest = (n) => (n ? [nest(n - 1)] : 'x');
+  const deep = JSON.stringify({ ops: [{ op: 'set', path: 'items/deep', data: { a: 0 } }] }).replace(
+    '"a":0',
+    '"a":' + '['.repeat(20000) + ']'.repeat(20000),
+  );
+  const raw = await h.call(editor, '/api/write', 'POST', deep, { 'Content-Type': 'application/json' });
+  assert.equal(raw.status, 400, raw.text.slice(0, 100));
+  assert.equal((await h.write([set('items/d40', { num: 1, a: nest(40) })], editor)).status, 400);
+  const bad = { title: 'x', release: '', files: [{ id: 'a'.repeat(32), name: nest(5) }] };
+  assert.equal((await h.call(agent, '/api/change', 'POST', { changes: [{ create: bad }] })).status, 400);
+  assert.equal((await h.write([set('items/__proto__', { num: 1 })])).status, 400);
+  assert.equal((await h.call(h.owner, '/api/docs')).status, 200, 'the board still loads');
+
+  const up = await h.upload(editor, '<a href="//x">y</a>', 'image/png,text/html');
+  const got = await h.call(editor, '/_blob/' + up.json.id);
+  assert.equal(got.headers.get('content-type'), 'image/png');
+  const odd = await h.upload(editor, 'x', 'video/x-anything');
+  assert.equal((await h.call(editor, '/_blob/' + odd.json.id)).headers.get('content-disposition'), 'attachment');
+
+  // one person's own documents have a limit, and it stops nobody else
+  const viewer = await h.person('Noa', 'viewer');
+  const me = (await h.call(viewer, '/api/home')).json.me.id;
+  const big = 'y'.repeat(250000);
+  let last = 200;
+  for (let i = 0; i < 12 && last === 200; i++) {
+    last = (await h.write([set('data/users/' + me + '/d' + i, { big })], viewer)).status;
+  }
+  assert.equal(last, 507);
+  assert.equal((await h.write([set('items/after', { num: 2 })], editor)).status, 200);
+  assert.equal((await h.write([{ op: 'delete', path: 'data/users/' + me + '/d0' }], viewer)).status, 200);
+});
+
+test('an agent that goes too fast is told to wait, and stops nobody else', async (h) => {
+  const agent = await h.agent(h.owner, 'bot');
+  const editor = await h.person('Omer', 'editor');
+  let answer;
+  for (let i = 0; i < 61; i++) {
+    answer = await h.call(agent, '/api/tasks');
+  }
+  assert.equal(answer.status, 429, answer.text);
+  assert.equal(answer.json.code, 'resource_exhausted');
+  assert.ok(Number(answer.headers.get('retry-after')) > 0 && Number(answer.headers.get('retry-after')) <= 60);
+  assert.equal((await h.call(editor, '/api/tasks')).status, 200, 'a person goes on');
+  assert.equal((await h.write([set('items/p1', { num: 1 })], editor)).status, 200);
+});
+
+test('signing a person out ends a consent that waits, and the owner sees their agents', async (h) => {
+  const editor = await h.person('Omer', 'editor');
+  const omer = (await h.call(editor, '/api/home')).json.me.id;
+  await h.agent(editor, 'hidden-bot');
+  assert.equal((await h.call(h.owner, '/api/signout', 'POST', { id: omer })).status, 200);
+  const list = (await h.call(h.owner, '/api/users')).json;
+  const bot = list.find((p) => p.name === 'hidden-bot');
+  assert.ok(bot && bot.of === omer, 'listed for the owner, with whose it is');
+  assert.equal((await h.call(h.owner, '/api/users', 'DELETE', { id: bot.id })).status, 200);
 });
 
 test('files, for people with a key, and never as a page', async (h) => {
@@ -1440,12 +1527,18 @@ test('oauth: a token ends after 90 days', async (h) => {
   assert.equal((await h.call(got.access_token, '/api/tasks')).status, 401);
 });
 
-test('oauth: at most 50 waiting clients, then 429', async (h) => {
+test('oauth: a flood of clients pushes out the oldest, and a real tool still gets in', async (h) => {
+  const first = (await register(h)).json.client_id;
   for (let i = 0; i < 50; i++) {
     assert.equal((await register(h)).status, 201);
   }
-  const full = await register(h);
-  assert.equal(full.status, 429, full.text);
+  const gone = await token(h, { grant_type: 'authorization_code', client_id: first, code: 'x', redirect_uri: BACK });
+  assert.notEqual(gone.status, 200);
+  assert.equal((await register(h)).status, 201);
+  for (const uri of ['ms-msdt:/id', 'search-ms:query', 'intent://x']) {
+    assert.equal((await register(h, { redirect_uris: [uri] })).status, 400, uri);
+  }
+  assert.equal((await register(h, { redirect_uris: ['com.example.app:/cb'] })).status, 201);
 });
 
 // a whole sign-in of a client that is registered, at this address
@@ -1511,12 +1604,12 @@ test('oauth: a client that a person allowed stays for a year; one that nobody al
   assert.equal((await signIn(h, client, BACK)).status, 400);
 });
 
-test('oauth: a client that a person allowed does not count towards the 50 that wait', async (h) => {
-  await connected(h);
-  for (let i = 0; i < 50; i++) {
+test('oauth: a client that a person allowed is not pushed out by the ones that wait', async (h) => {
+  const signed = await connected(h);
+  for (let i = 0; i < 52; i++) {
     assert.equal((await register(h)).status, 201, String(i));
   }
-  assert.equal((await register(h)).status, 429);
+  assert.equal((await h.call(signed.access_token, '/api/tasks')).status, 200);
 });
 
 test('oauth: an unknown client is told so, and never sent on', async (h) => {

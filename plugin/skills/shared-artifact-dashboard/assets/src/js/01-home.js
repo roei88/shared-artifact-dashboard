@@ -139,7 +139,7 @@ function homeAgentText(project) {
     delete owners[key];
   });
   var lines = [
-    T('guide.db.intro_home', { name: project.name }),
+    T('guide.db.intro_home', { name: shortName(project) }),
     T('guide.home.link', { url: url }),
     T('guide.home.key', { url: url }),
     '',

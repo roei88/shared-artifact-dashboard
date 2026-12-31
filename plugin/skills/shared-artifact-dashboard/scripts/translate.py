@@ -16,6 +16,7 @@ folder that "texts" names there.
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -30,6 +31,17 @@ FORMS_JS = (
     "for(const n of by[f]){const l=s[s.length-1];if(l&&l[1]===n-1)l[1]=n;else s.push([n,n])}"
     "out[f]=s.map(([a,b])=>a===b?''+a:a+'-'+b).join(',')}console.log(JSON.stringify(out))"
 )
+
+
+def node():
+    """node of the computer, never one that lies in the folder one stands in: Windows looks there first"""
+    os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")
+    found = shutil.which("node")
+    if found and os.path.dirname(os.path.abspath(found)) == os.getcwd():
+        raise SystemExit(
+            "a file named like node lies in this folder and would run instead of it; run from another folder"
+        )
+    return found or "node"
 
 
 def write_texts(path, data):
@@ -215,7 +227,7 @@ def add(board, code, name, direction, forms):
     if not forms:
         try:
             forms = subprocess.run(
-                ["node", "-e", FORMS_JS, code], capture_output=True, encoding="utf-8", check=True
+                [node(), "-e", FORMS_JS, code], capture_output=True, encoding="utf-8", check=True
             ).stdout
         except (OSError, subprocess.CalledProcessError):
             sys.exit('Node was not found: give --forms, for example --forms "{\\"one\\": \\"1\\"}"')

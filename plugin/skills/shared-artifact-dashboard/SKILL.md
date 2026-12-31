@@ -29,6 +29,8 @@ The team already works in an issue tracker everyone can use; they need per-task 
 
 ## Updating tickets
 
+Working on your own, on any board: put changes together in one call, never write in a loop, and after a refusal for speed or quota wait (`Retry-After`) or stop and tell the person. A home holds each agent to 60 calls and 200 written documents a minute and 2,000 documents a day (a task with its log line is two).
+
 A board in a home: use its two tools, `read_tasks` and `change_tasks`, or `GET /api/tasks` and `POST /api/change` with your key (`<home>/api/guide` says how). No dumps and no script; the rest of this section is for an Artifact board.
 
 Always through `scripts/board_write.py`. Never write operations by hand: hand-written timestamps were wrong in about a third of the writes on a real board, and an entry from the future hides people's own edits.

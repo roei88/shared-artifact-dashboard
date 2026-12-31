@@ -56,7 +56,7 @@ You can also [build the demo on your own computer](docs/details.md#build-the-dem
 
 ## Your data
 
-Everything is stored in your own artifact, or on your own server if you set one up, with a copy in each viewer's browser. There is no server of ours and no analytics. The page loads fonts from Google (`fonts.googleapis.com`) and three libraries (SortableJS, html2canvas, jsPDF) from `cdnjs.cloudflare.com`. A copy to a Google Doc is off unless you turn it on. [Everything about data and security](SECURITY.md)
+Everything is stored in your own artifact, or on your own server if you set one up, with a copy in each viewer's browser. There is no server of ours and no analytics. What can stop a board, and its limits: [docs/limits.md](docs/limits.md). Known limit of an Artifact board: a restore from a backup can overwrite a change that a teammate makes to the same field in that very moment. The page loads fonts from Google (`fonts.googleapis.com`) and three libraries (SortableJS, html2canvas, jsPDF) from `cdnjs.cloudflare.com`. A copy to a Google Doc is off unless you turn it on. [Everything about data and security](SECURITY.md)
 
 ## More
 

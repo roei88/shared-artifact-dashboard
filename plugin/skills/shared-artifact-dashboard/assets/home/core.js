@@ -7,12 +7,58 @@ const MAX_DOC = 256 * 1024;
 const MAX_BODY = 14 * 1024 * 1024;
 const MAX_COPY = 64 * 1024 * 1024; // a board of years, put back
 const MAX_FILE = 7000000;
+// one member must not be able to stop the board for all: what a document may hold, and how much all of them together
+const MAX_DEPTH = 32; // as the database of an Artifact; far deeper and no reader can write it out again
+const MAX_DOCS = 100000; // the log only grows: a board of three years holds some 26,000
+const MAX_LIVE = 40e6; // bytes of the documents that every opening of the board loads
+const MAX_ALL = 500e6; // with the stored backups
+const MAX_OWN_DOCS = 200; // of one person under data/users
+const MAX_OWN = 2e6;
+const MAX_FILES = 3e9; // all files together: a free Cloudflare account holds 5 GB
+const MAX_OPEN_BODY = 64 * 1024; // of a request that needs no key
+// how fast one member may go, so that an agent left to work on its own cannot use up the day of the whole board: calls
+// and written documents a minute, written documents a day. All agents together have a day of their own
+const PACE = {
+  agent: { calls: 60, docs: 200, day: 2000 }, // a task with its log line is two documents
+  person: { calls: 600, docs: 600, day: 8000 },
+  agents: { calls: 300, docs: 400, day: 10000 },
+};
 const CHUNK = 1024 * 1024; // a row of Cloudflare's SQLite holds up to 2 MB
 const LAZY = ['backups', 'backup_parts']; // never in the news: every opening would load all stored copies
 const ROLES = ['viewer', 'editor', 'owner'];
 const KEY = /^[a-z][a-z0-9_]{0,30}$/; // a short name on tasks, by the rule for keys of the config
 const INVITE_MS = 7 * 864e5;
-const SHOWN = /^(image\/(png|jpeg|gif|webp|avif)|video\/|text\/plain|application\/pdf)/;
+// the kinds a browser may show in place, by their whole name; anything else is downloaded
+const SHOWN = [
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/avif',
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'text/plain',
+  'application/pdf',
+];
+const RESERVED = ['__proto__', 'constructor', 'prototype'];
+
+// walked with a list of its own: a value too deep for the call stack is found, not fallen into
+function tooDeep(value) {
+  const open = [[value, 1]];
+  while (open.length) {
+    const [v, depth] = open.pop();
+    if (v !== null && typeof v === 'object') {
+      if (depth > MAX_DEPTH) {
+        return true;
+      }
+      for (const inner of Object.values(v)) {
+        open.push([inner, depth + 1]);
+      }
+    }
+  }
+  return false;
+}
 // the addresses of the board's own page: its libraries and its fonts
 const POLICY = [
   "default-src 'self'",
@@ -104,7 +150,11 @@ function signIn(response, request, env) {
 
 function refuse(e) {
   const r = refusalOf(e);
-  return json({ code: r.code, message: r.message, ...r.more }, r.status);
+  const answer = json({ code: r.code, message: r.message, ...r.more }, r.status);
+  if (r.more?.retryAfter) {
+    answer.headers.set('Retry-After', String(r.more.retryAfter));
+  }
+  return answer;
 }
 
 const random = (bytes) =>
@@ -155,10 +205,44 @@ function preflight(request) {
 const isPreflight = (path, request) =>
   request.method === 'OPTIONS' && (OAUTH_OPEN.test(path) || FOR_AGENTS.includes(path));
 
+// the request with its body read and counted: a length in a header is a claim, and a body sent in pieces says none
+async function within(request, max) {
+  const tooLarge = new Refusal('too_large', 'the request is too large');
+  if (!request.body) {
+    return request;
+  }
+  const reader = request.body.getReader();
+  const read = [];
+  let size = 0;
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    size += next.value.byteLength;
+    if (size <= max) {
+      read.push(next.value);
+    } else if (size > MAX_COPY) {
+      await reader.cancel();
+      throw tooLarge;
+    }
+  }
+  if (size > max) {
+    throw tooLarge;
+  }
+  const body = new Uint8Array(size);
+  let at = 0;
+  for (const piece of read) {
+    body.set(piece, at);
+    at += piece.byteLength;
+  }
+  return new Request(request, { body });
+}
+
 async function front(request, env) {
   const url = new URL(request.url);
   // behind a proxy the address of the request is not the one people use; X-Forwarded-* is never trusted
   const open = env.PUBLIC_URL && new URL(env.PUBLIC_URL);
+  // a home of one computer that was not told its address takes no name from the request: the sign-in mail links to it
+  if (!open && env.KIND === 'computer' && !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) {
+    return new Response('this board answers only on the computer that runs it', { status: 421 });
+  }
   if (open && url.host !== open.host) {
     throw new Refusal('invalid_argument', 'this home answers only at its public address', undefined, 421);
   }
@@ -177,6 +261,7 @@ async function front(request, env) {
     }
     throw new Refusal('signed_out', 'ask the owner of the board for a link');
   }
+  // the body itself is read and counted behind the key, in the board
   if (Number(request.headers.get('Content-Length')) > (url.pathname === '/api/copy' ? MAX_COPY : MAX_BODY)) {
     throw new Refusal('too_large', 'the request is too large');
   }
@@ -226,7 +311,11 @@ const colOf = (path) => path.slice(0, path.lastIndexOf('/'));
 
 function checkPath(path) {
   const parts = typeof path === 'string' && path.length <= 512 ? path.split('/') : [];
-  if (![2, 4].includes(parts.length) || parts.some((p) => !p || p === '.') || path.includes('..')) {
+  if (
+    ![2, 4].includes(parts.length) ||
+    parts.some((p) => !p || p === '.' || RESERVED.includes(p)) ||
+    path.includes('..')
+  ) {
     throw new Refusal('invalid_argument', 'a path is <collection>/<id>, of 2 or 4 parts');
   }
 }
@@ -265,6 +354,9 @@ function checkOps(ops) {
     if (o.op !== 'delete' && !isObject(o.data)) {
       throw new Refusal('invalid_argument', '"data" is an object');
     }
+    if (o.op !== 'delete' && tooDeep(o.data)) {
+      throw new Refusal('invalid_argument', `"data" is nested more than ${MAX_DEPTH} levels`);
+    }
   }
 }
 
@@ -299,6 +391,7 @@ export class Board extends DurableObject {
     this.sql.exec('insert or ignore into about values(?,?)', 'edition', random(6));
     this.board = this.about('board');
     this.waiting = new Set();
+    this.paces = new Map(); // in memory: it starts over when the board sleeps, which a flood does not let it do
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
@@ -376,7 +469,8 @@ export class Board extends DurableObject {
     const from = reset ? 0 : n;
     const docs = this.all('select path,col,data,v,at,by from docs where seq>? order by seq', from)
       .filter((r) => !LAZY.includes(r.col) && visible(r.path, me) && (from || r.data))
-      .map((r) => this.doc(r));
+      .map((r) => this.doc(r))
+      .filter((d) => !tooDeep(d));
     return { home: current, reset, seq: this.top(), people: this.roster(), docs };
   }
 
@@ -388,6 +482,77 @@ export class Board extends DurableObject {
       seq: this.top(),
       docs: rows.filter((r) => visible(r.path, me)).map((r) => this.doc(r)),
     };
+  }
+
+  // all of it or none; a transaction that is taken back takes the count of the stored with it
+  transaction(run) {
+    try {
+      return this.ctx.storage.transactionSync(run);
+    } catch (e) {
+      this.usage = null;
+      throw e;
+    }
+  }
+
+  // counts a call or written documents of a member, and refuses above the pace with the seconds to wait
+  pace(me, what, n = 1) {
+    const now = Date.now();
+    const agent = me.kind !== 'person';
+    for (const [key, limit] of [
+      [me.id, PACE[agent ? 'agent' : 'person']],
+      ...(agent ? [['agents', PACE.agents]] : []),
+    ]) {
+      const used = this.paces.get(key) || { minute: 0, day: 0, calls: 0, docs: 0, today: 0 };
+      this.paces.set(key, used);
+      const minute = Math.floor(now / 60000);
+      const day = Math.floor(now / 864e5);
+      if (used.minute !== minute) {
+        Object.assign(used, { minute, calls: 0, docs: 0 });
+      }
+      if (used.day !== day) {
+        Object.assign(used, { day, today: 0 });
+      }
+      const overDay = what === 'docs' && used.today + n > limit.day;
+      if (overDay || used[what] + n > limit[what]) {
+        const retryAfter = Math.ceil((overDay ? (day + 1) * 864e5 - now : (minute + 1) * 60000 - now) / 1000);
+        throw new Refusal('resource_exhausted', `too fast: wait ${retryAfter} seconds`, { retryAfter });
+      }
+      used[what] += n;
+      used.today += what === 'docs' ? n : 0;
+    }
+  }
+
+  // how much is stored; counted once and then kept, so that a write does not read every document again
+  stored() {
+    if (!this.usage) {
+      const row = this.get(
+        `select count(*) docs, coalesce(sum(length(cast(data as blob))),0) bytes,
+          coalesce(sum(case when col in ('backups','backup_parts') then 0 else length(cast(data as blob)) end),0) live
+          from docs where data is not null`,
+      );
+      this.usage = { docs: row.docs, bytes: row.bytes, live: row.live };
+    }
+    return this.usage;
+  }
+
+  // refused only when a write adds: whatever is over can still be made smaller or removed
+  checkRoom(before, ops, me) {
+    const now = this.stored();
+    const over = (key, max) => now[key] > max && now[key] > before[key];
+    if (over('docs', MAX_DOCS) || over('live', MAX_LIVE) || over('bytes', MAX_ALL)) {
+      throw new Refusal('quota_exceeded', 'the board is full: delete something first');
+    }
+    const prefix = 'data/users/' + me.id + '/';
+    if (ops.some((o) => o.op !== 'delete' && o.path.startsWith(prefix))) {
+      const own = this.get(
+        'select count(*) docs, coalesce(sum(length(cast(data as blob))),0) bytes from docs where data is not null and path>=? and path<?',
+        prefix,
+        prefix + '\uffff',
+      );
+      if (own.docs > MAX_OWN_DOCS || own.bytes > MAX_OWN) {
+        throw new Refusal('quota_exceeded', 'your own documents are full');
+      }
+    }
   }
 
   // one operation inside a transaction
@@ -410,6 +575,12 @@ export class Board extends DurableObject {
         throw new Refusal('too_large', `"${o.path}" is over ${MAX_DOC / 1024} KiB`);
       }
     }
+    const size = (text) => (text === null || text === undefined ? 0 : new TextEncoder().encode(text).length);
+    const change = size(data) - size(row && row.data);
+    const usage = this.stored();
+    usage.docs += (data === null ? 0 : 1) - (have ? 1 : 0);
+    usage.bytes += change;
+    usage.live += LAZY.includes(colOf(o.path)) ? 0 : change;
     this.sql.exec(
       'insert or replace into docs values(?,?,?,?,?,?,?)',
       o.path,
@@ -429,17 +600,20 @@ export class Board extends DurableObject {
     if (ops.some((o) => !allowed(o, me))) {
       throw new Refusal('permission_denied', 'you may not write this');
     }
-    const seq = this.ctx.storage.transactionSync(() => {
+    this.pace(me, 'docs', ops.length);
+    const seq = this.transaction(() => {
       const done = key && this.get('select seq from writes where person=? and key=?', me.id, key);
       if (done) {
         return done.seq;
       }
       let n = this.top();
+      const before = { ...this.stored() };
       for (const o of ops) {
         if (this.apply(o, n + 1, me.id)) {
           n++;
         }
       }
+      this.checkRoom(before, ops, me);
       if (key) {
         this.sql.exec('insert into writes values(?,?,?,?)', me.id, key, n, new Date().toISOString());
         this.sql.exec('delete from writes where at<?', new Date(Date.now() - 864e5).toISOString());
@@ -509,7 +683,7 @@ export class Board extends DurableObject {
     if (requestId !== undefined && !/^[A-Za-z0-9_.-]{1,128}$/.test(requestId)) {
       throw new Refusal('invalid_argument', '"requestId" is up to 128 letters, digits, _ . or -');
     }
-    const answer = this.ctx.storage.transactionSync(() => {
+    const answer = this.transaction(() => {
       const done = requestId && this.get('select result from requests where person=? and id=?', me.id, requestId);
       if (done) {
         return JSON.parse(done.result);
@@ -522,11 +696,16 @@ export class Board extends DurableObject {
       };
       const { ops, keys, notes } = planChange(request, docs, this.aboutFor(me), new Date());
       let seq = this.top();
+      const before = { ...this.stored() };
+      // the plan is made from what people wrote: what it writes is held to the same shape
+      checkOps(ops);
+      this.pace(me, 'docs', ops.length);
       for (const o of ops) {
         if (this.apply(o, seq + 1, me.id)) {
           seq++;
         }
       }
+      this.checkRoom(before, ops, me);
       const result = { keys, notes, seq };
       if (requestId) {
         const now = new Date().toISOString();
@@ -843,6 +1022,8 @@ export class Board extends DurableObject {
     }
     this.sql.exec('delete from keys where person=? and hash<>?', target.id, me.hash || '');
     this.sql.exec('delete from invites where person=? and used is null', target.id);
+    // a consent given a moment before, whose code was not exchanged yet, is a way in too
+    this.sql.exec("delete from oauth where kind='code' and data like ?", '%"person":"' + target.id + '"%');
     // a mail that waits is a way in too
     this.sql.exec('delete from codes where email in (select email from emails where person=?)', target.id);
     this.sql.exec('delete from links where email in (select email from emails where person=?)', target.id);
@@ -948,8 +1129,16 @@ export class Board extends DurableObject {
     if (body.length > MAX_FILE) {
       throw tooLarge;
     }
-    const type = (request.headers.get('Content-Type') || 'application/octet-stream').slice(0, 100);
-    this.ctx.storage.transactionSync(() => {
+    // the kind alone, without what follows it: "image/png,text/html" is not a picture
+    const type = (request.headers.get('Content-Type') || 'application/octet-stream')
+      .split(/[;,]/)[0]
+      .trim()
+      .toLowerCase()
+      .slice(0, 100);
+    if (this.get('select coalesce(sum(size),0) n from files where id<>?', id).n + body.length > MAX_FILES) {
+      throw new Refusal('quota_exceeded', 'the storage of files is full: delete some first');
+    }
+    this.transaction(() => {
       this.sql.exec('delete from parts where id=?', id);
       for (let n = 0; n * CHUNK < body.length || n === 0; n++) {
         this.sql.exec('insert into parts values(?,?,?)', id, n, body.slice(n * CHUNK, (n + 1) * CHUNK));
@@ -972,7 +1161,7 @@ export class Board extends DurableObject {
       throw new Refusal('permission_denied', 'you may not delete files');
     }
     let deleted = false;
-    this.ctx.storage.transactionSync(() => {
+    this.transaction(() => {
       if (this.get("select 1 from docs where col='items' and data like ? limit 1", '%"' + id + '"%')) {
         throw new Refusal('conflict', 'a task still has this file');
       }
@@ -994,7 +1183,11 @@ export class Board extends DurableObject {
       body.set(new Uint8Array(part.body), at);
       at += part.body.byteLength;
     }
-    const shown = SHOWN.test(file.type);
+    const shown = SHOWN.includes(file.type);
+    let type = shown ? file.type : 'application/octet-stream';
+    if (type === 'text/plain') {
+      type += '; charset=utf-8';
+    }
     // one range, as a video player asks: Safari plays nothing without it
     const [, from, to] = /^bytes=(\d*)-(\d*)$/.exec(range || '') || [];
     let status = 200;
@@ -1011,7 +1204,7 @@ export class Board extends DurableObject {
         'Accept-Ranges': 'bytes',
         ...(status === 206 && { 'Content-Range': `bytes ${start}-${end}/${file.size}` }),
         ...(status === 416 && { 'Content-Range': `bytes */${file.size}` }),
-        'Content-Type': shown ? file.type : 'application/octet-stream',
+        'Content-Type': type,
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'none'; sandbox",
         'Cache-Control': 'private, no-cache', // a deleted file is not shown again from the browser's memory
@@ -1037,7 +1230,7 @@ export class Board extends DurableObject {
       throw new Refusal('invalid_argument', '"docs" is a list');
     }
     docs.forEach((d) => checkOps([{ op: 'set', path: d && d.path, data: d && d.data }]));
-    this.ctx.storage.transactionSync(() => {
+    this.transaction(() => {
       // what a copy does not carry stays: each person's own documents and the stored backups
       const carried = "path not like 'data/users/%' and path not like 'backups/%' and path not like 'backup_parts/%'";
       if (!replace && this.get('select 1 from docs where data is not null and ' + carried + ' limit 1')) {
@@ -1058,6 +1251,8 @@ export class Board extends DurableObject {
         );
       }
       this.sql.exec("update about set v=? where k='edition'", random(6));
+      this.usage = null;
+      this.checkRoom({ docs: 0, bytes: 0, live: 0 }, [], me);
     });
     this.news();
     return { docs: docs.length };
@@ -1099,6 +1294,9 @@ export class Board extends DurableObject {
     const path = url.pathname;
     const address = request.headers.get('x-address');
     const method = request.method;
+    if (OPEN.includes(path) || OAUTH_OPEN.test(path)) {
+      request = await within(request, MAX_OPEN_BODY);
+    }
     if (path === '/api/setup' && method === 'POST') {
       return json(await this.setup(await request.json()));
     }
@@ -1112,10 +1310,15 @@ export class Board extends DurableObject {
       return oauth(this, request, path);
     }
     const me = await this.authenticate(JSON.parse(request.headers.get('x-keys') || '[]'));
+    this.pace(me, 'calls');
     // an open page says whom it was opened for
     const as = request.headers.get('x-as') || url.searchParams.get('as');
     if (as && as !== me.id) {
       throw new Refusal('signed_out', 'somebody else signed in to this board here');
+    }
+    if (!OPEN.includes(path) && !OAUTH_OPEN.test(path)) {
+      const owner = me.kind === 'person' && me.role === 'owner';
+      request = await within(request, path === '/api/copy' && owner ? MAX_COPY : MAX_BODY);
     }
     if (path === '/' && method === 'GET') {
       return this.renewed(await this.page(me, address), request, address);

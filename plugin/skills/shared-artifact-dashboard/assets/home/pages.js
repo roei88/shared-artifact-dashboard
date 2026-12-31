@@ -307,12 +307,13 @@ function usersScript(texts, me) {
     out.replaceChildren(el('p', text), el('code', secret, { dir: 'ltr' }), copy);
   }
   const invite = (name, link) => show(T('home.users_link', { name: name }), link);
-  function row(p) {
+  function row(p, owner) {
     const li = el('li', '', { className: p.left ? 'row left' : 'row' });
     const name = el('span', '', { className: 'name' });
     name.append(el('bdi', p.name));
     li.append(name);
-    li.append(el('span', p.left ? T('home.users_left') : roles[p.role], { className: 'note' }));
+    const kind = p.kind === 'agent' ? T('home.agent_of', { name: owner || '?' }) : roles[p.role];
+    li.append(el('span', p.left ? T('home.users_left') : kind, { className: 'note' }));
     // how this person signs in
     if (!p.left && p.kind === 'person') {
       const how = p.email ? T('home.type_email') + ' \u00b7 ' + p.email : T('home.type_link');
@@ -359,7 +360,10 @@ function usersScript(texts, me) {
   out.before(mine);
   function load() {
     return api('/api/users', 'GET').then((people) => {
-      list.replaceChildren(...people.filter((p) => p.kind === 'person').map(row));
+      // an agent is a way in of its own: the owner sees each one, whose it is, and can remove it
+      const names = new Map(people.map((p) => [p.id, p.name]));
+      const shown = people.filter((p) => p.kind === 'person' || (me.role === 'owner' && !p.left));
+      list.replaceChildren(...shown.map((p) => row(p, names.get(p.of))));
     }, failed);
   }
   const form = document.getElementById('invite');

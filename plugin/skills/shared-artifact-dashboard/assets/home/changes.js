@@ -114,7 +114,17 @@ const CHECKS = {
   archived: (v) => [typeof v !== 'boolean', 'archived must be true or false'],
   labels: (v) => [!texts(v), 'labels must be a list of texts'],
   files: (v) => [
-    !(Array.isArray(v) && v.every((x) => object(x) && /^[A-Za-z0-9_-]{32}$/.test(String(x.id)))),
+    !(
+      Array.isArray(v) &&
+      v.every(
+        (x) =>
+          object(x) &&
+          /^[A-Za-z0-9_-]{32}$/.test(String(x.id)) &&
+          Object.keys(x).every(
+            (k) => ['id', 'name', 'type'].includes(k) && typeof x[k] === 'string' && x[k].length <= 300,
+          ),
+      )
+    ),
     'files must be a list of {id, name, type} with the 32-character asset id',
   ],
 };
@@ -292,7 +302,9 @@ class Plan {
     }
     const data = { ...news, updatedAt: stampAfter(this.now, cur.updatedAt) };
     if (data.updatedAt !== this.now.toISOString()) {
-      this.notes.push(`${key}: the task already carries a time in the future (${cur.updatedAt}); kept in order`);
+      const had = Date.parse(cur.updatedAt);
+      const stored = Number.isFinite(had) ? new Date(had).toISOString() : 'unreadable';
+      this.notes.push(`${key}: the task already carries a time in the future (${stored}); kept in order`);
     }
     const details = Object.entries(news)
       .filter(([k]) => LOGGED.includes(k))

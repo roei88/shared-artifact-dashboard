@@ -122,4 +122,132 @@ module.exports = (t, tools) => {
         JSON.stringify([wrong.slice(0, 5), found]),
     );
   });
+
+  // whatever one document holds, the board stands: each field of a task with values that do not belong there
+  const bad = [null, 5, 'zz', { a: 1 }, [1, null, {}], [null], {}, true, 'y'.repeat(3000), '__proto__', 'constructor'];
+  const fields = [
+    'num',
+    'title',
+    'desc',
+    'note',
+    'answer',
+    'status',
+    'type',
+    'sev',
+    'owner',
+    'release',
+    'due',
+    'pkg',
+    'source',
+    'reporters',
+    'branch',
+    'screen',
+    'device',
+    'labels',
+    'files',
+    'blockedBy',
+    'project',
+    'rank',
+    'archived',
+    'createdAt',
+    'updatedAt',
+    'createdBy',
+    'where',
+  ];
+  const broken = Object.fromEntries(
+    fields.flatMap((f, n) =>
+      bad.map((v, m) => ['bad_' + n + '_' + m, { ...data.items.s2, num: 1000 + n * 20 + m, [f]: v }]),
+    ),
+  );
+  t('224', { data: { ...data, items: { ...data.items, ...broken } } }, async (p) => {
+    await p.until(cards);
+    await p.run(() => document.querySelectorAll('#items .card.item summary').forEach((s) => s.click()));
+    await p.click('#tt-log');
+    await p.click('#tt-items');
+    const shown = await p.run(() => !!document.querySelector('#items [data-id="s1"]'));
+    ok(
+      shown && !p.errors.length,
+      '224 ' +
+        Object.keys(broken).length +
+        ' tasks with a wrong value in one field leave the board standing ' +
+        JSON.stringify(p.errors.slice(0, 2)).slice(0, 300),
+    );
+  });
+
+  // hostile texts in every place that holds one, and every screen opened: nothing runs, nothing is made of a text, and no
+  // address comes out of the data
+  const hostile = [
+    ...strings.slice(0, 40),
+    'photo\u202egpj.exe',
+    'a\r\nb: =1+1',
+    '../../..\\x',
+    'javascript:window.__pwned=1',
+  ];
+  const pick = (n) => hostile[n % hostile.length];
+  const id = (n) => String(n % 10).repeat(32);
+  const filled = JSON.parse(JSON.stringify(data));
+  hostile.forEach((s, n) => {
+    filled.items['h' + n] = {
+      ...data.items.s2,
+      num: 700 + n,
+      title: s,
+      labels: [s, pick(n + 1)],
+      branch: s,
+      device: s,
+      screen: s,
+      where: s,
+      createdBy: s,
+      answer: s,
+      note: s,
+      files: [
+        { id: id(n), name: s, type: n % 2 ? 'image/png' : 'text/plain' },
+        { id: id(n + 1), name: pick(n + 2), type: s },
+      ],
+    };
+    filled.log['h' + n] = { ...Object.values(data.log)[0], who: s, by: s, key: s, title: s, action: s, details: s };
+  });
+  Object.values(filled.releases).forEach((r, n) =>
+    Object.assign(r, { name: pick(n), build: pick(n + 1), notes: pick(n + 2) }),
+  );
+  filled.projects = { main: { name: hostile[14], symbol: 'PRJ', icon: 'https://evil.example/i.png' } };
+  t('225', { data: filled }, async (p) => {
+    await p.until(cards);
+    await p.run(async () => {
+      const wait = () => new Promise((f) => setTimeout(f, 60));
+      const press = async (selector, max) => {
+        for (const e of [...document.querySelectorAll(selector)].slice(0, max || 1)) {
+          e.click();
+          await wait();
+        }
+      };
+      const escape = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await press('#items .card.item summary', 60);
+      await press('#items .card.item .fimg');
+      escape();
+      await press('#items .card.item .fdel');
+      escape();
+      for (const s of ['.vb-pick', '.mgr-btn', '#tt-inbox', '#tt-log', '#tt-tools', '#tt-set', '#set-proj']) {
+        await press(s);
+        await wait();
+      }
+      escape();
+      await press('#tt-items');
+    });
+    const found = await p.run(() => ({
+      ran: !!window.__pwned,
+      made: [...document.querySelectorAll('img[src="x"], .ttl b, .ci-b b, script[src]:not([src^="https://cdnjs."])')]
+        .slice(0, 3)
+        .map((e) => e.outerHTML.slice(0, 90)),
+      addresses: [...document.querySelectorAll('a[href], img[src], video[src], iframe[src]')]
+        .map((e) => e.getAttribute('href') || e.getAttribute('src'))
+        .filter((u) => /^(javascript|vbscript):|evil\.example/i.test(u)),
+      turned: [...document.querySelectorAll('.files')].filter((e) => /[\u202a-\u202e\u2066-\u2069]/.test(e.textContent))
+        .length,
+    }));
+    ok(
+      !found.ran && !found.made.length && !found.addresses.length && !found.turned && !p.errors.length,
+      '225 hostile texts in every field, every screen opened: nothing runs and no address comes of them ' +
+        JSON.stringify([found, p.errors.slice(0, 2)]).slice(0, 400),
+    );
+  });
 };

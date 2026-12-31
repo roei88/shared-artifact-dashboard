@@ -81,6 +81,7 @@ A key is the second way, for Cursor, Codex, Claude Code, another tool and a shel
 
 - Cloudflare free: 100,000 requests, 5 million rows read and 100,000 written a day, 5 GB stored, 10 ms of processor time a request. Over a daily limit, operations fail until 00:00 UTC; nothing is charged. The board shows no count of its own yet: the Cloudflare dashboard does.
 - A file is up to 7 MB.
+- The home holds each member to a pace and the board to a size (`429` with `Retry-After`, or `quota_exceeded`). What can stop a board, the numbers and the official pages: `docs/limits.md` of the repository.
 - Cloudflare can take a board back to any moment of the last 30 days. Elsewhere, run `home.py copy --name team --out <folder>` on a schedule of your own. The copy has the documents and files, never keys.
 - A lost owner key: `home.py owner-link --name team` makes a new one.
 

@@ -166,6 +166,56 @@ module.exports = (t, tools) => {
       '65 a copy in the browser that is older than two weeks is not shown and is removed ' + JSON.stringify(r),
     );
   });
+  t('223', {}, async (p) => {
+    // whatever stops an upload, a card says which file and why
+    await before(p, () => {
+      const use = window.claude.use;
+      window.claude.use = async (k) =>
+        k === 'assets'
+          ? {
+              list: async () => ({ assets: [] }),
+              upload: async () => {
+                throw Object.assign(new Error('x'), { code: window.__code });
+              },
+            }
+          : use(k);
+    });
+    await p.until(cards);
+    await p.click('#items .card.item summary');
+    const cases = {
+      too_large: T['files.why_big'].replace('{size}', '2.0'),
+      permission_denied: T['files.no_permission'],
+      signed_out: T['files.no_permission'],
+      unavailable: T['files.why_offline'],
+      quota_exceeded: T['files.why_limit'],
+      resting: T['files.why_limit'],
+      unsupported_type: T['files.not_accepted'],
+      odd_thing: T['files.why_code'].replace('{why}', 'odd_thing'),
+    };
+    const wrong = [];
+    for (const [code, why] of Object.entries(cases)) {
+      const said = await p.run(async (c) => {
+        window.__code = c;
+        const toastBox = () => document.getElementById('toast');
+        if (toastBox()) {
+          toastBox().textContent = '';
+        }
+        const input = document.querySelector('#items .card.item input[type=file]');
+        const d = new DataTransfer();
+        d.items.add(new File([new Uint8Array(2e6)], 'big.txt', { type: 'text/plain' }));
+        input.files = d.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        for (let i = 0; i < 40 && !(toastBox() && toastBox().textContent); i++) {
+          await new Promise((f) => setTimeout(f, 50));
+        }
+        return (toastBox() || {}).textContent || '';
+      }, code);
+      if (!said.includes('big.txt') || !said.includes(why)) {
+        wrong.push([code, said]);
+      }
+    }
+    ok(!wrong.length, '223 an upload that is stopped says which file and why ' + JSON.stringify(wrong));
+  });
   t('66', {}, async (p) => {
     await before(p, () => {
       window.__up = [];

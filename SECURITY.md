@@ -21,10 +21,20 @@ Only the latest version gets fixes.
 - The data is on the owner's server: their Cloudflare account or their container (or their computer, for a board only that computer reaches), not on claude.ai. Everyone who is signed in sees the whole board; a viewer changes nothing.
 - A person signs in with an invite link (works once, for 7 days) or, if the owner set it up, with a 6-digit code or the link beside it, sent to their email (once, 10 minutes; 5 tries for a code, and after 15 wrong codes in a day only the link works). Whoever has the link, or can read the mail, can sign in as that person. The claim link and the owner link are worth the whole board: never paste them into a chat.
 - Each person can sign out their other devices, and the owner anybody's; agents stay connected. Signing out also ends invite links and emailed codes that were not used yet. An agent never has more rights than its person, and ends when the person is removed.
+- One member cannot stop the board for the others: documents have a depth and the board a size, and agents and people a pace (`docs/limits.md`).
 - A key of an agent is shown once. Keep it in a variable, not in a file of the repository.
 - A copy made with `home.py copy` has the documents and files, never keys.
 
 How to set one up, and what was not tried: `plugin/skills/shared-artifact-dashboard/references/homes.md`.
+
+## Attacks a board does not stop (checked on 31.12.26, 0.1.3)
+
+- **Flooding with requests.** Cloudflare filters network floods for every Worker. A stranger who sends many ordinary requests can still use up a free account's 100,000 a day, because a refused request counts too; the board then does not answer until 00:00 UTC, and nothing is charged. A paid plan, or a domain of your own with a rate limiting rule in Cloudflare, is the way against it (not tried). A container has no such filter of its own.
+- **Instructions hidden in a ticket.** An agent that reads tickets reads what people wrote. The board marks it as data; no mark makes an agent immune. Give an agent that reads a shared board only the rights and tools it needs, and no secrets.
+- **A harmful file.** Anyone who may edit can attach any kind of file, also a program. The board never runs it and shows only pictures, video, text and PDF in place; open a downloaded file only if you trust who attached it.
+- **Somebody with a person's device, link or mail** is that person. Sign out their devices.
+
+Known vulnerabilities in what the board uses (the three libraries of the page, `workerd`, `wrangler`): none found in the OSV database and `npm audit` on 31.12.26; a new one can appear any day. The container's base images are named by tag, not by digest.
 
 ## Where a board's data is
 

@@ -64,17 +64,28 @@ module.exports = (t, tools) => {
         const e = at[0];
         const r = e && e.getBoundingClientRect();
         const q = box.getBoundingClientRect();
+        // everything but the control is dimmed: the open part of the dimming is where the control is
+        const dim = document.querySelector('.tour-dim');
+        const side = (name) => parseFloat(dim.style['border' + name + 'Width']) || 0;
+        const open = r && [r.top - 4, r.left - 4].map((v) => Math.max(0, v));
+        const dimmed =
+          !!open &&
+          dim.getBoundingClientRect().width >= innerWidth - 1 &&
+          Math.abs(side('Top') - open[0]) <= 2 &&
+          Math.abs(side('Left') - open[1]) <= 2;
         const hit = r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
         return {
           open: true,
           marks: at.length,
+          dimmed,
           seen: !!hit && e.contains(hit),
           apart: !!r && (q.top >= r.bottom || q.bottom <= r.top),
           whole: q.left >= 0 && q.top >= 0 && q.right <= innerWidth && q.bottom <= innerHeight,
           text: box.querySelector('p').textContent,
         };
       }, BOX);
-    const good = (x, s) => x.open && x.marks === 1 && x.seen && x.apart && x.whole && x.text.endsWith(words(s));
+    const good = (x, s) =>
+      x.open && x.dimmed && x.marks === 1 && x.seen && x.apart && x.whole && x.text.endsWith(words(s));
     const state = (p) =>
       p.run(() =>
         JSON.stringify([

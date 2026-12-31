@@ -39,7 +39,7 @@ function exportSections() {
   return out;
 }
 function mdText(value, joint) {
-  return String(value).replace(/\n+/g, joint || ' ');
+  return String(value).replace(/[\r\n\u2028\u2029]+/g, joint || ' ');
 }
 // a task as a line with a box, and under it its fields and texts
 function addMdTask(lines, item, isDone) {
@@ -339,11 +339,12 @@ function copyAll() {
 }
 /* a spreadsheet runs a text that starts like a formula */
 function csvCell(value) {
-  value = value == null ? '' : String(value);
-  if (/^[=+@\t\r-]/.test(value)) {
+  value = (value == null ? '' : String(value)).replace(/\r\n?/g, '\n');
+  if (/^\s*[=+@\-\uff1d\uff0b\uff0d\uff20]/.test(value) || /^[\t\n]/.test(value)) {
     value = "'" + value;
   }
-  return /[",\n]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value;
+  // always quoted: a list separator differs from one spreadsheet to another
+  return '"' + value.replace(/"/g, '""') + '"';
 }
 // the columns of the spreadsheet: the heading, and the name of the value in csvValues()
 function csvColumns() {

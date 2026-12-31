@@ -14,7 +14,16 @@ const ALLOWED_MS = 365 * 864e5; // from the last consent
 const TOKEN_MS = 90 * 864e5;
 const GRACE_MS = 60000; // tools refresh twice at the same moment
 const MAX_CLIENTS = 50;
-const NEVER = /^(javascript|data|file|vbscript|blob|about|ftp|ws|wss):$/;
+// an app of its own comes back by its own scheme: a known one, or one named after a domain as apps should. Others, as
+// "ms-msdt:", would open a program of the computer
+const APP = /^([a-z][a-z0-9+-]*\.[a-z0-9.+-]+|cursor|vscode|vscode-insiders|windsurf|claude|codex|zed):$/;
+
+// the name a tool chose stands in a sentence of the consent page: no line breaks and nothing that turns the order around
+const clientName = (name) =>
+  Array.from(String(name || '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' '))
+    .slice(0, 60)
+    .join('')
+    .trim() || 'agent';
 
 const save = (home, kind, id, data, until) =>
   home.sql.exec('insert or replace into oauth values(?,?,?,?)', kind, id, JSON.stringify(data), until);
@@ -39,8 +48,12 @@ function returnAddress(text) {
   } catch {
     return null;
   }
+  // a host of other characters would be read as part of the page's own policy
+  if (url.hostname && !/^([a-z0-9.-]+|\[::1\])$/i.test(url.hostname)) {
+    return null;
+  }
   const near = NEAR.includes(url.hostname);
-  const fine = url.protocol === 'http:' ? near : !NEVER.test(url.protocol);
+  const fine = url.protocol === 'http:' ? near : url.protocol === 'https:' || APP.test(url.protocol);
   return fine && !url.hash && !url.username && String(text).length <= 500 ? url : null;
 }
 
@@ -91,11 +104,13 @@ async function register(home, request) {
     return wrong('invalid_redirect_uri');
   }
   home.sql.exec('delete from oauth where until<?', Date.now());
-  if (home.get("select count(*) n from oauth where kind='client'").n >= MAX_CLIENTS) {
-    return wrong('temporarily_unavailable', 429);
-  }
+  // the list stays small: the one that waits longest gives its place, so that a flood stops no real tool
+  home.sql.exec(
+    "delete from oauth where kind='client' and id not in (select id from oauth where kind='client' order by until desc, rowid desc limit ?)",
+    MAX_CLIENTS - 1,
+  );
   const id = 'c_' + random(24);
-  const client = { redirect_uris: uris, name: String(asked.client_name || '').slice(0, 60) || 'agent' };
+  const client = { redirect_uris: uris, name: clientName(asked.client_name) };
   save(home, 'client', id, client, Date.now() + CLIENT_MS);
   return oauthJson(
     {

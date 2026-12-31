@@ -111,6 +111,16 @@ def people_of(cfg):
 # ---- talking to a home ----
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """a redirect would take the key to another address"""
+
+    def redirect_request(self, *args):
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
 def api(state, path, method="GET", body=None, raw=None, ctype=None, key=None):
     """-> the parsed answer, or the bytes of a file"""
     headers = {"User-Agent": "shared-board"}
@@ -125,7 +135,7 @@ def api(state, path, method="GET", body=None, raw=None, ctype=None, key=None):
         headers["Content-Type"] = ctype
     request = urllib.request.Request(state["address"] + path, data=data, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=120) as answer:
+        with OPENER.open(request, timeout=120) as answer:
             content = answer.read()
     except urllib.error.HTTPError as e:
         try:
@@ -151,9 +161,14 @@ def of_kind(name, kind, cfg):
     return state
 
 
+SENDER = re.compile(r"https://script\.google\.com/(a/macros/[\w.-]+|macros)/s/[\w-]+/exec")
+
+
 def mail_vars(name):
     """{"MAILER": ..., "MAILER_SECRET": ...} once the sender was saved with mailer --url"""
     kept = load(name, "mailer", must=False) or {}
+    if kept.get("url") and not SENDER.fullmatch(kept["url"]):
+        raise Stop(f"the saved address of the sender is not a web app; run: home.py mailer --name {name} --url ...")
     return {"MAILER": kept["url"], "MAILER_SECRET": kept["secret"]} if kept.get("url") else {}
 
 
@@ -174,7 +189,7 @@ def with_sender(name, out, deploy_with):
 def mailer(a):
     kept = load(a.name, "mailer", must=False) or {"secret": secrets.token_urlsafe(24)}
     if a.url:
-        if not re.fullmatch(r"https://script\.google\.com/\S+/exec", a.url):
+        if not SENDER.fullmatch(a.url):
             raise Stop("--url is the address of the web app: https://script.google.com/.../exec")
         kept["url"] = a.url
         save(a.name, kept, "mailer")
@@ -318,9 +333,18 @@ def run(a):
 # ---- Cloudflare ----
 
 
+def which(name):
+    """the program of the computer, never one that lies in the folder one stands in: Windows looks there first"""
+    os.environ.setdefault("NoDefaultCurrentDirectoryInExePath", "1")
+    found = shutil.which(name)
+    if found and os.path.isfile(found) and os.path.dirname(os.path.abspath(found)) == os.getcwd():
+        raise Stop(f"a file named like {name} lies in this folder and would run instead of it; run from another folder")
+    return found
+
+
 def npx(args, cwd=None, show=False, account=None):
     """-> (exit code, everything that was printed). The one place npx is run"""
-    exe = shutil.which("npx")
+    exe = which("npx")
     if not exe:
         raise Stop("Node.js with npx is needed for this")
     env = {**os.environ, "WRANGLER_SEND_METRICS": "false"}
@@ -530,7 +554,7 @@ volumes:
 
 
 def railway(out, state, hashed, mail=()):
-    exe = shutil.which("railway")
+    exe = which("railway")
     if not exe:
         raise Stop("the Railway CLI is needed: https://docs.railway.com/cli")
 

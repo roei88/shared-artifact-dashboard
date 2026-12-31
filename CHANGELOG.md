@@ -20,17 +20,28 @@ New:
 - A file can be deleted for good: the × beside it takes it off the task and deletes it from the storage, after a yes. Editors and the owner.
 - On a home, people and agents open from a button at the top, inside the board (`/users`); settings and language are in the same place.
 
-- The tour of a first visit says that it is a tour: a title, the rest of the page dimmed, an arrow to the control, a "Skip the tour" button in plain sight, and movement (not when the device asks for less motion). It also covers the whole board: list or columns, requests, versions, backup, agents, language, people, and each part of the settings. After an update, who saw it before gets only what is new, once.
+- The tour of a first visit says that it is a tour: a title, the rest of the page dimmed, an arrow to the control, a "Skip the tour" button in plain sight, and movement (not when the device asks for less motion). The dimming is drawn as the screen's borders, which phones show. It also covers the whole board: list or columns, requests, versions, backup, agents, language, people, and each part of the settings. After an update, who saw it before gets only what is new, once.
 
 Fixed:
 
 - Restoring from a backup no longer drops what you typed in other fields and was not saved yet, also when the restore fails. Before a second try it looks again whether somebody changed the task. A board of 0.1.2 and before gets this only when it is built and published again.
 - An emoji at the place where a long name or log value is cut is kept whole, not cut in half.
 - The page tests start Chrome in a container that runs as root, as a cloud session does.
+- A home holds a request to its size limit also when no length is given: the body is counted while it is read.
+- A file that does not go up is named with the reason: too large, no permission, no connection, a limit reached, or a kind that is not accepted.
+- The owner sees every agent on the page of people, with whose it is, and can remove it; signing a person out also ends a consent that was not finished.
+- Security: programs are not taken from the folder one stands in; a tool's name and return address on the consent page are checked; a flood of tool registrations pushes out the oldest instead of stopping new ones.
+- With the dogs easter egg on, the two dogs stand beside what the tour shows and trot to the next.
+- A file's name is shown without control characters and without the marks that reverse the order of letters, so that a program cannot pass for a picture.
+- A home holds each agent and each person to a pace (`429` with `Retry-After`). What can stop a board, on claude.ai and on Cloudflare: `docs/limits.md`.
+- Security, a home: one write could stop the board for everybody (a document nested very deeply). Documents have a depth and the board a size limit, so that no member can fill or break it for the others.
+- Security: kinds of files are matched by their whole name; bodies are read only after the key was checked; text for agents that is not a known value is marked as written by somebody; the spreadsheet export quotes every cell; a task with a damaged list of files no longer stops the page.
 - Restoring a task from a backup leaves out a file that was deleted for good, instead of bringing back a name with nothing behind it.
 - On a home, somebody who left is not the default owner of a new task.
 - Signing somebody's devices out also ends an emailed code or link that was not used yet; a video plays on Safari (byte ranges); digits of another script are accepted in the sign-in code.
 - `home.py`: a second `--railway` run finishes, a domain is remembered, and a deploy no longer replaces the record of another home.
+
+Known limit: on an Artifact, a restore can overwrite a change made to the same field in that very moment (its database has no conditional write).
 
 Not tried yet: Railway, the container behind a real https address or on arm64, the real email script, Safari, Cursor, ChatGPT and Claude on the web.
 

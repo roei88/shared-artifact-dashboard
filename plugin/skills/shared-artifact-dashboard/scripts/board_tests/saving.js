@@ -368,6 +368,27 @@ module.exports = (t, tools) => {
       '239 letters that someone else gave meanwhile are kept too ' + JSON.stringify(had),
     );
   });
+  t('241', { data: two }, async (p) => {
+    await p.until(cards);
+    await p.click('#tt-tools');
+    await p.click('#bk2-now');
+    await p.until(() => document.querySelectorAll('#bk2-list .bk-row').length === 1);
+    // the symbol changes after the backup
+    await put(p, 'projects', 'abc', { ...two.projects.abc, symbol: 'NEW', aliases: [two.projects.abc.symbol] });
+    await p.run(() => window.__m.emit('projects'));
+    await sleep(300);
+    await p.click('#bk2-list .bk-row button');
+    await p.until(() => document.querySelectorAll('#bk2-diff .bk-d').length === 1);
+    await p.click('#bk2-all');
+    await p.click('#bk2-diff .danger.solid');
+    await p.click('.cf-dlg .danger.solid');
+    await sleep(1500);
+    const r = [await val(p, 'projects', 'abc', 'symbol'), await val(p, 'projects', 'abc', 'aliases')];
+    ok(
+      r[0] === two.projects.abc.symbol && [].concat(r[1]).join() === 'NEW',
+      '241 a backup brings an earlier symbol back, and the later one still finds its tasks ' + JSON.stringify(r),
+    );
+  });
   t('235', {}, async (p) => {
     await p.until(cards);
     await p.click('#pp-btn');

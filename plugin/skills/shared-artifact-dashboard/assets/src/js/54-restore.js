@@ -19,7 +19,7 @@ function diffBackup(copy) {
         out.push({ col: pair[0], doc: doc, gone: true });
         return;
       }
-      var changes = fieldsToRestore(doc, now);
+      var changes = pair[0] === 'projects' ? projectToRestore(doc, now) : fieldsToRestore(doc, now);
       if (Object.keys(changes).length) {
         out.push({ col: pair[0], doc: doc, now: now, ch: changes });
       }
@@ -42,6 +42,16 @@ function fieldsToRestore(saved, now) {
       changes[key] = saved[key] === undefined ? '' : saved[key];
     }
   });
+  return changes;
+}
+// a project keeps all the letters it had, also when an earlier symbol comes back: keys written since still find their tasks
+function projectToRestore(saved, now) {
+  var changes = fieldsToRestore(saved, now);
+  var kept = lettersKept(now, { symbol: saved.symbol || now.symbol, aliases: saved.aliases });
+  delete changes.aliases;
+  if (!isSameOrBothEmpty(kept, now.aliases)) {
+    changes.aliases = kept;
+  }
   return changes;
 }
 function isSameOrBothEmpty(first, second) {

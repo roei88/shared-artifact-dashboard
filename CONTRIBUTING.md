@@ -8,7 +8,7 @@ Say what you did, what you expected and what happened, with the language of the 
 
 ## Setting up
 
-How the code is built, what you need, the first ten minutes and the coding standards: [docs/development.md](docs/development.md). The board and its scripts need no packages. Before the tests run `npm ci --ignore-scripts` once: the tests of a home need `workerd`, and `npm run lint` needs the other tools of `package.json` and Ruff.
+How the code is built, what you need, the first ten minutes and the coding standards: [docs/development.md](docs/development.md). The board and its scripts need no packages. Before the tests run `npm ci --ignore-scripts` once: the tests of a self-hosted board need `workerd`, and `npm run lint` needs the other tools of `package.json` and Ruff. A self-hosted board runs at its own web address, in your Cloudflare account or on your server, and opens in any browser without a Claude account.
 The tests on GitHub run on Python 3.9, the oldest that is supported (the python3 of the macOS Command Line Tools). Before a release, run them once on a recent Python as well.
 
 ## Before a pull request, run all of these

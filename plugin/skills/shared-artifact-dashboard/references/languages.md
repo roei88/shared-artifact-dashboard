@@ -30,4 +30,4 @@ A build stops, and names what is wrong, on: a missing text in an offered languag
 
 ## Limits
 
-A log entry and what people write stay in the language they were written in. The pages for an invite and for people on a home are in the board's language. Languages written from top to bottom are not supported.
+A log entry and what people write stay in the language they were written in. The pages for an invite and for people on a self-hosted board are in the board's language. Languages written from top to bottom are not supported. A self-hosted board runs at its own web address, in your Cloudflare account or on your server, and opens in any browser without a Claude account.

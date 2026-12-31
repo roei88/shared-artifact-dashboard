@@ -21,7 +21,7 @@ The board this skill grew from is shared by two people, each from their own acco
 
 ## People without a Claude account
 
-With "Anyone with the link", claude.ai opens the page to them, but the tasks are in the database, which only someone signed in can read: they see a board with no tasks and a message that says why. A free account is enough to read; to change tasks the owner invites them by email as an editor (a Claude account, and in Team or Enterprise the organization's sharing settings). People who should use the board without any account need a home: `references/homes.md`. Say this when someone asks for a link for such people. Source: support.claude.com/en/articles/9547008-share-artifacts (read on 31.12.26).
+With "Anyone with the link", claude.ai opens the page to them, but the tasks are in the database, which only someone signed in can read: they see a board with no tasks and a message that says why. A free account is enough to read; to change tasks the owner invites them by email as an editor (a Claude account, and in Team or Enterprise the organization's sharing settings). People who should use the board without any account need a self-hosted board: `references/homes.md`. Say this when someone asks for a link for such people. Source: support.claude.com/en/articles/9547008-share-artifacts (read on 31.12.26). A self-hosted board runs at its own web address, in your Cloudflare account or on your server, and opens in any browser without a Claude account.
 
 ## After every publish
 

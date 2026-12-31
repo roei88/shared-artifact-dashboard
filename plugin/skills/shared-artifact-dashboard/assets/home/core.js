@@ -123,13 +123,13 @@ function refusalOf(e) {
     });
   }
   if (/SQLITE_FULL/.test(text)) {
-    return new Refusal('quota_exceeded', 'the home is full; delete files or old copies');
+    return new Refusal('quota_exceeded', 'the self-hosted board is full; delete files or old copies');
   }
   if (e instanceof SyntaxError) {
     return new Refusal('invalid_argument', 'send a JSON body');
   }
   console.error(text);
-  return new Refusal('unavailable', 'something went wrong in the home; try again', undefined, 500);
+  return new Refusal('unavailable', "something went wrong in the board's server; try again", undefined, 500);
 }
 
 // the lists of the board, with the people of this home as the owners of tasks
@@ -244,7 +244,7 @@ async function front(request, env) {
     return new Response('this board answers only on the computer that runs it', { status: 421 });
   }
   if (open && url.host !== open.host) {
-    throw new Refusal('invalid_argument', 'this home answers only at its public address', undefined, 421);
+    throw new Refusal('invalid_argument', 'this self-hosted board answers only at its public address', undefined, 421);
   }
   if (isPreflight(url.pathname, request)) {
     return preflight(request);
@@ -931,7 +931,7 @@ export class Board extends DurableObject {
   async setup({ code, name, key }) {
     const hash = typeof code === 'string' && (await sha256(code));
     if (!hash || hash !== this.env.SETUP || this.about('setup') === hash) {
-      throw new Refusal('permission_denied', 'this setup code was used, or is not the one of this home');
+      throw new Refusal('permission_denied', 'this setup code was used, or is not the one of this self-hosted board');
     }
     this.sql.exec('insert or replace into about values(?,?)', 'setup', hash);
     let owner = this.get("select id from people where role='owner' and kind='person' and not left order by rowid");
@@ -1142,7 +1142,7 @@ export class Board extends DurableObject {
     const clean = cleanName(name);
     const member = agent ? '' : this.memberKey(key, clean);
     if (email && !agent && !this.env.MAILER) {
-      throw new Refusal('invalid_argument', 'this home has no sender of email');
+      throw new Refusal('invalid_argument', 'this self-hosted board has no sender of email');
     }
     if (email && !agent && !emailOf(email)) {
       throw new Refusal('invalid_argument', 'this is not an email address');

@@ -12,7 +12,9 @@ Read on 31.12.26, the release of 0.1.3. The numbers of claude.ai and Cloudflare 
 
 Official: [What are artifacts](https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them).
 
-## A board in its own home on Cloudflare, free plan
+## A self-hosted board on Cloudflare, free plan
+
+A self-hosted board runs at its own web address, in your Cloudflare account or on your server, and opens in any browser without a Claude account.
 
 - 100,000 requests, 5 million rows read and 100,000 rows written a day; 5 GB stored.
 - Over a daily limit the board can stop answering, for everybody, until 00:00 UTC. Nothing is charged.
@@ -20,7 +22,7 @@ Official: [What are artifacts](https://support.claude.com/en/articles/17153992-w
 
 Official: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Durable Objects limits](https://developers.cloudflare.com/durable-objects/platform/limits/), [prices and the paid plan](https://developers.cloudflare.com/durable-objects/platform/pricing/).
 
-## What a home holds back itself (0.1.3)
+## What a self-hosted board holds back itself (0.1.3)
 
 So that one member or agent cannot stop the board for the others:
 

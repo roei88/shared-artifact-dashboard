@@ -92,7 +92,42 @@ def named_paths(doc):
     return found
 
 
+# what was called a "home" is a "self-hosted board" or "the board's server". The command, the files and the anchors keep
+# their names: code and link targets are left out. These places keep the word, by name
+OLD_WORD = re.compile(r"\bhomes?\b(?!-|\.py\b)|(?<![א-ת])[הבלו]{0,2}בית(?![א-ת])", re.I)
+KEPT = {
+    "CHANGELOG.md": ["What was called a home"],  # the line that says the word changed
+    "plugin/skills/shared-artifact-dashboard/SKILL.md": ["(home)"],  # people search by the old word
+    "plugin/skills/shared-artifact-dashboard/SKILL_HE.md": ["(home)"],  # the same, in the Hebrew guide
+}
+
+
+def people_words(text):
+    text = re.sub(r"^ *```.*?^ *```", "", text, flags=re.S | re.M)
+    text = re.sub(r"`[^`\n]+`", "", text)
+    return re.sub(r"\]\([^)]*\)|https?://\S+", "]", text)
+
+
 class Docs(unittest.TestCase):
+    def test_the_old_word_for_a_self_hosted_board_is_gone(self):
+        changelog = (ROOT / "CHANGELOG.md").read_text("utf-8")
+        texts = {"CHANGELOG.md": changelog[changelog.index("## 0.1.6") : changelog.index("## 0.1.5")]}
+        names = ["README.md", "SECURITY.md", "CONTRIBUTING.md", "docs/details.md", "docs/development.md"]
+        names += ["docs/limits.md", "docs/releases/0.1.6.md", "plugin/README.md"]
+        names += [f"{SKILL.relative_to(ROOT).as_posix()}/{n}" for n in ("SKILL.md", "SKILL_HE.md")]
+        names += [p.relative_to(ROOT).as_posix() for p in sorted((SKILL / "references").glob("*.md"))]
+        names.append("plugin/.claude-plugin/plugin.json")
+        texts.update({n: (ROOT / n).read_text("utf-8") for n in names})
+        for p in sorted((SKILL / "assets" / "lang").glob("*.json")):
+            texts[p.name] = "\n".join(json.loads(p.read_text("utf-8")).values())
+        bad = []
+        for name, text in texts.items():
+            left = people_words(text)
+            for kept in KEPT.get(name, []):
+                left = left.replace(kept, "", 1)
+            bad += [f"{name}: {line.strip()[:90]}" for line in left.splitlines() if OLD_WORD.search(line)]
+        self.assertEqual(bad, [])
+
     def test_every_named_path_exists(self):
         bad = [
             f"{d.relative_to(ROOT).as_posix()}: {p}"

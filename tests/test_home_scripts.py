@@ -204,7 +204,7 @@ class Computer(Base):
         self.assertIn("5 of 5", self.ok("check", "--name", "two", "--from", src))
         home.api(home.load("two"), "/api/write", "POST", {"ops": release})
         out = self.ok("check", "--name", "two", "--from", src)
-        self.assertIn("1 documents are in the home and not in the source", out)
+        self.assertIn("1 documents are on the self-hosted board and not in the source", out)
 
         out = self.ok("owner-link", "--name", "one")
         self.assertIn("/join?code=", out)
@@ -223,7 +223,7 @@ class Says(Base):
                     f.write(text)
                 with mock.patch.object(home, "api") as sent:
                     _, stopped = self.cli("import", "--name", "x", "--from", self.path("src"))
-                self.assertIn("board.json: not a copy of a home", stopped)
+                self.assertIn("board.json: not a copy of a self-hosted board", stopped)
                 sent.assert_not_called()
 
     def test_run_does_not_open_an_empty_board_under_a_name_that_has_one(self):
@@ -391,7 +391,7 @@ class Cloudflare(Base):
         self.deploy("--accept-terms")
         fake.listed_version = "99999999-0000-0000-0000-000000000000"
         _, stopped = self.cli("claimed", "--name", "team")
-        self.assertIn("does not have the home yet", stopped)
+        self.assertIn("does not have the self-hosted board yet", stopped)
         self.assertTrue(home.load("team")["temporary"])
         fake.listed_version = fake.version
         self.assertIn("is yours", self.ok("claimed", "--name", "team"))
@@ -426,14 +426,14 @@ class Cloudflare(Base):
         fake.version, fake.listed_version = None, ""
         self.deploy("--accept-terms")
         _, stopped = self.cli("claimed", "--name", "team")
-        self.assertIn("does not have the home yet", stopped)
+        self.assertIn("does not have the self-hosted board yet", stopped)
         self.assertTrue(home.load("team")["temporary"])
 
     def test_a_claim_that_came_too_late(self):
         self.use(Fake(signed_in=False, listed=False))
         self.deploy("--accept-terms")
         _, stopped = self.cli("claimed", "--name", "team")
-        self.assertIn("does not have the home yet", stopped)
+        self.assertIn("does not have the self-hosted board yet", stopped)
         claim = home.load("team", "claim")
         home.save("team", {**claim, "at": claim["at"] - home.CLAIM_S - 1}, "claim")
         _, stopped = self.cli("claim", "--name", "team")

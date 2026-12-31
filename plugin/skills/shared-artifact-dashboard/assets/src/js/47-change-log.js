@@ -50,6 +50,7 @@ function logRow(entry) {
   return row;
 }
 function renderLog() {
+  drawRoom();
   var box = $('log');
   box.textContent = '';
   var entries = logs.slice().sort(function (first, second) {

@@ -8,6 +8,7 @@ A board gets these when it is built and published again, a home when it is deplo
 
 Changed:
 
+- A board that is filling up says so: from 80% of the documents it takes, the log's tab shows the numbers and offers to delete the oldest log entries. Nothing is deleted by itself.
 - A new key of an agent ends after 90 days, unless its person chooses 30 days or no end date. Keys that exist do not change.
 - In a home, the page that asks for an invite link says that signing in is kept in one browser.
 - The symbol of a project, other than the main one, can be changed. The board keeps the old letters: a key written before still finds its task in the search and for agents, and is not given to another task. No project can take the letters that another has or had, also not through a copy that is put back into a home, and a backup that brings an earlier symbol back keeps the later one.

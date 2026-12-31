@@ -1120,6 +1120,18 @@ test('a key of an agent ends, unless its person chose no end', async (h) => {
   assert.equal((await h.call(h.owner, '/api/docs')).status, 200);
 });
 
+test('a home that is full still takes a write that deletes', async (h) => {
+  const big = 'x'.repeat(200 * 1024);
+  let n = 0;
+  let r;
+  do {
+    r = await h.write(Array.from({ length: 20 }, () => set('log/f' + n++, { note: big })));
+  } while (r.status === 200 && n < 400);
+  assert.equal(r.json.code, 'quota_exceeded', r.text.slice(0, 200));
+  const gone = await h.write([{ op: 'delete', path: 'log/f0' }]);
+  assert.equal(gone.status, 200, gone.text);
+});
+
 test('a new link and the list of people are for the owner', async (h) => {
   const editor = await h.person('Omer', 'editor');
   const { id } = await h.invite('Lee', 'viewer');

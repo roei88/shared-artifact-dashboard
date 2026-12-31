@@ -424,6 +424,87 @@ module.exports = (t, tools) => {
     const second = await offered();
     ok(first === 'v1.1' && second === 'beta 2', '243 the name offered for a new version ' + JSON.stringify([first, second]));
   });
+  const logged = (n, key, pid = 'main') => ({
+    project: pid,
+    at: '2026-01-' + String(n).padStart(2, '0') + 'T10:00:00.000Z',
+    who: 'Dana',
+    by: '',
+    col: 'items',
+    itemId: 'gone' + n,
+    key,
+    title: 'entry ' + n,
+    action: 'changed',
+    details: '',
+  });
+  // PRJ-99 and ABC-50 were deleted: only their old entries remember the numbers
+  const full = {
+    ...two,
+    log: Object.fromEntries(
+      [
+        logged(1, 'PRJ-99'),
+        logged(2, 'ABC-50', 'abc'),
+        ...[3, 4, 5, 6, 7, 8, 9, 10].map((n) => logged(n, 'PRJ-1')),
+      ].map((e, i) => ['l' + String(i + 1).padStart(2, '0'), e]),
+    ),
+  };
+  const used = () =>
+    ['items', 'releases', 'projects', 'log'].reduce((sum, col) => sum + Object.keys(window.__m.store[col]).length, 0);
+  const room = async (p, share, more) => {
+    const n = await p.run(used);
+    await p.run((o) => (window.BOARD_ROOM = o), { limit: Math.round(n / share), keep: 3, ...more });
+    await p.run(() => window.__m.emit('log'));
+    await sleep(500);
+  };
+  t('244', { data: full }, async (p) => {
+    await p.until(cards);
+    const seen = () =>
+      p.run(() => {
+        const line = document.getElementById('room');
+        return [line ? line.textContent : '', !!document.getElementById('room-del')];
+      });
+    await room(p, 0.5);
+    const below = [...(await seen()), await toastText(p)];
+    await room(p, 0.81);
+    const above = [...(await seen()), await toastText(p)];
+    ok(
+      !below[0] && !below[1] && !below[2].includes('getting full'),
+      '244 below 80% nothing is said ' + JSON.stringify(below),
+    );
+    ok(
+      /\d+.*\d+/.test(above[0]) && above[1] && !!above[2],
+      '244 from 80% a line, a button and a message ' + JSON.stringify(above),
+    );
+  });
+  t('245', { data: full }, async (p) => {
+    await p.until(cards);
+    // the home says "too fast" for a while: the deleting waits and goes on
+    await hook(p, 'log', (real, op) => {
+      window.refused = window.refused || 0;
+      if (op === 'delete' && window.refused < 3) {
+        window.refused++;
+        return Promise.reject(Object.assign(new Error('too fast'), { code: 'resource_exhausted' }));
+      }
+      return real();
+    });
+    await room(p, 0.9, { wait: 100 });
+    await p.click('#tt-log');
+    await p.click('#room-del');
+    await p.click('.cf-dlg .danger.solid');
+    await p.until(() => !document.querySelector('#room-del[disabled]') && window.refused === 3, [], 20000);
+    await sleep(1500);
+    const left = await p.run(() => Object.values(window.__m.store.log).map((x) => x.d.title).sort());
+    ok(
+      left.join() === 'entry 1,entry 10,entry 2,entry 8,entry 9',
+      '245 the oldest entries go; the newest and the highest number of each project stay ' + JSON.stringify(left),
+    );
+    await p.click('#btn-create');
+    await p.type('#f-title', 'after the cleanup');
+    await p.click('#f-submit');
+    const num = await p.until(
+      () => Object.values(window.__m.store.items).filter((x) => x.d.title === 'after the cleanup')[0]?.d.num,
+    );
+    ok(num === 100, '245 a new task takes a number above that of a deleted one (' + num + ')');
+  });
   t('235', {}, async (p) => {
     await p.until(cards);
     await p.click('#pp-btn');

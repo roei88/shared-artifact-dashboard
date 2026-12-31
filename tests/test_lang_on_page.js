@@ -3,6 +3,8 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const http = require('http');
+const { fileURLToPath } = require('url');
 const { spawnSync } = require('child_process');
 const source = path.join(__dirname, '../plugin/skills/shared-artifact-dashboard');
 const { launch, loadData, sleep } = require(path.join(source, 'scripts/board_browser.js'));
@@ -410,12 +412,28 @@ async function files() {
   const turnsTo = (p, code) => p.until((c) => document.documentElement.lang === c, [code]);
   const withBrowser = async (page, fn) => {
     const b = await launch(page, data);
+    // over HTTP, as a board is served: from a file, Chrome on Linux may not show after a reload what was saved just before it
+    const root = path.dirname(fileURLToPath(b.url));
+    const server = http.createServer((req, res) => {
+      const file = path.join(root, path.normalize(req.url.split('?')[0]));
+      if (!file.startsWith(root) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+        res.writeHead(404).end();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': file.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8' });
+      res.end(fs.readFileSync(file));
+    });
+    await new Promise((done) => server.listen(0, '127.0.0.1', done));
     try {
-      const p = await b.open({});
+      const p = await b.open({
+        url: `http://127.0.0.1:${server.address().port}/${path.basename(fileURLToPath(b.url))}`,
+      });
       await p.until(cards);
       await fn(p);
       ok(!p.errors.length, 'files: no page errors ' + (p.errors[0] || ''));
     } finally {
+      server.closeAllConnections();
+      server.close();
       await b.close();
     }
   };

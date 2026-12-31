@@ -474,6 +474,6 @@ async function launch(builtFile, data) {
   const started = startChrome(chrome, dir);
   const { send, on } = await connect(await started.url);
   const browser = { send, on, data, url: pathToFileURL(file).href, tourKey: prefix && prefix + '_tour' };
-  return { open: (opt) => openPage(browser, opt), close: () => closeChrome(started.proc, send, dir) };
+  return { url: browser.url, open: (opt) => openPage(browser, opt), close: () => closeChrome(started.proc, send, dir) };
 }
 module.exports = { launch, loadData, sleep };

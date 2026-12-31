@@ -169,6 +169,20 @@ test('on a phone: an open question is answered, the answer changed twice, and tw
   for (const f of got.files) {
     assert.equal((await h.call('', '/_blob/' + f.id)).status, 401);
   }
+  // a file is deleted for good from the task window, after a yes
+  const gone = got.files[1].id;
+  const del = '#fl-back .fwrap:nth-child(2) .fdel';
+  await p.click(del);
+  await p.click('.cf-dlg button:not(.danger)');
+  await home.sleep(500);
+  assert.equal((await answer()).files.length, 2, 'a no deletes nothing');
+  await p.click(del);
+  await p.click('.cf-dlg button.danger');
+  for (let i = 0; i < 50 && (await h.call(h.owner, '/_blob/' + gone)).status !== 404; i++) {
+    await home.sleep(100);
+  }
+  assert.equal((await h.call(h.owner, '/_blob/' + gone)).status, 404);
+  assert.equal((await answer()).files.length, 1);
   assert.deepEqual(await p.run(() => window.__refused), []);
 });
 

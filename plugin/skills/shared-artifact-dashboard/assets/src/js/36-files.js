@@ -198,7 +198,66 @@ async function downloadFile(file) {
     );
   }
 }
-function renderFiles(files) {
+// the bytes are deleted only when no other task names them
+function fileStillNamed(id, itemId) {
+  return (
+    allItems.some(function (other) {
+      return (
+        other.id !== itemId &&
+        (other.files || []).some(function (file) {
+          return file.id === id;
+        })
+      );
+    }) || JSON.stringify(CONFIG).indexOf(id) >= 0
+  );
+}
+// first off the task, then out of the storage: a task never names a file that is gone. A storage that refuses gets the
+// file back on the task, so it can be tried again
+async function deleteFile(item, file) {
+  var name = file.name || T('files.unnamed');
+  var yes = await confirmBox({
+    title: T('files.delete_title'),
+    text: T('files.delete_text', { name: name }),
+    ok: T('files.delete'),
+    danger: true,
+  });
+  if (!yes) {
+    return;
+  }
+  var rest = (latestItem(item).files || []).filter(function (other) {
+    return other.id !== file.id;
+  });
+  if (!(await updateDoc('items', item.id, { files: rest }, T('action.file_deleted')))) {
+    return;
+  }
+  if (fileStillNamed(file.id, item.id)) {
+    return;
+  }
+  try {
+    await assets.delete(file.id);
+  } catch (error) {
+    logStep('file delete ' + ((error && error.code) || error));
+    await updateDoc('items', item.id, { files: (latestItem(item).files || []).concat(file) }, T('action.files_added'));
+    toast(T('files.delete_failed', { name: name }), 9000);
+  }
+}
+// a delete button beside a file, for who may change the task
+function withDelete(node, file, item) {
+  if (!item || !canWrite || !assets || !assets['delete']) {
+    return node;
+  }
+  var box = el('span', 'fwrap');
+  var button = el('button', 'fdel', '\u00d7');
+  button.title = T('files.delete_named', { name: file.name || T('files.unnamed') });
+  button.setAttribute('aria-label', button.title);
+  onClick(button, function (event) {
+    event.stopPropagation();
+    deleteFile(item, file);
+  });
+  box.append(node, button);
+  return box;
+}
+function renderFiles(files, item) {
   var box = el('div', 'files');
   var list = files || [];
   var imgs = list.filter(isImage);
@@ -244,7 +303,7 @@ function renderFiles(files) {
         downloadFile(file);
       });
     }
-    box.appendChild(button);
+    box.appendChild(withDelete(button, file, item));
   });
   return box;
 }

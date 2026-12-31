@@ -258,6 +258,75 @@ module.exports = (t, tools) => {
         JSON.stringify({ ...r, lang2 }),
     );
   });
+  t('209', {}, async (p) => {
+    await p.until(cards);
+    await before(p, () => {
+      const use = window.claude.use;
+      window.__gone = [];
+      window.claude.use = async (k) =>
+        k !== 'assets'
+          ? use(k)
+          : {
+              upload: async () => ({ id: 'f'.repeat(32), contentType: 'text/plain' }),
+              delete: async (id) => {
+                if (window.__refuse) {
+                  throw { code: 'store_unavailable' };
+                }
+                window.__gone.push([id, window.__m.store.items.s1.d.files.map((f) => f.name).join()]);
+                return { deleted: true };
+              },
+            };
+    });
+    await p.until(cards);
+    const one = { id: 'a'.repeat(32), name: 'one.txt', type: 'text/plain' };
+    const two = { id: 'b'.repeat(32), name: 'two.txt', type: 'text/plain' };
+    const both = { id: 'c'.repeat(32), name: 'both.txt', type: 'text/plain' };
+    await p.run(
+      (a, b) => {
+        const db = window.claude.db;
+        return window.claude.use('db').then(async (d) => {
+          await d.collection('items').doc('s1').update({ files: a });
+          await d.collection('items').doc('s2').update({ files: b });
+        });
+      },
+      [one, two, both],
+      [both],
+    );
+    await p.until(() => document.querySelector('#items [data-id="s1"] .fdel'), [], 8000);
+    await p.click('#items [data-id="s1"] .fl-open'); // the files of a card stand in the task window
+    const files = () => p.run(() => window.__m.store.items.s1.d.files.map((f) => f.name).join());
+    const press = async (name, yes) => {
+      const at = await p.run(
+        (n) => [...document.querySelectorAll('#fl-back .fdel')].findIndex((b) => b.title.includes(n)),
+        name,
+      );
+      await p.click('#fl-back .fdel', at);
+      await p.click(yes ? '.cf-dlg button.danger' : '.cf-dlg button:not(.danger)');
+      await sleep(700);
+    };
+    await press('one.txt', false);
+    const no = { files: await files(), gone: await p.run(() => window.__gone.length) };
+    await press('one.txt', true);
+    const yes = { files: await files(), gone: await p.run(() => window.__gone) };
+    await press('both.txt', true);
+    const shared = { files: await files(), gone: await p.run(() => window.__gone.length) };
+    await p.run(() => (window.__refuse = true));
+    await press('two.txt', true);
+    const failed = await files();
+    ok(
+      no.files === 'one.txt,two.txt,both.txt' &&
+        no.gone === 0 &&
+        yes.files === 'two.txt,both.txt' &&
+        yes.gone.length === 1 &&
+        yes.gone[0][0] === one.id &&
+        yes.gone[0][1] === 'two.txt,both.txt' &&
+        shared.files === 'two.txt' &&
+        shared.gone === 1 &&
+        failed === 'two.txt',
+      '209 a file is deleted only after a yes, first off its task; one that another task names stays stored; a refusal brings it back ' +
+        JSON.stringify({ no, yes, shared, failed }),
+    );
+  });
   t('125', {}, async (p) => {
     await p.until(cards);
     // a place for files that refuses a .mov, and fails once for a passing reason on shot.pdf

@@ -827,6 +827,23 @@ export class Board extends DurableObject {
     return { id, contentType: type };
   }
 
+  // for good: the bytes and their row. Not while a task still names the file
+  deleteFile(id, me) {
+    if (me.kind !== 'person' || me.role === 'viewer') {
+      throw new Refusal('permission_denied', 'you may not delete files');
+    }
+    let deleted = false;
+    this.ctx.storage.transactionSync(() => {
+      if (this.get("select 1 from docs where col='items' and data like ? limit 1", '%"' + id + '"%')) {
+        throw new Refusal('conflict', 'a task still has this file');
+      }
+      deleted = !!this.get('select 1 from files where id=?', id);
+      this.sql.exec('delete from parts where id=?', id);
+      this.sql.exec('delete from files where id=?', id);
+    });
+    return { deleted };
+  }
+
   blob(id) {
     const file = this.get('select type,size from files where id=?', id);
     if (!file) {
@@ -844,7 +861,7 @@ export class Board extends DurableObject {
         'Content-Type': shown ? file.type : 'application/octet-stream',
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'none'; sandbox",
-        'Cache-Control': 'private, max-age=31536000, immutable',
+        'Cache-Control': 'private, no-cache', // a deleted file is not shown again from the browser's memory
         ...(!shown && { 'Content-Disposition': 'attachment' }),
       },
     });
@@ -1000,6 +1017,9 @@ export class Board extends DurableObject {
     }
     if (path === '/api/invites' && method === 'POST') {
       return json(await this.inviteRequest(await body(), me, address));
+    }
+    if (method === 'DELETE' && /^\/api\/files\/[A-Za-z0-9_-]{8,64}$/.test(path)) {
+      return json(this.deleteFile(path.slice(11), me));
     }
     if (path === '/api/copy' || path.startsWith('/api/files/')) {
       return this.copies(request, path, me);

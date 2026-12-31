@@ -27,6 +27,7 @@ The plugin has no hooks and no MCP server. A board in a home has its own: see be
 ## Limits
 
 - On an Artifact the database cannot refuse a write when somebody changed the same field in the same moment, so the last one stays. When restoring a backup, ask others not to edit those tasks. A home of your own does refuse it.
+- A file is deleted for good with the × beside it (editors and the owner). Copies that were downloaded or backed up stay, and on Cloudflare the database can be restored up to 30 days back.
 - There are no notifications and no permissions per task. An Artifact board has no public API; a home has MCP and HTTP, with a key.
 - A home: files up to 7 MB, roles are owner, editor and viewer, and Cloudflare's free quota applies ([homes](../plugin/skills/shared-artifact-dashboard/references/homes.md)).
 - On Pro, Max and Ultra, whoever may edit tasks may also change the page: [more on sharing](../plugin/skills/shared-artifact-dashboard/references/sharing.md).

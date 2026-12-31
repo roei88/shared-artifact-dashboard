@@ -295,6 +295,31 @@ test('the page of people and agents is at /users, and a frame only of the board 
   assert.equal((await h.call('', '/users')).status, 401);
 });
 
+test('a deleted file is gone for good, only by a person who may edit, and not while a task has it', async (h) => {
+  const editor = await h.person('Omer', 'editor');
+  const viewer = await h.person('Noa', 'viewer');
+  const agent = await h.agent(h.owner, 'bot');
+  const id = (await h.upload(h.owner, 'secret', 'text/plain')).json.id;
+  const doc = { num: 1, title: 'x', type: 'task', status: 'new', project: 'main', files: [{ id, name: 'a.txt' }] };
+  await h.write([{ op: 'set', path: 'items/f1', data: doc }]);
+  const del = (key, more) => h.call(key, '/api/files/' + id, 'DELETE', undefined, more);
+  assert.equal((await del(editor)).status, 409);
+  await h.write([{ op: 'update', path: 'items/f1', data: { files: [] } }]);
+  for (const [key, status] of [
+    [viewer, 403],
+    [agent, 403],
+    ['', 401],
+  ]) {
+    assert.equal((await del(key)).status, status);
+  }
+  assert.equal((await del(editor, { Origin: 'https://other.example' })).status, 403);
+  assert.equal((await h.call(h.owner, '/_blob/' + id)).text, 'secret');
+  assert.deepEqual((await del(editor)).json, { deleted: true });
+  assert.equal((await h.call(h.owner, '/_blob/' + id)).status, 404);
+  assert.equal((await h.call(h.owner, '/api/copy')).json.files.length, 0);
+  assert.deepEqual((await del(editor)).json, { deleted: false });
+});
+
 test('files, for people with a key, and never as a page', async (h) => {
   const text = await h.upload(h.owner, 'hello', 'text/plain');
   const svg = await h.upload(h.owner, '<svg/>', 'image/svg+xml');

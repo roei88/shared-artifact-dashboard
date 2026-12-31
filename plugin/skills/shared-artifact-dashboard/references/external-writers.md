@@ -44,7 +44,7 @@ A board built from its own copy of the source (`build_board.py --src <folder>`) 
 
 - Work done and pushed: `status: fixed` (for review) with `branch`, in one write. `fixed` without a branch means a decision is waiting: say which in the note.
 - Someone must answer: make them the owner and move the ticket to review, or create a `request`. A note alone is not seen: closed cards do not show it.
-- Screenshots: upload as an asset of the artifact, then `append` to `files`.
+- Screenshots and other files: upload as an asset of the artifact, then `append` to `files`.
 
 ## Limits
 

@@ -62,9 +62,15 @@
   border-radius: 0;
   border-inline-start: 1px solid var(--line);
 }
-/* where the top row is tight, the search is a small field, wide enough to type in, that grows while it is used: the name
-   of the board gets the room */
-@media (min-width: 1180px) and (max-width: 1440px) {
+/* where the top row is tight, in any language: the release chips other than the progress stand aside (the release window
+   still has them), and the search is a small field, so the name of the board and every button stay on the screen */
+@media (min-width: 1180px) and (max-width: 1600px) {
+  .verbar .vb-f:not(.vb-prog) {
+    display: none !important;
+  }
+  .set-btn span + span {
+    display: none;
+  }
   .topacts,
   .topacts .tasks-actions {
     gap: 4px;
@@ -75,11 +81,16 @@
     min-width: 80px !important;
     padding-inline: 8px 22px !important;
     background-position: var(--end) 7px center;
-    text-overflow: ellipsis;
   }
-  /* in use it floats over what stands before it: large enough to type in, and nothing in the row moves */
-  .topacts .tasks-actions input[type='search']:focus,
+  .topacts .tasks-actions input[type='search']:not(:focus)::placeholder {
+    color: transparent !important;
+  }
+  /* text left in it: the frame says that the list is filtered */
   .topacts .tasks-actions input[type='search']:not(:placeholder-shown) {
+    border-color: var(--brand) !important;
+  }
+  /* while someone types it floats over what stands before it: large enough, and nothing in the row moves */
+  .topacts .tasks-actions input[type='search']:focus {
     position: relative;
     z-index: 30;
     flex-basis: 300px !important;

@@ -537,3 +537,22 @@ body.fl-lock {
     padding-inline: 6px;
   }
 }
+.fwrap {
+  position: relative;
+  display: inline-flex;
+}
+.files .fwrap .fdel {
+  position: absolute;
+  inset-block-start: -6px;
+  inset-inline-end: -6px;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1;
+}

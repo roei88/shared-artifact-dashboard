@@ -84,6 +84,7 @@ Find a text with `scripts/translate.py find "<words>"` and replace it with `tran
 - Never change an object the platform gave you; copy it first (`Object.assign({}, d.data())`). Snapshot data is frozen and the write throws.
 - Publish only code changes, and batch them: each publish reloads every open board.
 - Moving gaps by a few pixels is enough; measure before and after and report the numbers.
+- **Deleting a stored file** (`delete_asset`) cannot be undone: only when the person names the file and asks, and no task still has it.
 - Say first what is live now and what is not. Never report a check you did not run, or call a ticket updated before `VERIFIED`.
 
 ## Files

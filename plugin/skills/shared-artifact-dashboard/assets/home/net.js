@@ -374,6 +374,7 @@
         headers: { 'Content-Type': (options && options.type) || blob.type || 'application/octet-stream' },
         body: blob,
       }),
+    delete: (id) => ask('/api/files/' + encodeURIComponent(id), { method: 'DELETE' }),
   };
   const downloads = {
     save: async ({ filename, data }) => {

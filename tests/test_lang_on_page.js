@@ -151,12 +151,14 @@ async function turned() {
 
 // a wide screen and a phone: nothing scrolls sideways, and no button of the toolbar or of the tabs is cut
 async function fits(b, lang) {
-  for (const width of [1280, 390]) {
+  for (const width of [1860, 1700, 1280, 390]) {
     const p = await b.open({ width, height: 800 });
     await p.until(() => document.querySelectorAll('#items .card.item').length);
     const r = await p.run(() => ({
       over: document.documentElement.scrollWidth - window.innerWidth,
-      cut: [...document.querySelectorAll('#btn-create, #tt-items, #tt-set, #tt-log, #lang-btn, .tabs button')]
+      cut: [
+        ...document.querySelectorAll('#btn-create, #tt-items, #tt-set, #tt-log, #lang-btn, .tabs button, .brandblk h1'),
+      ]
         .filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1)
         .map((e) => e.id || e.textContent.trim()),
     }));
@@ -686,6 +688,7 @@ async function control() {
       () => document.documentElement.lang === 'ar' && document.querySelectorAll('#items .card.item').length,
     );
     await u.click('#items .card.item summary');
+    await u.until(() => document.querySelector('#items .card.item .bidi-line'));
     const line = await u.run(() => (document.querySelector('#items .card.item .bidi-line') || {}).dir);
     ok(line === 'ltr', 'control: in Arabic a Russian description reads left to right (' + line + ')');
     await u.close();

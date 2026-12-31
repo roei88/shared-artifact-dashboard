@@ -64,7 +64,7 @@
 }
 /* where the top row is tight, in any language: the release chips other than the progress stand aside (the release window
    still has them), and the search is a small field, so the name of the board and every button stay on the screen */
-@media (min-width: 1180px) and (max-width: 1600px) {
+@media (min-width: 1180px) and (max-width: 1860px) {
   .verbar .vb-f:not(.vb-prog) {
     display: none !important;
   }

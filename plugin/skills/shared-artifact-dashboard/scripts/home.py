@@ -44,7 +44,7 @@ WRANGLER = "wrangler@4.177.0"
 TERMS = "https://www.cloudflare.com/terms/ and https://www.cloudflare.com/privacypolicy/"
 CLAIM_URL = re.compile(r"https://\S*claim\S*", re.I)
 ADDRESS = re.compile(r"https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev")
-SECRET = re.compile(r"brd_\w[\w-]*|claimToken=[^\s&\"']+")
+SECRET = re.compile(r"brd_\w[\w-]*|claimToken=[^\s&\"']+|MAILER_SECRET[:=]\S+")
 # workerd 1.20261223.1 from the npm registry: what `system` -> the sum of its archive
 WORKERD_VERSION = "1.20261223.1"
 WORKERD_SUMS = {
@@ -151,6 +151,31 @@ def of_kind(name, kind, cfg):
     return state
 
 
+def mail_vars(name):
+    """{"MAILER": ..., "MAILER_SECRET": ...} once the sender was saved with mailer --url"""
+    kept = load(name, "mailer", must=False) or {}
+    return {"MAILER": kept["url"], "MAILER_SECRET": kept["secret"]} if kept.get("url") else {}
+
+
+def mailer(a):
+    kept = load(a.name, "mailer", must=False) or {"secret": secrets.token_urlsafe(24)}
+    if a.url:
+        if not re.fullmatch(r"https://script\.google\.com/\S+/exec", a.url):
+            raise Stop("--url is the address of the web app: https://script.google.com/.../exec")
+        kept["url"] = a.url
+        save(a.name, kept, "mailer")
+        say("Saved. Deploy or run the home again, then invite people by their email.")
+        return
+    save(a.name, kept, "mailer")
+    with open(os.path.join(build_home.HOME, "mailer.gs"), encoding="utf-8") as f:
+        script = f.read().replace("{SECRET}", kept["secret"])
+    path = state_dir("mailer", a.name + ".gs")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(script)
+    say(f"Paste {path} into a new project at script.google.com, deploy it as a web app")
+    say(f"(execute as: Me; access: Anyone), then: home.py mailer --name {a.name} --url <its address>")
+
+
 def set_up(name, state, tries=1):
     """the one-time code becomes the owner's key"""
     owner = state["owner"]
@@ -248,6 +273,7 @@ def run(a):
     state["code"], hashed = new_code()
     with open(os.path.join(out, ".env"), "w", encoding="utf-8") as f:
         f.write(f"SETUP={hashed}\nKIND=computer\n")
+        f.write("".join(f"{k}={v}\n" for k, v in mail_vars(a.name).items()))
     args = [exe, "serve", ".", "--experimental", "--env-file", ".env", "--data-dir", store]
     child = subprocess.Popen([*args, "-s", f"http=127.0.0.1:{a.port}"], cwd=out)
     try:
@@ -345,6 +371,7 @@ def deploy(a):
     state = state or {"kind": "cloudflare", "temporary": signed_out, **people_of(cfg)}
     code, hashed = new_code()
     args = ["deploy", "--var", f"SETUP:{hashed}"] + (["--temporary"] if signed_out else [])
+    args += [x for k, v in mail_vars(a.name).items() for x in ("--var", f"{k}:{v}")]
     status, text = npx(args, out)
     if status:
         if signed_out and re.search(r"temporary.*(limit|too many|rate)|too many.*temporary", text, re.I | re.S):
@@ -451,6 +478,7 @@ if [ -z "$PUBLIC_URL" ] || [ -z "$SETUP" ]; then
   exit 1
 fi
 printf 'SETUP=%s\\nPUBLIC_URL=%s\\nKIND=container\\n' "$SETUP" "$PUBLIC_URL" > /tmp/env
+if [ -n "$MAILER" ]; then printf 'MAILER=%s\\nMAILER_SECRET=%s\\n' "$MAILER" "$MAILER_SECRET" >> /tmp/env; fi
 mkdir -p /data && chown -R board /data && chown board /tmp/env && chmod 600 /tmp/env
 cd /app && exec setpriv --reuid=board --regid=board --clear-groups \\
   workerd serve . --experimental --env-file /tmp/env --data-dir /data -s "http=0.0.0.0:${PORT:-8080}"
@@ -462,7 +490,7 @@ services:
   board:
     build: .
     restart: unless-stopped
-    environment: [SETUP, PUBLIC_URL]
+    environment: [SETUP, PUBLIC_URL, MAILER, MAILER_SECRET]
     volumes: [data:/data]
   https:
     image: caddy:2
@@ -476,7 +504,7 @@ volumes:
 """
 
 
-def railway(out, state, hashed):
+def railway(out, state, hashed, mail=()):
     exe = shutil.which("railway")
     if not exe:
         raise Stop("the Railway CLI is needed: https://docs.railway.com/cli")
@@ -495,7 +523,13 @@ def railway(out, state, hashed):
     if not found:
         raise Stop("railway gave no address")
     state["address"] = found[0]
-    call("variable", "set", f"PUBLIC_URL={found[0]}", f"SETUP={hashed}")
+    call(
+        "variable",
+        "set",
+        f"PUBLIC_URL={found[0]}",
+        f"SETUP={hashed}",
+        *mail,
+    )
     call("up", "-y")
 
 
@@ -544,7 +578,8 @@ def owner_link(a):
     save(a.name, state)
     if state["kind"] == "cloudflare":
         out = state_dir("build", a.name, "x")[:-2]
-        status, text = npx(["deploy", "--var", f"SETUP:{hashed}"], out, account=state.get("account"))
+        mail = [x for k, v in mail_vars(a.name).items() for x in ("--var", f"{k}:{v}")]
+        status, text = npx(["deploy", "--var", f"SETUP:{hashed}", *mail], out, account=state.get("account"))
         if status:
             raise Stop("wrangler did not deploy:\n" + hidden(text))
         set_up(a.name, state, tries=10)
@@ -706,6 +741,7 @@ def parser():
         ("--program", {}),
         ("--yes", flag),
     )
+    command("mailer", mailer, ("--url", {}))
     command("deploy", deploy, config, ("--domain", {}), ("--accept-terms", flag))
     command("claim", claim)
     command("claimed", claimed)

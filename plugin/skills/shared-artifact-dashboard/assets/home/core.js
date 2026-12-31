@@ -1,6 +1,6 @@
 // The home of a board: its requests, documents, people and files. scripts/build_home.py joins the modules of this folder
 // into one worker.js, puts in BOARD_PAGE, LANGUAGE_FILES, LISTS, TEXTS and ABOUT, and imports DurableObject.
-/* global DurableObject, BOARD_PAGE, LANGUAGE_FILES, ABOUT, LISTS, TEXTS, planChange, Refused, readTasks, guideText, mcp, needInvitePage, signInFirstPage, removedPage, usedPage, joinPage, usersPage, oauth, isOauthPath, OAUTH_OPEN */
+/* global DurableObject, BOARD_PAGE, LANGUAGE_FILES, ABOUT, LISTS, TEXTS, planChange, Refused, readTasks, guideText, mcp, needInvitePage, signInFirstPage, removedPage, usedPage, joinPage, usersPage, oauth, isOauthPath, OAUTH_OPEN, signin, emailOf, T */
 
 const MAX_OPS = 50;
 const MAX_DOC = 256 * 1024;
@@ -129,9 +129,9 @@ function keysOf(request) {
   return [...cookies.matchAll(/(?:^|;\s*)board_[A-Za-z0-9_-]+=(brd_[A-Za-z0-9_-]+)/g)].map((m) => m[1]).slice(0, 5);
 }
 
-const OPEN = ['/api/setup', '/join']; // answered without a key
+const OPEN = ['/api/setup', '/join', '/signin']; // answered without a key
 const PAGES = ['/', '/users', '/oauth/authorize']; // a stranger gets a page here, not JSON
-const strangerPage = (path) => (path === '/oauth/authorize' ? signInFirstPage() : needInvitePage());
+const strangerPage = (path, env) => (path === '/oauth/authorize' ? signInFirstPage() : needInvitePage(!!env.MAILER));
 const FOR_AGENTS = ['/mcp', '/api/tasks', '/api/change', '/api/guide'];
 
 // Origin protects what a browser sends by itself, a cookie. A tool may come from anywhere, with its key in the header; the
@@ -173,7 +173,7 @@ async function front(request, env) {
   const keys = keysOf(request);
   if (!keys.length && !OPEN.includes(url.pathname) && !OAUTH_OPEN.test(url.pathname)) {
     if (PAGES.includes(url.pathname)) {
-      return strangerPage(url.pathname);
+      return strangerPage(url.pathname, env);
     }
     throw new Refusal('signed_out', 'ask the owner of the board for a link');
   }
@@ -276,6 +276,9 @@ const SCHEMA = [
   'create index if not exists docs_col on docs(col)',
   'create table if not exists people(id text primary key, key text, name text, role text, kind text, tool text, of text, left integer)',
   'create table if not exists keys(hash text primary key, person text, made text, used text, ends integer)',
+  'create table if not exists emails(email text primary key, person text)',
+  'create table if not exists codes(email text primary key, hash text, made integer, tries integer)',
+  'create table if not exists sends(email text, at integer)',
   'create table if not exists writes(person text, key text, seq integer, at text, primary key(person, key))',
   'create table if not exists files(id text primary key, type text, size integer, at text, by text)',
   'create table if not exists parts(id text, n integer, body blob, primary key(id, n))',
@@ -730,16 +733,83 @@ export class Board extends DurableObject {
     if (!used || !used.rowsWritten) {
       return usedPage();
     }
-    const key = await this.newKey(found.me.id);
+    return this.signedIn(await this.newKey(found.me.id), address);
+  }
+
+  // a sign-in in use does not run out: each visit of the board gives the cookie its year again
+  renewed(page, request, address) {
+    const found = new RegExp(`board_${this.board}=(brd_[A-Za-z0-9_-]+)`).exec(request.headers.get('Cookie') || '');
+    if (!found) {
+      return page;
+    }
+    const again = new Response(page.body, page);
+    again.headers.append('Set-Cookie', this.cookie(found[1], address));
+    return again;
+  }
+
+  cookie(key, address) {
     const secure = address.startsWith('https:') ? '; Secure' : '';
+    return `board_${this.board}=${key}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000${secure}`;
+  }
+
+  // the board, with the key of this device in a cookie
+  signedIn(key, address) {
     return new Response(null, {
       status: 303,
       headers: {
         Location: '/',
         'Referrer-Policy': 'same-origin',
-        'Set-Cookie': `board_${this.board}=${key}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000${secure}`,
+        'Set-Cookie': this.cookie(key, address),
       },
     });
+  }
+
+  // to the sender of the owner; its secret and the code are never written to a log
+  async mail(to, code, link) {
+    const body = {
+      secret: this.env.MAILER_SECRET,
+      to,
+      subject: T('home.mail_subject'),
+      text: T('home.mail_text', { code: code, link: link }),
+    };
+    // on one computer only, for a trial without a sender: the mail is shown in the terminal of the home
+    if (this.env.MAILER === 'console' && this.env.KIND === 'computer') {
+      console.log('MAIL ' + JSON.stringify({ ...body, secret: undefined }));
+      return;
+    }
+    try {
+      await fetch(this.env.MAILER, { method: 'POST', body: JSON.stringify(body) });
+    } catch (e) {
+      console.log('the sender of email did not answer: ' + String((e && e.message) || e)); // the person asks again
+    }
+  }
+
+  // one address is one person; an empty one takes the address away
+  setEmail(id, value) {
+    const email = emailOf(value);
+    if (value && !email) {
+      throw new Refusal('invalid_argument', 'this is not an email address');
+    }
+    const other = email && this.get('select person from emails where email=?', email);
+    if (other && other.person !== id && this.who(other.person)) {
+      throw new Refusal('invalid_argument', 'this email belongs to somebody else');
+    }
+    this.sql.exec('delete from emails where person=? or email=?', id, email);
+    if (email) {
+      this.sql.exec('insert into emails values(?,?)', email, id);
+    }
+  }
+
+  emailRequest({ id, email }, me) {
+    if (me.kind !== 'person' || me.role !== 'owner') {
+      throw new Refusal('permission_denied', 'only the owner writes down an email');
+    }
+    const target = this.who(String(id));
+    if (!target || target.kind !== 'person') {
+      throw new Refusal('invalid_argument', 'there is no such person');
+    }
+    this.setEmail(target.id, email);
+    return { ok: true };
   }
 
   hasKey(hash) {
@@ -773,7 +843,7 @@ export class Board extends DurableObject {
     return { link: await this.newLink(target.id, address) };
   }
 
-  async addRequest({ name, key, role, kind, tool }, me, address) {
+  async addRequest({ name, key, role, kind, tool, email }, me, address) {
     const agent = kind === 'agent';
     if (me.kind !== 'person' || me.role === 'viewer' || (!agent && me.role !== 'owner')) {
       throw new Refusal('permission_denied', 'only the owner adds people');
@@ -781,6 +851,16 @@ export class Board extends DurableObject {
     const fallback = agent ? me.role : 'editor';
     const clean = cleanName(name);
     const member = agent ? '' : this.memberKey(key, clean);
+    if (email && !agent && !this.env.MAILER) {
+      throw new Refusal('invalid_argument', 'this home has no sender of email');
+    }
+    if (email && !agent && !emailOf(email)) {
+      throw new Refusal('invalid_argument', 'this is not an email address');
+    }
+    const owned = email && this.get('select person from emails where email=?', emailOf(email));
+    if (owned && this.who(owned.person)) {
+      throw new Refusal('invalid_argument', 'this email belongs to somebody else');
+    }
     const id = this.addPerson({
       name: clean,
       key: member,
@@ -791,6 +871,11 @@ export class Board extends DurableObject {
     });
     if (agent) {
       return { id, key: await this.newKey(id), variable: this.variableOf(id) };
+    }
+    if (email) {
+      this.setEmail(id, email);
+      this.news();
+      return { id, member, email: emailOf(email), address };
     }
     const link = await this.newLink(id, address);
     this.news();
@@ -983,6 +1068,9 @@ export class Board extends DurableObject {
     if (path === '/join') {
       return this.join(request, url, address);
     }
+    if (path === '/signin') {
+      return signin(this, request, address);
+    }
     if (isOauthPath(path) && path !== '/oauth/authorize') {
       return oauth(this, request, path);
     }
@@ -993,13 +1081,13 @@ export class Board extends DurableObject {
       throw new Refusal('signed_out', 'somebody else signed in to this board here');
     }
     if (path === '/' && method === 'GET') {
-      return this.page(me, address);
+      return this.renewed(await this.page(me, address), request, address);
     }
     if (path === '/oauth/authorize') {
       return oauth(this, request, path, me);
     }
     if (path === '/users' && method === 'GET') {
-      return usersPage(me, url.searchParams.has('frame'));
+      return usersPage(me, url.searchParams.has('frame'), !!this.env.MAILER);
     }
     if (path.startsWith('/lang/') && method === 'GET') {
       return this.language(path);
@@ -1046,6 +1134,9 @@ export class Board extends DurableObject {
     if (path === '/api/users') {
       return this.users(method, body, me, url, address);
     }
+    if (path === '/api/email' && method === 'POST') {
+      return json(this.emailRequest(await body(), me));
+    }
     if (path === '/api/signout' && method === 'POST') {
       return json(this.signOut(await body(), me));
     }
@@ -1076,7 +1167,8 @@ export class Board extends DurableObject {
     if (mine) {
       rows = rows.filter((p) => p.kind === 'agent' && p.of === me.id && !p.left);
     }
-    return json(rows.map((p) => ({ ...p, left: !!p.left })));
+    const emails = new Map(this.all('select person,email from emails').map((r) => [r.person, r.email]));
+    return json(rows.map((p) => ({ ...p, left: !!p.left, ...(emails.has(p.id) && { email: emails.get(p.id) }) })));
   }
 
   async copies(request, path, me) {
@@ -1107,7 +1199,7 @@ export class Board extends DurableObject {
       } else {
         response = refusal.person
           ? removedPage(this.board, refusal.person)
-          : strangerPage(new URL(request.url).pathname);
+          : strangerPage(new URL(request.url).pathname, this.env);
       }
     }
     if (response.status !== 101) {

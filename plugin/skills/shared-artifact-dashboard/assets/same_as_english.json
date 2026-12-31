@@ -9,6 +9,7 @@
   "home.role_editor"
  ],
  "fr": [
+    "home.signin_code",
   "type.bug",
   "field.type",
   "field.note",
@@ -40,6 +41,7 @@
   "home.role_editor"
  ],
  "de": [
+    "home.signin_code",
   "export.release",
   "type.bug",
   "type.feedback",

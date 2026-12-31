@@ -372,6 +372,102 @@ test('a removed person loses everything at once, and an editor changes nobody', 
   }
 });
 
+// the mails a home on one computer shows in its terminal
+const mails = (h) => [...h.output.matchAll(/^MAIL (.*)$/gm)].map((m) => JSON.parse(m[1]));
+const local = () => new home.Home({ env: { MAILER: 'console', KIND: 'computer' } });
+const submit = (h, to, fields) =>
+  h.call('', to, 'POST', new URLSearchParams(fields).toString(), {
+    'Content-Type': 'application/x-www-form-urlencoded',
+  });
+const keyOf = (r) => /=(brd_[A-Za-z0-9_-]+)/.exec(r.headers.get('set-cookie') || '')[1];
+async function mailed(h, n) {
+  for (let i = 0; i < 40 && mails(h).length < n; i++) {
+    await home.sleep(50);
+  }
+  return mails(h);
+}
+const codeIn = (mail) => /\b\d{6}\b/.exec(mail.text)[0];
+
+test(
+  'signing in with a code by email: no link, a code that works once, and nothing said to a stranger',
+  async () => {
+    const h = local();
+    const ask = (fields) => submit(h, '/signin', fields);
+    try {
+      await h.start();
+      await h.setup();
+      const made = await h.call(h.owner, '/api/users', 'POST', { name: 'Omer', email: 'Omer@example.com' });
+      assert.equal(made.status, 200, made.text);
+      assert.equal(made.json.link, undefined, 'no link for a person with an email');
+      assert.equal((await h.call(h.owner, '/api/users', 'POST', { name: 'x', email: 'omer@example.com' })).status, 400);
+      const list = (await h.call(h.owner, '/api/users')).json;
+      assert.equal(list.find((p) => p.name === 'Omer').email, 'omer@example.com');
+      const stranger = await ask({ email: 'who@example.com' });
+      const known = await ask({ email: 'omer@example.com' });
+      assert.equal(stranger.status, known.status);
+      assert.equal(stranger.text.replace('who@', 'omer@'), known.text, 'the same page for both');
+      assert.equal((await mailed(h, 1)).length, 1, 'one mail, to the known address only');
+      const mail = mails(h)[0];
+      assert.equal(mail.to, 'omer@example.com');
+      const code = codeIn(mail);
+      assert.ok(mail.text.includes('/signin?email='), 'a link that signs in with one button');
+      await ask({ email: 'omer@example.com' });
+      await home.sleep(300);
+      assert.equal(mails(h).length, 1, 'not again within a minute');
+      const wrong = code === '000000' ? '111111' : '000000';
+      assert.equal((await ask({ email: 'omer@example.com', code: wrong })).status, 401);
+      const opened = await h.call('', '/signin?email=omer%40example.com&code=' + code);
+      assert.equal(opened.headers.get('set-cookie'), null, 'opening the link changes nothing');
+      const inside = await ask({ email: 'omer@example.com', code });
+      assert.equal(inside.status, 303, inside.text);
+      assert.equal((await h.call(keyOf(inside), '/api/home')).json.me.name, 'Omer');
+      assert.equal((await ask({ email: 'omer@example.com', code })).status, 401, 'a code works once');
+    } finally {
+      await h.stop();
+    }
+  },
+  { bare: true },
+);
+
+test(
+  'one person on a phone and a computer, by link or by email: the same person, the same board',
+  async () => {
+    const h = local();
+    try {
+      await h.start();
+      await h.setup();
+      const made = (await h.call(h.owner, '/api/users', 'POST', { name: 'Omer' })).json;
+      const computer = (await h.join(made.link)).key;
+      assert.equal(
+        (await h.call(h.owner, '/api/email', 'POST', { id: made.id, email: 'omer@example.com' })).status,
+        200,
+      );
+      await submit(h, '/signin', { email: 'omer@example.com' });
+      const code = codeIn((await mailed(h, 1))[0]);
+      const phone = keyOf(await submit(h, '/signin', { email: 'omer@example.com', code }));
+      const link = (await h.call(h.owner, '/api/invites', 'POST', { id: made.id })).json.link;
+      const tablet = (await h.join(link)).key;
+      for (const key of [computer, phone, tablet]) {
+        assert.equal((await h.call(key, '/api/home')).json.me.id, made.id, 'the same person');
+      }
+      const prefs = 'data/users/' + made.id + '/prefs';
+      await h.write([{ op: 'set', path: prefs, data: { view: 'list' } }], phone);
+      await h.write([{ op: 'set', path: 'releases/r1', data: { name: '1.0' } }], computer);
+      for (const key of [computer, phone, tablet]) {
+        const paths = (await h.docs(key)).docs.map((d) => d.path);
+        assert.ok(paths.includes('releases/r1') && paths.includes(prefs), paths.join());
+      }
+      assert.equal((await h.call(computer, '/api/signout', 'POST', { id: made.id })).status, 200);
+      assert.equal((await h.call(computer, '/api/home')).status, 200);
+      assert.equal((await h.call(phone, '/api/home')).status, 401);
+      assert.equal((await h.call(tablet, '/api/home')).status, 401);
+    } finally {
+      await h.stop();
+    }
+  },
+  { bare: true },
+);
+
 test('files, for people with a key, and never as a page', async (h) => {
   const text = await h.upload(h.owner, 'hello', 'text/plain');
   const svg = await h.upload(h.owner, '<svg/>', 'image/svg+xml');

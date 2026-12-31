@@ -38,8 +38,38 @@ function htmlPage(title, body, { status = 200, policy = '', sendsTo = '', framed
 const paragraph = (text) => `<p>${escapeHtml(text)}</p>`;
 
 // says nothing of the board or its people
-const needInvitePage = () =>
-  htmlPage(T('home.invite_needed_title'), paragraph(T('home.invite_needed_text')), { status: 401 });
+const emailForm = () => `<form method="post" action="/signin"><label>${escapeHtml(T('home.signin_email'))}
+<input type="email" name="email" required autocomplete="email" autofocus dir="ltr"></label>
+<button class="main">${escapeHtml(T('home.signin_send'))}</button></form>`;
+
+const needInvitePage = (mail) =>
+  mail
+    ? htmlPage(T('home.signin_title'), emailForm() + paragraph(T('home.invite_needed_text')), { status: 401 })
+    : htmlPage(T('home.invite_needed_title'), paragraph(T('home.invite_needed_text')), { status: 401 });
+
+const signInPage = (mail) => (mail ? htmlPage(T('home.signin_title'), emailForm()) : needInvitePage(false));
+
+// from the link of the email: opening it changes nothing, mail programs open links; one button signs in
+const confirmPage = (email, code) =>
+  htmlPage(
+    T('home.signin_title'),
+    `<form method="post" action="/signin"><input type="hidden" name="email" value="${escapeHtml(email)}">
+<input type="hidden" name="code" value="${escapeHtml(code)}">
+<button class="main" autofocus>${escapeHtml(T('home.signin_go'))}</button></form>`,
+  );
+
+// the same page for an address that is known and one that is not
+const codePage = (email, wrong) =>
+  htmlPage(
+    T('home.signin_title'),
+    paragraph(wrong ? T('home.signin_wrong') : T('home.signin_sent')) +
+      `<form method="post" action="/signin"><input type="hidden" name="email" value="${escapeHtml(email)}">
+<label>${escapeHtml(T('home.signin_code'))}
+<input name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr"></label>
+<button class="main">${escapeHtml(T('home.signin_go'))}</button></form>
+<p><a href="/signin">${escapeHtml(T('home.signin_send'))}</a></p>`,
+    { status: wrong ? 401 : 200 },
+  );
 
 // a tool sent the person here, in a browser where they are not signed in
 const signInFirstPage = () =>
@@ -253,8 +283,22 @@ function usersScript(texts, me) {
   const failed = (e) => (out.textContent = T('home.error', { why: e.message }));
   // a link or a key is shown once
   function show(text, secret) {
-    const copy = el('button', T('home.copy'), { type: 'button' });
-    copy.onclick = () => navigator.clipboard.writeText(secret).then(() => (copy.textContent = T('home.copied')));
+    const copy = el('button', T('home.copy'), { type: 'button', className: 'copy' });
+    // where the browser gives no clipboard, as over plain HTTP on a network, the older way still copies
+    const old = () => {
+      const area = el('textarea', '', { value: secret });
+      document.body.append(area);
+      area.select();
+      const done = document.execCommand('copy');
+      area.remove();
+      if (!done) {
+        throw new Error(T('home.copy'));
+      }
+    };
+    copy.onclick = () =>
+      (navigator.clipboard ? navigator.clipboard.writeText(secret) : Promise.reject())
+        .catch(old)
+        .then(() => (copy.textContent = T('home.copied')), failed);
     out.replaceChildren(el('p', text), el('code', secret, { dir: 'ltr' }), copy);
   }
   const invite = (name, link) => show(T('home.users_link', { name: name }), link);
@@ -264,9 +308,28 @@ function usersScript(texts, me) {
     name.append(el('bdi', p.name));
     li.append(name);
     li.append(el('span', p.left ? T('home.users_left') : roles[p.role], { className: 'note' }));
+    // how this person signs in
+    if (!p.left && p.kind === 'person') {
+      const how = p.email ? T('home.type_email') + ' \u00b7 ' + p.email : T('home.type_link');
+      li.append(el('span', how, { className: p.email ? 'note mail' : 'note link' }));
+    }
+    if (!p.left && p.kind === 'person' && me.mail && me.role === 'owner') {
+      const set = el('button', T('home.set_email'), { type: 'button', className: 'set-email' });
+      set.onclick = () => {
+        const email = window.prompt(T('home.set_email_ask', { name: p.name }), p.email || '');
+        if (email !== null) {
+          api('/api/email', 'POST', { id: p.id, email }).then(load, failed);
+        }
+      };
+      li.append(set);
+    }
     if (!p.left && p.id !== me.id) {
       const again = el('button', T('home.users_new_link'), { type: 'button' });
-      again.onclick = () => api('/api/invites', 'POST', { id: p.id }).then((a) => invite(p.name, a.link), failed);
+      again.onclick = () => {
+        if (window.confirm(T('home.link_warn', { name: p.name }))) {
+          api('/api/invites', 'POST', { id: p.id }).then((a) => invite(p.name, a.link), failed);
+        }
+      };
       const remove = el('button', T('home.users_remove'), { type: 'button' });
       remove.onclick = () => {
         if (window.confirm(T('home.users_remove_ask', { name: p.name }))) {
@@ -275,7 +338,8 @@ function usersScript(texts, me) {
       };
       const off = el('button', T('home.signout_other'), { type: 'button' });
       off.onclick = () => signOut(p.id, T('home.signout_ask', { name: p.name }));
-      li.append(...(p.kind === 'person' ? [again, off, remove] : [remove]));
+      const link = p.email ? [] : [again];
+      li.append(...(p.kind === 'person' ? [...link, off, remove] : [remove]));
     }
     return li;
   }
@@ -298,9 +362,18 @@ function usersScript(texts, me) {
     form.onsubmit = (e) => {
       e.preventDefault();
       const name = form.elements.name.value;
-      api('/api/users', 'POST', { name, role: form.elements.role.value }).then((a) => {
+      const email = form.elements.email ? form.elements.email.value.trim() : '';
+      // a link is whoever holds it: said before one is made. An email is the person's own, so nothing to warn about
+      if (!email && !window.confirm(T('home.link_warn', { name: name }))) {
+        return;
+      }
+      api('/api/users', 'POST', { name, role: form.elements.role.value, email }).then((a) => {
         form.reset();
-        invite(name, a.link);
+        if (a.link) {
+          invite(name, a.link);
+        } else {
+          show(T('home.email_added', { name: name, email: a.email }), a.address + '/signin');
+        }
         load();
       }, failed);
     };
@@ -308,10 +381,13 @@ function usersScript(texts, me) {
   }
 }
 
-function inviteForm() {
+function inviteForm(mail) {
+  const email = mail
+    ? `<label>${escapeHtml(T('home.email_label'))} <input name="email" type="email" autocomplete="off" dir="ltr"></label>`
+    : '';
   return `<h2>${escapeHtml(T('home.users_invite'))}</h2><form id="invite">
 <label>${escapeHtml(T('home.users_name'))} <input name="name" required maxlength="60" autocomplete="off"></label>
-<label>${escapeHtml(T('home.users_role'))} <select name="role">
+${email}<label>${escapeHtml(T('home.users_role'))} <select name="role">
 <option value="editor">${escapeHtml(T('home.role_editor'))}</option>
 <option value="viewer">${escapeHtml(T('home.role_viewer'))}</option></select></label>
 <button class="main">${escapeHtml(T('home.users_invite'))}</button></form><ul id="list"></ul>`;
@@ -338,15 +414,15 @@ function agentForm() {
 <section id="agent-rules"></section>`;
 }
 
-function usersPage(me, framed) {
+function usersPage(me, framed, mail) {
   const texts = Object.fromEntries(Object.entries(TEXTS).filter(([k]) => k.startsWith('home.')));
   const quoted = (v) => JSON.stringify(v).replaceAll('<', '\\u003c');
-  const data = [texts, { id: me.id, role: me.role }].map(quoted);
+  const data = [texts, { id: me.id, role: me.role, mail }].map(quoted);
   const agents = me.kind === 'person' && me.role !== 'viewer';
   const mine = `(${agentsScript})(${data[0]},${quoted(ABOUT.project.symbol)},${toolLines});`;
   const back = framed ? '' : `<p><a href="/">${escapeHtml(T('home.users_back'))}</a></p>`;
   const body = `${back}
-${me.role === 'owner' ? inviteForm() : ''}<div id="out" role="status"></div>
+${me.role === 'owner' ? inviteForm(mail) : ''}<div id="out" role="status"></div>
 ${agents ? agentForm() : ''}<script>(${usersScript})(${data.join(',')});${agents ? mine : ''}</script>`;
   return htmlPage(T('home.users_title'), body, { policy: "; script-src 'unsafe-inline'; connect-src 'self'", framed });
 }

@@ -298,6 +298,22 @@ class Cloudflare(Base):
         self.assertIn("home.py claimed", stopped)
         self.assertEqual(home.load("team")["key"], "brd_the-owner-key")
 
+    def test_the_sender_of_email_is_saved_and_goes_with_a_deploy(self):
+        said = self.ok("mailer", "--name", "team")
+        kept = home.load("team", "mailer")
+        with open(self.path(".shared-board", "mailer", "team.gs"), encoding="utf-8") as f:
+            self.assertIn(kept["secret"], f.read())
+        self.assertNotIn(kept["secret"], said)
+        _, stopped = self.cli("mailer", "--name", "team", "--url", "https://example.com/x")
+        self.assertIn("script.google.com", stopped)
+        url = "https://script.google.com/macros/s/abc/exec"
+        self.ok("mailer", "--name", "team", "--url", url)
+        fake = self.use(Fake())
+        out, stopped = self.deploy()
+        self.assertIsNone(stopped, out)
+        self.assertIn("MAILER:" + url, json.dumps(fake.args))
+        self.assertNotIn(kept["secret"], out)
+
     def test_a_claim_that_came_too_late(self):
         self.use(Fake(signed_in=False, listed=False))
         self.deploy("--accept-terms")

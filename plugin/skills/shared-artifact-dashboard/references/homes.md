@@ -59,6 +59,17 @@ A key is the second way, for Cursor, Codex, Claude Code, another tool and a shel
 - Cloudflare can take a board back to any moment of the last 30 days. Elsewhere, run `home.py copy --name team --out <folder>` on a schedule of your own. The copy has the documents and files, never keys.
 - A lost owner key: `home.py owner-link --name team` makes a new one.
 
+## Sign in with email (optional)
+
+Without it, people get one-time links. With it, the owner writes down each person's email, and the person signs in with a 6-digit code sent to it, from any device. No link, no password. The mail goes out of your own Gmail account through a small Google Apps Script; no card and no domain.
+
+1. `home.py mailer --name team` writes the script, with a secret of its own.
+2. Paste it into a new project at script.google.com, then Deploy, New deployment, Web app, "Execute as: Me", "Who has access: Anyone", and allow it to send mail.
+3. `home.py mailer --name team --url <the web app's address>`, then deploy or run the home again.
+4. On `/users`, invite with an email. A person who already has a link can be given one with "Set email".
+
+Limits: a free Gmail account sends to 100 addresses a day (1,500 on Workspace); the home sends at most 90 a day, one a minute and 5 an hour for one address; a code works once, for 10 minutes, with 5 tries. Whoever can read the person's mail can sign in as them.
+
 ## Not tried yet
 
 Tried so far: a temporary Cloudflare home that was then claimed, a phone on it, and the container built and run with Docker on one computer (Linux, x64). Not tried: Railway, the container behind a real https address or on arm64, Safari, Cursor and ChatGPT.

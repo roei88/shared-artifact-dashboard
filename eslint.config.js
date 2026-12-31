@@ -30,7 +30,7 @@ module.exports = [
     // the pages are used by core.js, which is joined to them
     rules: {
       ...rules,
-      'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', varsIgnorePattern: 'Page$' }],
+      'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', varsIgnorePattern: 'Page$|^signin$|^emailOf$' }],
     },
     languageOptions: {
       ecmaVersion: 2022,

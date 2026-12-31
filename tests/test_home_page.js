@@ -210,6 +210,51 @@ test('people and agents, and the settings, are in the main frame at every width,
   }
 });
 
+test(
+  'inviting: a link is warned about first and copies with a button; an email is not, and the list says which is which',
+  async (h) => {
+    await fill(h);
+    const p = await open(h, await ownerLink(h));
+    await p.run(() => (window.location.href = '/users'));
+    assert.ok(await p.until(() => !!document.querySelector('#invite [name=email]'), [], 10000), 'the form has email');
+    const invite = (name, email, yes) =>
+      p.run(
+        (n, e, y) => {
+          window.__asked = [];
+          window.confirm = (text) => (window.__asked.push(text), y);
+          const f = document.getElementById('invite');
+          f.elements.name.value = n;
+          f.elements.email.value = e;
+          f.querySelector('button.main').click();
+        },
+        name,
+        email,
+        yes,
+      );
+    const people = async () => (await h.call(h.owner, '/api/users')).json.map((x) => x.name);
+    await invite('Lee', '', false);
+    await home.sleep(500);
+    const asked = await p.run(() => window.__asked.join());
+    assert.ok(asked.includes('Lee') && asked.includes('7'), asked);
+    assert.ok(!(await people()).includes('Lee'), 'a no makes nobody');
+    await invite('Lee', '', true);
+    assert.ok(await p.until(() => !!document.querySelector('#out .copy'), [], 5000));
+    const link = await p.run(() => document.querySelector('#out code').textContent);
+    assert.ok(link.includes('/join?code='), link);
+    const label = await p.run(() => document.querySelector('#out .copy').textContent);
+    await p.click('#out .copy');
+    assert.ok(await p.until((w) => document.querySelector('#out .copy').textContent !== w, [label], 5000), 'copied');
+    await invite('Mia', 'mia@example.com', false);
+    assert.ok(await p.until(() => /mia@example\.com/.test(document.getElementById('out').textContent), [], 5000));
+    assert.equal(await p.run(() => window.__asked.length), 0, 'nothing to warn about');
+    await p.until(() => document.querySelectorAll('#list .mail').length === 1, [], 5000);
+    const kinds = await p.run(() => [...document.querySelectorAll('#list .mail, #list .link')].map((e) => e.className));
+    assert.equal(kinds.filter((k) => k.includes('mail')).length, 1);
+    assert.ok(kinds.filter((k) => k.includes('link')).length >= 2, kinds.join());
+  },
+  { env: { MAILER: 'console', KIND: 'computer' } },
+);
+
 test('a file goes up and shows, and a download gives a file', async (h) => {
   await fill(h);
   const p = await open(h, await ownerLink(h));

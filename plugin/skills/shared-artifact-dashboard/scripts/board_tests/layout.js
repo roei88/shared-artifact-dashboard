@@ -206,6 +206,17 @@ module.exports = (t, tools) => {
       );
     });
   }
+  t('236', { width: 390 }, async (p) => {
+    await p.until(() => document.querySelectorAll('.vpage .rel').length);
+    const r = await p.run(() => {
+      const names = (sel) => [...document.querySelectorAll(sel)].map((e) => e.querySelector('b')?.textContent);
+      return { versions: names('#relpanel .vpage:not(.pp-menu) .rel'), projects: names('#relpanel .vpage .pp-it') };
+    });
+    ok(
+      r.versions.length >= 2 && r.projects.length >= 1,
+      '236 the page of versions of a narrow screen lists every version and every project ' + JSON.stringify(r),
+    );
+  });
   t('6', { width: 390 }, async (p) => {
     await sleep(500);
     const r = await p.run(() => ({

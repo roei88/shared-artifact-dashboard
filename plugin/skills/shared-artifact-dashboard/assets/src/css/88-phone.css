@@ -278,3 +278,23 @@
     padding: 6px;
   }
 }
+/* the page of versions: the list of versions and of projects, only where the versions have a page of their own */
+.vb-menu.vpage {
+  display: none;
+}
+@media (max-width: 1179px) {
+  .vb-menu.vpage {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: static;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    margin-top: 10px;
+    box-shadow: none;
+  }
+  #pp-btn {
+    display: none;
+  }
+}

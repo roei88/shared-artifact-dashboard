@@ -138,6 +138,7 @@ function toolsFor(lists) {
         'Look at the tasks of the board. Use it before you add a task, to find one that already exists, and before you work on one. With "key" you get one whole task, otherwise one line for each, 50 at most.',
       inputSchema: shape({
         key: text('for example PRJ-3'),
+        project: text('the letters of another project of the board; without it the main one'),
         status: oneOf(Object.keys(lists.status)),
         owner: oneOf(Object.keys(lists.owner)),
         text: text('words to look for in the title, the description and the note'),
@@ -153,6 +154,7 @@ function toolsFor(lists) {
       inputSchema: shape(
         {
           changes: { type: 'array', items: change, minItems: 1, maxItems: 25 },
+          project: text('the letters of another project, for new tasks; keys name theirs by themselves'),
           archive: { type: 'boolean', description: 'only when a person asked to move a task to the archive' },
           requestId: text('send the same one when you try again, so that nothing is made twice'),
         },
@@ -168,7 +170,9 @@ function guideText(address, lists, variable) {
 One:    ${curl} "${address}/api/tasks?key=${ABOUT.project.symbol}-1"
 Change: ${curl} -H "Content-Type: application/json" -X POST ${address}/api/change -d "@request.json"`;
   return `The task board of ${ABOUT.project.name}: ${address}
-Keys of tasks look like ${ABOUT.project.symbol}-1. Your key stays in the variable ${variable}, never in a file.
+Keys of tasks look like ${ABOUT.project.symbol}-1. A board can hold more projects, each with letters of its own: a key
+names its project; to list or create in another one add project=XYZ to the address, or "project": "XYZ" to the request.
+One request changes one project. Your key stays in the variable ${variable}, never in a file.
 
 In bash or zsh:
 ${lines(`curl -s -H "Authorization: Bearer $${variable}"`)}

@@ -645,8 +645,20 @@ export class Board extends DurableObject {
     };
   }
 
-  tasks(args) {
-    return readTasks(args, this.collection('items'), ABOUT.project);
+  // the project an agent means: by the letters it gave, or those of a key; without either, the main one
+  projectFor(symbol) {
+    if (!symbol || symbol === ABOUT.project.symbol) {
+      return ABOUT.project;
+    }
+    const hit = Object.entries(this.collection('projects')).find(([, d]) => d.data.symbol === symbol);
+    if (!hit) {
+      throw new Refusal('invalid_argument', `there is no project "${String(symbol).slice(0, 20)}"`);
+    }
+    return { ...hit[1].data, id: hit[0] };
+  }
+
+  tasks({ project, ...args }) {
+    return readTasks(args, this.collection('items'), this.projectFor(project || symbolOf(args.key)));
   }
 
   // what the MCP tools run on, for the one who asked
@@ -676,7 +688,7 @@ export class Board extends DurableObject {
   }
 
   // a change by an agent: read, planned, numbered, written and logged in one step
-  change({ requestId, ...request }, me) {
+  change({ requestId, project, ...request }, me) {
     if (me.role === 'viewer') {
       throw new Refusal('permission_denied', 'a viewer only looks');
     }
@@ -694,7 +706,13 @@ export class Board extends DurableObject {
         log: creates ? this.collection('log') : {},
         releases: this.collection('releases'),
       };
-      const { ops, keys, notes } = planChange(request, docs, this.aboutFor(me), new Date());
+      const changes = Array.isArray(request.changes) ? request.changes : [];
+      const symbols = new Set([project, ...changes.map((c) => symbolOf(c && c.key))].filter(Boolean));
+      if (symbols.size > 1) {
+        throw new Refusal('invalid_argument', 'one request changes one project: send one for each');
+      }
+      const about = { ...this.aboutFor(me), project: this.projectFor([...symbols][0]) };
+      const { ops, keys, notes } = planChange(request, docs, about, new Date());
       let seq = this.top();
       const before = { ...this.stored() };
       // the plan is made from what people wrote: what it writes is held to the same shape
@@ -1481,6 +1499,9 @@ export class Board extends DurableObject {
     }
   }
 }
+
+// the letters of a key: "PRJ" of "PRJ-3"
+const symbolOf = (key) => (/^([A-Z][A-Z0-9]{1,4})-\d+$/.exec(String(key || '')) || [])[1];
 
 function cleanName(name) {
   const clean = String(name || '')

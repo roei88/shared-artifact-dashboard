@@ -36,16 +36,8 @@ function placeProjectMenu() {
   menu.style.insetInline =
     'auto ' + Math.max(8, Math.min(Math.round(distanceFromSide(rect, 1)), innerWidth - menu.offsetWidth - 8)) + 'px';
 }
-function toggleProjectMenu() {
-  if ($('pp-menu')) {
-    closeProjectMenu();
-    return;
-  }
-  closeReleaseMenu();
-  var menu = el('div', 'vb-menu pp-menu');
-  menu.id = 'pp-menu';
-  menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', T('project.all'));
+/* an entry for each project, then new and edit: the menu of the button, and the page of versions of a narrow screen */
+function fillProjects(menu) {
   listProjects().forEach(function (project) {
     var entry = el('button', 'rel pp-it' + (project.id === currentProjectId ? ' on' : ''));
     entry.setAttribute('role', 'menuitemradio');
@@ -88,6 +80,18 @@ function toggleProjectMenu() {
     openProjectForm(currentProject());
   });
   menu.appendChild(editButton);
+}
+function toggleProjectMenu() {
+  if ($('pp-menu')) {
+    closeProjectMenu();
+    return;
+  }
+  closeReleaseMenu();
+  var menu = el('div', 'vb-menu pp-menu');
+  menu.id = 'pp-menu';
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', T('project.all'));
+  fillProjects(menu);
   document.body.appendChild(menu);
   placeProjectMenu();
   $('pp-btn').setAttribute('aria-expanded', 'true');

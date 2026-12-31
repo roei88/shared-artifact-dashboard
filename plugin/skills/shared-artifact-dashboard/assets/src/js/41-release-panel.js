@@ -661,6 +661,26 @@ function releaseManager(release) {
   box.appendChild(confirmDelete);
   return { box: box, deleteButton: deleteButton, confirmDelete: confirmDelete };
 }
+/* on a narrow screen the versions have a page of their own: every version of the project, and under them every project,
+   also one that has no version yet. A wide screen keeps the bar and its menus, and hides these (see the styles) */
+function versionsPage(panel) {
+  var versions = el('div', 'vb-menu vpage');
+  versions.setAttribute('role', 'menu');
+  versions.setAttribute('aria-label', T('rel.all'));
+  sortedReleases()
+    .filter(function (release) {
+      return release.status !== 'archived';
+    })
+    .concat([{ id: NO_RELEASE, name: T('rel.none'), status: '' }])
+    .forEach(function (release) {
+      versions.appendChild(openReleaseEntry(release));
+    });
+  var projectList = el('div', 'vb-menu vpage pp-menu');
+  projectList.setAttribute('role', 'menu');
+  projectList.setAttribute('aria-label', T('project.all'));
+  fillProjects(projectList);
+  panel.append(versions, projectList);
+}
 function drawReleasePanel() {
   if (isTypingIn('relpanel')) {
     pendingPanel.relpanel = true;
@@ -675,6 +695,7 @@ function drawReleasePanel() {
   }
   if (selectedRelease === NO_RELEASE) {
     panel.appendChild(noReleaseBar());
+    versionsPage(panel);
     return;
   }
   var release = releases.filter(function (other) {
@@ -688,4 +709,5 @@ function drawReleasePanel() {
   addReleaseButtons(bar, release, manager);
   panel.appendChild(bar);
   panel.appendChild(manager.box);
+  versionsPage(panel);
 }

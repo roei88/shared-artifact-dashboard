@@ -255,6 +255,22 @@ test('the owner changes the role of a person; an agent follows; the last owner s
   assert.equal((await h.call(h.owner, '/api/users', 'PUT', { id, role: 'viewer' })).status, 405);
 });
 
+test('an agent reads and changes a second project, by the letters of its keys or by "project"', async (h) => {
+  const agent = await h.agent(h.owner, 'Codex');
+  await h.write([{ op: 'set', path: 'projects/abc', data: { name: 'Second', symbol: 'ABC' } }]);
+  const change = (changes, more) => h.call(agent, '/api/change', 'POST', { changes, ...more });
+  const made = await change([{ create: { title: 'there', release: '' } }], { project: 'ABC' });
+  assert.deepEqual(made.json.keys, ['ABC-1'], made.text);
+  assert.equal((await change([{ key: 'ABC-1', set: { status: 'doing' } }])).status, 200);
+  assert.equal((await h.call(agent, '/api/tasks?key=ABC-1')).json.task.status, 'doing');
+  assert.equal((await h.call(agent, '/api/tasks?project=ABC')).json.tasks.length, 1);
+  assert.equal((await h.call(agent, '/api/tasks')).json.tasks.length, 0, 'without one, the main project');
+  assert.equal((await h.call(agent, '/api/tasks?project=NOPE')).status, 400);
+  const main = (await change([{ create: { title: 'here', release: '' } }])).json.keys[0];
+  const mixed = await change([{ key: main, set: { status: 'doing' } }, { key: 'ABC-1', set: { sev: 2 } }]);
+  assert.equal(mixed.status, 400, mixed.text);
+});
+
 test('a removed person is out, with their agents, and their socket closes', async (h) => {
   const editor = await h.person('Tal', 'editor');
   const agent = await h.agent(editor, 'Codex');

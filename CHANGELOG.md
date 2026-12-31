@@ -16,6 +16,7 @@ New:
 - The 16 places for languages without a translation left; a config that names one stops with the list of those there are. A new board offers all 10.
 - An Artifact board that is built again is published together with its `lang/` files.
 
+- A home: "Sign out my other devices" for every person, and the owner can sign somebody's devices out. For a lost or shared device.
 - A file can be deleted for good: the × beside it takes it off the task and deletes it from the storage, after a yes. Editors and the owner.
 - On a home, people and agents open from a button at the top, inside the board (`/users`); settings and language are in the same place.
 

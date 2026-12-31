@@ -329,6 +329,8 @@ export class Board extends DurableObject {
       }
       const me = row && this.who(row.person);
       if (me) {
+        // which key this is, to end the others and to see that this one still stands; never sent out
+        Object.defineProperty(me, 'hash', { value: await sha256(key) });
         const today = new Date().toISOString().slice(0, 10);
         if (row.used !== today) {
           this.sql.exec('update keys set used=? where hash=?', today, await sha256(key));
@@ -546,14 +548,20 @@ export class Board extends DurableObject {
     const seen = socket.deserializeAttachment();
     const me = seen && this.who(seen.person);
     try {
-      if (!me) {
+      if (!me || !this.hasKey(seen.key)) {
         socket.close(4401, 'removed');
         return;
       }
       const news = this.since(seen.seq, seen.home, me);
       if (news.docs.length || news.reset || news.people !== seen.people) {
         socket.send(JSON.stringify(news));
-        socket.serializeAttachment({ person: me.id, seq: news.seq, home: news.home, people: news.people });
+        socket.serializeAttachment({
+          person: me.id,
+          key: seen.key,
+          seq: news.seq,
+          home: news.home,
+          people: news.people,
+        });
       }
     } catch (e) {
       // the socket is closing
@@ -564,7 +572,7 @@ export class Board extends DurableObject {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, [me.id]);
     const start = this.since(Number(url.searchParams.get('since')) || 0, url.searchParams.get('home'), me);
-    server.serializeAttachment({ person: me.id, seq: start.seq, home: start.home, people: start.people });
+    server.serializeAttachment({ person: me.id, key: me.hash, seq: start.seq, home: start.home, people: start.people });
     server.send(JSON.stringify(start));
     return new Response(null, { status: 101, webSocket: client, headers: { 'x-board': this.board } });
   }
@@ -587,6 +595,9 @@ export class Board extends DurableObject {
       this.waiting.add(wake);
       await change;
       clearTimeout(timer);
+      if (!this.hasKey(me.hash)) {
+        throw new Refusal('signed_out', 'you were signed out on this device');
+      }
       this.waiting.delete(wake);
       const still = this.who(me.id);
       if (!still) {
@@ -729,6 +740,26 @@ export class Board extends DurableObject {
         'Set-Cookie': `board_${this.board}=${key}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000${secure}`,
       },
     });
+  }
+
+  hasKey(hash) {
+    return !!this.get('select 1 from keys where hash=?', hash || '');
+  }
+
+  // every key of a person ends, and every link not used yet; the device that asks stays. Their agents are their own
+  // people and stay: each is removed by itself
+  signOut({ id }, me) {
+    if (me.kind !== 'person' || (me.role !== 'owner' && String(id) !== me.id)) {
+      throw new Refusal('permission_denied', 'only the owner signs somebody else out');
+    }
+    const target = this.who(String(id));
+    if (!target || target.kind !== 'person') {
+      throw new Refusal('invalid_argument', 'there is no such person');
+    }
+    this.sql.exec('delete from keys where person=? and hash<>?', target.id, me.hash || '');
+    this.sql.exec('delete from invites where person=? and used is null', target.id);
+    this.news();
+    return { ok: true };
   }
 
   async inviteRequest({ id }, me, address) {
@@ -1014,6 +1045,9 @@ export class Board extends DurableObject {
     }
     if (path === '/api/users') {
       return this.users(method, body, me, url, address);
+    }
+    if (path === '/api/signout' && method === 'POST') {
+      return json(this.signOut(await body(), me));
     }
     if (path === '/api/invites' && method === 'POST') {
       return json(await this.inviteRequest(await body(), me, address));

@@ -273,10 +273,21 @@ function usersScript(texts, me) {
           api('/api/users', 'DELETE', { id: p.id }).then(load, failed);
         }
       };
-      li.append(...(p.kind === 'person' ? [again, remove] : [remove]));
+      const off = el('button', T('home.signout_other'), { type: 'button' });
+      off.onclick = () => signOut(p.id, T('home.signout_ask', { name: p.name }));
+      li.append(...(p.kind === 'person' ? [again, off, remove] : [remove]));
     }
     return li;
   }
+  // a lost or shared device: its sign-in ends, this one stays
+  function signOut(id, ask) {
+    if (window.confirm(ask)) {
+      api('/api/signout', 'POST', { id }).then(() => (out.textContent = T('home.signout_done')), failed);
+    }
+  }
+  const mine = el('button', T('home.signout_mine'), { type: 'button', id: 'signout-mine' });
+  mine.onclick = () => signOut(me.id, T('home.signout_mine_ask'));
+  out.before(mine);
   function load() {
     return api('/api/users', 'GET').then((people) => {
       list.replaceChildren(...people.filter((p) => p.kind === 'person').map(row));

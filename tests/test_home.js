@@ -320,6 +320,58 @@ test('a deleted file is gone for good, only by a person who may edit, and not wh
   assert.deepEqual((await del(editor)).json, { deleted: false });
 });
 
+test('signing out ends the other devices at once, and only the owner does it to somebody else', async (h) => {
+  const id = async (key) => (await h.call(key, '/api/home')).json.me.id;
+  const first = await h.person('Omer', 'editor');
+  const omer = await id(first);
+  const again = (await h.call(h.owner, '/api/invites', 'POST', { id: omer })).json.link;
+  const second = (await h.join(again)).key;
+  const unused = (await h.call(h.owner, '/api/invites', 'POST', { id: omer })).json.link;
+  const agent = await h.agent(first, 'bot');
+  const out = (key, who, more) => h.call(key, '/api/signout', 'POST', { id: who }, more);
+  const viewer = await h.person('Noa', 'viewer');
+  for (const [key, status] of [
+    [viewer, 403],
+    [agent, 403],
+    ['', 401],
+  ]) {
+    assert.equal((await out(key, omer)).status, status);
+  }
+  assert.equal((await out(first, await id(h.owner))).status, 403);
+  assert.equal((await out(second, omer)).status, 200);
+  assert.equal((await h.call(first, '/api/home')).status, 401, 'the other device is out');
+  assert.equal((await h.call(second, '/api/home')).status, 200, 'the one that asked stays');
+  assert.equal((await h.call(agent, '/api/tasks')).status, 200, 'an agent is its own');
+  assert.equal((await h.join(unused)).key, undefined, 'a link not used yet is gone');
+  assert.equal((await out(h.owner, omer)).status, 200);
+  for (const where of ['/api/home', '/api/docs', '/lang/fr.js', '/_blob/x', '/api/people']) {
+    assert.equal((await h.call(second, where)).status, 401, where);
+  }
+});
+
+test('a removed person loses everything at once, and an editor changes nobody', async (h) => {
+  const id = async (key) => (await h.call(key, '/api/home')).json.me.id;
+  const editor = await h.person('Omer', 'editor');
+  const other = await h.person('Noa', 'editor');
+  const agent = await h.agent(editor, 'bot');
+  const theirs = await id(other);
+  for (const [where, body] of [
+    ['/api/users', undefined],
+    ['/api/invites', { id: theirs }],
+    ['/api/copy', undefined],
+  ]) {
+    assert.equal((await h.call(editor, where, body ? 'POST' : 'GET', body)).status, 403, where);
+  }
+  assert.equal((await h.call(editor, '/api/users', 'DELETE', { id: theirs })).status, 403);
+  assert.equal((await h.call(editor, '/api/users', 'POST', { name: 'x', role: 'owner' })).status, 403);
+  assert.equal((await h.call(h.owner, '/api/users', 'DELETE', { id: await id(editor) })).status, 200);
+  for (const key of [editor, agent]) {
+    assert.equal((await h.call(key, '/api/docs')).status, 401);
+    assert.equal((await h.call(key, '/api/change', 'POST', { changes: [] })).status, 401);
+    assert.equal((await h.upload(key, 'x', 'text/plain')).status, 401);
+  }
+});
+
 test('files, for people with a key, and never as a page', async (h) => {
   const text = await h.upload(h.owner, 'hello', 'text/plain');
   const svg = await h.upload(h.owner, '<svg/>', 'image/svg+xml');

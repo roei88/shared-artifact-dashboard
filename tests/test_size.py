@@ -59,6 +59,7 @@ class Size(unittest.TestCase):
 
         for name in ("board.config.example.json", "board.config.example.he.json"):
             cfg = board_config.load_config(SKILL / "assets" / name)
+            cfg["eggs"] = {}  # their pictures have a limit of their own, below
             size, full = built(cfg), built({**cfg, "mirror_doc": "doc1"})
             print(
                 f"\nbuilt page, {cfg['lang']}: {size} bytes; goal {PAGE_GOAL} ({PAGE_GOAL - size:+}), limit "

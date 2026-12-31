@@ -489,7 +489,8 @@ class Build(unittest.TestCase):
                     json.dump({**raw, "eggs": eggs}, f)
                 return board_config.load_config(path)
 
-            cfg = load({"preset": "dogs", "rules": raw["eggs"]["rules"]})
+            own = {"id": "done", "on": {"change": "status", "to": ["closed"]}, "scene": "burst"}
+            cfg = load({"preset": "dogs", "rules": [own]})
             page = build_board.build(cfg, board_config.read_source(cfg))
             self.assertEqual([r["id"] for r in cfg["eggs"]["rules"]], ["done", "dogs-done", "dogs-click"])
             self.assertEqual(
@@ -498,6 +499,13 @@ class Build(unittest.TestCase):
             self.assertIn("Two dogs", page)
             with self.assertRaises(SystemExit):
                 load({"preset": "cats"})
+            # on when the config does not name them, and off when it says so
+            self.assertEqual(load({})["eggs"].get("rules", []), [])
+            del raw["eggs"]
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(raw, f)
+            rules = board_config.load_config(path)["eggs"]["rules"]
+            self.assertEqual([r["id"] for r in rules], ["dogs-done", "dogs-click"])
 
     def test_bad_config_is_refused(self):
         with open(CONFIG, encoding="utf-8") as f:

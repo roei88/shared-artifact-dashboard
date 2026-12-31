@@ -1,6 +1,7 @@
 name: tests
 
-# One job for each system. When only Markdown files changed, it runs just the tests that read documents. Anything else runs everything.
+# Three jobs side by side for each system: the code, a home, the board. When only Markdown files changed, just the tests that read
+# documents run; a pull request that cannot reach a home, or the board, leaves that part out. When in doubt, and on main, everything runs.
 # Python 3.9 only: the oldest that is supported, the python3 of the macOS Command Line Tools. Newer ones are run locally before a release.
 # "tests passed" is the one check that main requires, so it always runs and always reports.
 on:
@@ -22,14 +23,16 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-24.04]
+        part: [code, home, board]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 18
+    timeout-minutes: 10
     defaults:
       run:
         shell: bash
     env:
       PYTHON: python
       BOARD_PAGES: '4'   # tests that work at the same time in each language; both languages run together. One that waits is not counted
+      HOME_PAGES: '8'   # tests of a home's page that run side by side
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,18 +42,29 @@ jobs:
         id: files
         env:
           BASE: ${{ github.event.pull_request.base.sha && 'HEAD^1' || github.event.before }}
+          PR: ${{ github.event.pull_request.number }}
+          PART: ${{ matrix.part }}
         run: |
-          full=true   # when in doubt, everything
+          full=true; part=true   # when in doubt, everything
           if [ -n "$BASE" ] && changed=$(git diff --name-only --no-renames "$BASE" HEAD) && [ -n "$changed" ]; then
             echo "$changed"
             if ! grep -qv '\.md$' <<< "$changed"; then full=false; fi
+            S=plugin/skills/shared-artifact-dashboard
+            # files that a part never reads
+            case $PART in
+              home) other="\.md$|^demo/|^$S/scripts/(board_tests/|test_board\.js|board_write\.py|measure_layout\.js)|^tests/test_(lang|writer|queue|merge|live|demo|docs|size|scripts|translate)" ;;
+              board) other="\.md$|^demo/|^$S/assets/home/|^$S/scripts/(home|build_home|board_write)\.py|^tests/" ;;
+              *) other='^$' ;;
+            esac
+            if [ -n "$PR" ] && ! grep -qEv "$other" <<< "$changed"; then part=false; fi
           fi
+          if [ $part = false ]; then full=none; fi
           echo "full=$full" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.9'
       - name: Tests that read documents, when nothing else changed
-        if: steps.files.outputs.full == 'false'
+        if: steps.files.outputs.full == 'false' && matrix.part == 'code'
         run: python -m unittest -v tests/test_docs.py tests/test_demo.py tests/test_repo_clean.py tests/test_size.py
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.files.outputs.full == 'true'
@@ -59,10 +73,10 @@ jobs:
       # for developers only: the board, its scripts and its tests need no packages
       # workerd, for the tests of a home, and the tools of the lint
       - name: Developer packages
-        if: steps.files.outputs.full == 'true'
+        if: steps.files.outputs.full == 'true' && matrix.part != 'board'
         run: npm ci --ignore-scripts
       - name: Lint
-        if: steps.files.outputs.full == 'true' && runner.os == 'Linux'
+        if: steps.files.outputs.full == 'true' && matrix.part == 'code' && runner.os == 'Linux'
         run: pip install ruff==0.17.8 && npm run lint
       - name: Browser version
         if: steps.files.outputs.full == 'true'
@@ -70,30 +84,30 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then powershell -NoProfile -Command "(Get-Item 'C:/Program Files/Google/Chrome/Application/chrome.exe').VersionInfo.ProductVersion"; else google-chrome --version; fi
       # the tests need no packages; the browser is the runner's own Chrome. File sizes are part of the Python tests.
       - name: Python tests
-        if: steps.files.outputs.full == 'true'
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' && matrix.part == 'code' }}
         run: python -m unittest discover -s tests -v
       - name: The queue of the board tests
-        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' && matrix.part == 'code' }}
         run: node tests/test_queue.js
+      - name: Two people change one text
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' && matrix.part == 'code' }}
+        run: node tests/test_merge.js
       - name: Script and page in both languages
-        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' && matrix.part == 'code' }}
         run: node tests/test_writer_on_page.js
       - name: Every text from the language file
-        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' && matrix.part == 'code' }}
         run: node tests/test_lang_on_page.js
       - name: Live demo
-        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' && matrix.part == 'code' }}
         run: node tests/test_live_demo.js
       - name: A home and its page
-        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
-        timeout-minutes: 9
+        if: steps.files.outputs.full == 'true' && matrix.part == 'home'
+        timeout-minutes: 6
         run: node tests/test_home.js && node tests/test_home_page.js
       - name: Board tests, English and Hebrew side by side
-        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
-        timeout-minutes: 8
-        env:
-          # a test that loads its page again does not fail the run on Linux: see test_board.js
-          BOARD_SOFT_RELOAD: ${{ runner.os == 'Linux' && '1' || '' }}
+        if: steps.files.outputs.full == 'true' && matrix.part == 'board'
+        timeout-minutes: 6
         run: |
           S=plugin/skills/shared-artifact-dashboard
           python $S/scripts/build_board.py $S/assets/board.config.example.json en/board.html
@@ -104,7 +118,6 @@ jobs:
           wait $he && b=0 || b=$?
           for l in en he; do echo "::group::board tests, $l"; cat board-$l.log; echo "::endgroup::"; done
           grep -h '^FAIL' board-en.log board-he.log || true
-          grep -h '^SOFT' board-en.log board-he.log | sed 's/^/::warning::/' || true
           tail -qn 1 board-en.log board-he.log
           [ "$a" = 0 ] && [ "$b" = 0 ]
 

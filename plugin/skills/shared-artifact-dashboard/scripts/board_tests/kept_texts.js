@@ -261,6 +261,7 @@ module.exports = (t, tools) => {
       await before(
         p,
         (k) => {
+          window.__m.failWrites = true; // from the start: a slow machine sends the text before the test can stop it
           if (localStorage.getItem('r2')) {
             return;
           }
@@ -283,7 +284,6 @@ module.exports = (t, tools) => {
         },
         LS,
       );
-      await failing(p, true);
       await p.until(cards);
       await gone(p, 's2');
       await p.until(() => document.querySelector('#aside .aside-row'));

@@ -9,6 +9,7 @@ const { spawn, execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const SKILL = path.join(ROOT, 'plugin', 'skills', 'shared-artifact-dashboard');
+const { makeQueue } = require(path.join(SKILL, 'scripts', 'run_queue.js'));
 const PYTHON = process.env.PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -34,8 +35,21 @@ function freePort() {
   });
 }
 
+// every home with the same page and config is the same program: built once in a run, and copied for each test
+const built = new Map();
+function build(folder, page, name) {
+  const key = JSON.stringify([page, name]);
+  if (!built.has(key)) {
+    const first = fs.mkdtempSync(path.join(os.tmpdir(), 'board-home-build-'));
+    buildOnce(first, page, name);
+    built.set(key, first);
+  }
+  fs.cpSync(path.join(built.get(key), 'out'), path.join(folder, 'out'), { recursive: true });
+}
+process.on('exit', () => built.forEach((folder) => fs.rmSync(folder, { recursive: true, force: true })));
+
 // the board page is not needed to try the server, and building it takes a while
-function build(folder, page, name = 'board.config.example.json') {
+function buildOnce(folder, page, name = 'board.config.example.json') {
   const config = path.join(SKILL, 'assets', name);
   const args = [path.join(SKILL, 'scripts', 'build_home.py'), config, path.join(folder, 'out')];
   if (page !== undefined) {
@@ -67,7 +81,24 @@ class Home {
   }
 
   async start() {
-    this.port ||= await freePort();
+    // a port that was free a moment ago can be taken by now: another one, unless this home had an address already
+    for (let tries = this.port ? 1 : 5; ; tries--) {
+      const port = this.port || (await freePort());
+      try {
+        await this.startAt(port);
+        return;
+      } catch (e) {
+        await this.kill();
+        if (tries < 2) {
+          throw e;
+        }
+        this.port = 0;
+      }
+    }
+  }
+
+  async startAt(port) {
+    this.port = port;
     this.base = `http://127.0.0.1:${this.port}`;
     const out = path.join(this.folder, 'out');
     fs.writeFileSync(path.join(out, '.env'), this.env());
@@ -270,61 +301,63 @@ async function middle(port) {
   };
 }
 
-// every test gets a home of its own that already has its owner, unless it asks for a bare one
-async function run(tests, only, options = {}, end = () => {}) {
-  let failed = 0;
-  process.exitCode = 1; // a run that ends early is not a pass
-  let ran = 0;
-  for (const [name, fn, own] of tests) {
-    if (only && !name.includes(only)) {
-      continue;
+// one test: a home of its own that already has its owner, unless it asks for a bare one. -> its lines and whether it passed
+async function runOne([name, fn, own = {}], options) {
+  let h;
+  let timer;
+  let at = 'start';
+  const attempt = async () => {
+    h = new Home({ ...options, ...own });
+    await h.start();
+    if (!own.bare) {
+      at = 'setup';
+      await h.setup();
     }
-    ran++;
-    let h;
-    let timer;
-    if (process.env.CI) {
-      console.log('.... ' + name); // a run that hangs says where
-    }
-    let at = 'start';
-    const attempt = async () => {
-      h = new Home({ ...options, ...own });
-      await h.start();
-      if (!(own && own.bare)) {
-        at = 'setup';
-        await h.setup();
-      }
-      at = 'test';
-      await fn(h);
-    };
-    try {
-      // the timer also keeps node running while a request has no handle of its own
-      const limit = (own && own.timeout) || 30000;
-      const late = new Promise(
-        (_, no) => (timer = setTimeout(() => no(new Error(`over ${limit / 1000} s, at ${at}`)), limit)),
-      );
-      await Promise.race([attempt(), late]);
-      console.log('PASS ' + name);
-    } catch (e) {
-      failed++;
-      console.log(
-        'FAIL ' +
-          name +
-          '\n  ' +
-          String((e && e.stack) || e)
-            .split('\n')
-            .slice(0, 4)
-            .join('\n  '),
-      );
-    } finally {
-      clearTimeout(timer);
-      if (h) {
-        await h.stop();
-      }
+    at = 'test';
+    await fn(h);
+  };
+  try {
+    // the timer also keeps node running while a request has no handle of its own
+    const limit = own.timeout || 30000;
+    const late = new Promise(
+      (_, no) => (timer = setTimeout(() => no(new Error(`over ${limit / 1000} s, at ${at}`)), limit)),
+    );
+    await Promise.race([attempt(), late]);
+    console.log('PASS ' + name);
+    return true;
+  } catch (e) {
+    const lines = String((e && e.stack) || e).split('\n');
+    console.log(['FAIL ' + name, ...lines.slice(0, 4)].join('\n  '));
+    return false;
+  } finally {
+    clearTimeout(timer);
+    if (h) {
+      await h.stop();
     }
   }
+}
+
+// options.pages: how many tests run side by side (1 when not given). A test with { alone: true } measures time: nothing
+// runs beside it
+async function run(tests, only, { pages = 1, ...options } = {}, end = () => {}) {
+  process.exitCode = 1; // a run that ends early is not a pass
+  const wanted = tests.filter(([name]) => !only || name.includes(only));
+  const began = Date.now();
+  let failed = 0;
+  // the long ones wait for something: first, so that the short ones run beside them
+  const jobs = wanted.map((one) => ({
+    go: async () => {
+      const passed = await runOne(one, options);
+      failed += passed ? 0 : 1; // not "failed += await": tests that end together would each add to the same old number
+    },
+    first: ((one[2] && one[2].timeout) || 0) > 30000,
+    alone: !!(one[2] && one[2].alone),
+  }));
+  await makeQueue({ busy: pages, pages }).run(jobs);
   await end();
-  console.log(failed ? `${failed} of ${ran} FAILED` : `ALL ${ran} PASS`);
-  process.exit(failed || !ran ? 1 : 0);
+  console.log(`${Math.round((Date.now() - began) / 1000)} s, ${pages} at a time`);
+  console.log(failed ? `${failed} of ${wanted.length} FAILED` : `ALL ${wanted.length} PASS`);
+  process.exit(failed || !wanted.length ? 1 : 0);
 }
 
 module.exports = { Home, run, middle, sleep, hash, SKILL, ROOT, PYTHON };

@@ -234,10 +234,11 @@ function addTypedFields(grid, item) {
   dueLabel.htmlFor = 'e-due-' + item.id;
   dueLabel.textContent = T('field.due');
   dueLabel.appendChild(
-    dateField('e-due-' + item.id, item.due, function (value) {
-      updateDoc('items', item.id, { due: value });
+    dateField('e-due-' + item.id, item.due, async function (value) {
       var date = value ? formatDate(value) : T('common.removed');
-      toast(T('card.due_set', { key: keyOf(item), date: date }));
+      if (await updateDoc('items', item.id, { due: value })) {
+        toast(T('card.due_set', { key: keyOf(item), date: date }));
+      }
     }),
   );
   grid.appendChild(dueLabel);
@@ -302,16 +303,26 @@ function taskFromAnswerButton(item) {
       toast(T('msg.no_permission'));
       return;
     }
-    var created = await createItem(
-      {
-        type: 'task',
-        title: T('card.from', { key: keyOf(item), title: item.title || '' }),
-        desc: item.answer,
-        release: item.release || '',
-        owner: CONFIG.defaultOwner,
-      },
-      T('action.from_answer'),
-    );
+    // one press makes one task, and a task that was not made is said
+    button.disabled = true;
+    var created;
+    try {
+      created = await createItem(
+        {
+          type: 'task',
+          title: T('card.from', { key: keyOf(item), title: item.title || '' }),
+          desc: item.answer,
+          release: item.release || '',
+          owner: CONFIG.defaultOwner,
+        },
+        T('action.from_answer'),
+      );
+    } catch (error) {
+      toast(T('form.not_saved', { why: (error && error.message) || T('common.error') }), 9000);
+      return;
+    } finally {
+      button.disabled = false;
+    }
     refresh();
     scheduleMirror();
     toast(T('card.created', { key: keyOf(created) }));

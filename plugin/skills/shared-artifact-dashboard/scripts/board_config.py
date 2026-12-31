@@ -44,7 +44,7 @@ DEFAULTS = {
     "languages": None,
     "packages": {},
     "sources": {},
-    "eggs": {},
+    "eggs": {"preset": "dogs"},  # {} turns them off
     "tour": True,
     "theme": "fields",
     "mode": "auto",

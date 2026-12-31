@@ -121,6 +121,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 OPENER = urllib.request.build_opener(NoRedirect)
 
 
+MAX_WAITS = 3  # for one request: the pace is counted by the minute
+
+
 def api(state, path, method="GET", body=None, raw=None, ctype=None, key=None):
     """-> the parsed answer, or the bytes of a file"""
     headers = {"User-Agent": "shared-board"}
@@ -134,17 +137,24 @@ def api(state, path, method="GET", body=None, raw=None, ctype=None, key=None):
     elif ctype:
         headers["Content-Type"] = ctype
     request = urllib.request.Request(state["address"] + path, data=data, method=method, headers=headers)
-    try:
-        with OPENER.open(request, timeout=120) as answer:
-            content = answer.read()
-    except urllib.error.HTTPError as e:
+    for waits in range(MAX_WAITS + 1):
         try:
-            why = json.loads(e.read())["message"]
-        except (ValueError, KeyError):
-            why = str(e.code)
-        raise Stop(f"the home refused: {why}") from None
-    except OSError as e:
-        raise Stop(f"the home at {state['address']} does not answer: {e}") from None
+            with OPENER.open(request, timeout=120) as answer:
+                content = answer.read()
+            break
+        except urllib.error.HTTPError as e:
+            # a copy or a move of many files is faster than the pace of one person: the home says how long to wait
+            pause = e.headers.get("Retry-After") or ""
+            if e.code == 429 and pause.isdigit() and int(pause) <= 60 and waits < MAX_WAITS:
+                time.sleep(int(pause) + 1)
+                continue
+            try:
+                why = json.loads(e.read())["message"]
+            except (ValueError, KeyError):
+                why = str(e.code)
+            raise Stop(f"the home refused: {why}") from None
+        except OSError as e:
+            raise Stop(f"the home at {state['address']} does not answer: {e}") from None
     return content if path.startswith("/_blob/") else json.loads(content)
 
 

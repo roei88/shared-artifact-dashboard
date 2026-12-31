@@ -101,7 +101,8 @@ module.exports = (t, tools) => {
         ]),
       );
     // the daily backup is written by the board itself some seconds after it opens, however long the tour takes
-    const writeN = (p) => p.run(() => window.__m.writes.filter((w) => !String(w[1]).startsWith('backup')).length);
+    // not the daily copy, which the board makes by itself some 8 seconds after it opened
+    const writeN = (p) => p.run(() => window.__m.writes.filter((w) => !/^(backup|board_state)/.test(w[1])).length);
     for (const [width, dark] of [
       [1280, false],
       [390, true],
@@ -327,5 +328,22 @@ module.exports = (t, tools) => {
         });
       }
     }
+  }
+  for (const width of [1280, 390]) {
+    t('232', { tour: true, width }, async (p) => {
+      const dogs = () =>
+        [...document.querySelectorAll('.tour-dog')].filter((d) => d.offsetWidth && d.naturalWidth).length;
+      const both = await p.until(
+        () => [...document.querySelectorAll('.tour-dog')].filter((d) => d.offsetWidth).length === 2,
+        [],
+        8000,
+      );
+      await sleep(300);
+      const seen = await p.run(dogs);
+      ok(
+        both && seen === 2,
+        '232 at ' + width + ': the two dogs are in the tour of a board that does not turn them off ' + seen,
+      );
+    });
   }
 };

@@ -399,6 +399,7 @@ function settleField(pass, id, field, current) {
     }
   } else if (!edit.s[field] && canMerge(field, edit.d[field])) {
     var merged = mergeField(edit, field, there);
+    tellBothKept(edit, field, there);
     edit.b[field] = [there === undefined ? null : there, edit.d[field]];
     edit.d[field] = merged;
     pass.changed = true;

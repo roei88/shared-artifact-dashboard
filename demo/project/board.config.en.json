@@ -15,6 +15,7 @@
     ["task", "Check everything before the release", "", "tal"]
   ],
   "eggs": {
+    "preset": "dogs",
     "label": "Animations (on this device)",
     "rules": [
       { "id": "done", "on": { "change": "status", "to": "closed" }, "scene": "burst", "at": "card", "seconds": 3 },

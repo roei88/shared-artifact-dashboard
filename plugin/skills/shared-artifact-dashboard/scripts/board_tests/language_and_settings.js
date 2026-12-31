@@ -1,7 +1,7 @@
 // Board tests: the settings, the looks a viewer chooses, and the language.
 
 module.exports = (t, tools) => {
-  const { T, again, before, cards, data, lang, ok } = tools;
+  const { T, again, before, cards, data, lang, many, ok } = tools;
   t('68', { dark: true }, async (p) => {
     const look = () => ['ed', 'dk'].map((c) => document.documentElement.classList.contains(c)).join();
     await p.until(cards);
@@ -142,5 +142,26 @@ module.exports = (t, tools) => {
       '130 a change of language in a browser that is slow to store: the language, a draft and an unsent edit all come along ' +
         JSON.stringify({ r, had, kept, shown }),
     );
+  });
+  t('231', { data: many(60), width: 1440 }, async (p) => {
+    const top = () =>
+      p.run(() => Math.max(...[...document.querySelectorAll('#items .col-b')].map((column) => column.scrollTop)));
+    await p.until(cards);
+    await p.run(() => {
+      const long = [...document.querySelectorAll('#items .col-b')].sort((x, y) => y.scrollHeight - x.scrollHeight)[0];
+      long.scrollTop = 500;
+    });
+    const was = await top();
+    const other = lang === 'he' ? 'en' : 'he';
+    await p.click('#lang-btn');
+    await p.click(`#lang-menu [data-v="${other}"]`);
+    await p.until(
+      (o) => document.documentElement.lang === o && document.querySelectorAll('#items .card.item').length > 60,
+      [other],
+      15000,
+    );
+    await p.until(() => [...document.querySelectorAll('#items .col-b')].some((column) => column.scrollTop), [], 3000);
+    const is = await top();
+    ok(was > 300 && Math.abs(is - was) < 5, '231 a page that loads again shows each column where it was ' + [was, is]);
   });
 };

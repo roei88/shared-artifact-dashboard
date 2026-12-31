@@ -1,6 +1,29 @@
 # Changelog
 
-What is new in each version, with pictures: [0.1.3](docs/releases/0.1.3.md), [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+What is new in each version, with pictures: [0.1.4](docs/releases/0.1.4.md), [0.1.3](docs/releases/0.1.3.md), [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+
+## 0.1.4 - 2026-12-31
+
+Repairs, and the two dogs are on. Nothing to set up: a board gets them when it is built and published again, a home when it is deployed again. No data changes.
+
+Changed:
+
+- The two dogs are on in every board whose config does not name `eggs`: in the tour, and when a task is done. Until now a board had them only when its config asked for them, so the tour of a new board and of the live demo had none. They add about 230 KB to the page. `"eggs": {}` in the config leaves them out; each viewer can turn them off in the settings.
+
+Fixed:
+
+- Two people who change different lines of one note, description or answer: every line is there once. Until now, when one of them changed two places and the other a place between them, a save that waited (no connection, or the same few seconds) wrote the whole part twice, without asking. Lines that both changed still stay in both versions, and now the board says so. Also "Keep both", when both had taken out the same line.
+- The board open in two tabs of one browser: a text that was typed and not saved yet in one tab is no longer lost when something is typed in the other.
+- "Create task from answer": two quick presses make one task, and when it could not be made the board says so. Until now it said nothing.
+- A due date, of a task or of a version, is said to be set only after it was saved.
+- When the page loads again (a new version, another language), each column of the board is where it was.
+- `home.py copy`, `import` and `check` of a home with hundreds of files wait when the home says "too fast", and go on. Until now they stopped in the middle.
+
+For developers:
+
+- The board tests open the page from an address, not from a file: from a file, Chrome on Linux lost everything it stored at about every second reload. Tests that load the page again count on Linux too.
+- The tests of a home's page run side by side, and the checks on GitHub are three jobs for each system.
+- `tests/test_merge.js`: 20,000 made-up texts through the merge, in under a second.
 
 ## 0.1.3 - 2026-12-31
 

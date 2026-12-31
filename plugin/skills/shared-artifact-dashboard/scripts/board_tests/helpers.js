@@ -9,57 +9,33 @@ module.exports = (tools) => {
     await p.send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + fn + ')(...' + JSON.stringify(a) + ')' });
     await again(p);
   };
-  // On a busy machine Chrome now and then empties the whole storage of a private test profile at a reload, also keys the page knows nothing of.
-  // A mark of the test's own is left there before every reload (an earlier emptying can have taken the one of run()). The mark is gone after the reload: the browser did it, so what was there is put back and the page loaded again.
-  // The mark is there: whatever is missing, the page lost it, and the test fails.
+  // loads the page again. What the browser stored must still be there: a mark tells a browser that lost its storage from a
+  // page that lost a text, and either one fails the test
   const again = async (p) => {
-    tools.reloaded.add(p.test);
-    const loaded = () =>
-      p.until(
-        () => !window.__old && document.readyState === 'complete' && !!document.querySelector('#items'),
-        [],
-        10000,
-      );
-    const had = await p.run(() => {
+    const marked = await p.run(() => {
       window.__old = 1;
       try {
         localStorage.setItem('test_mark', '1');
-        return { ...localStorage };
+        return localStorage.getItem('test_mark') === '1';
       } catch (e) {
-        return {};
+        return false;
       }
     });
     await p.send('Page.reload');
-    await loaded();
-    for (
-      let k = 0;
-      k < 3 &&
-      had.test_mark &&
-      // all of it can be gone, or only what was written last: the edits that are not saved yet
-      (await p.run(
-        (keys) => {
-          try {
-            return keys.some((key) => localStorage.getItem(key) === null);
-          } catch (e) {
-            return false;
-          }
-        },
-        Object.keys(had).filter((key) => key === 'test_mark' || key.endsWith('_local3')),
-      ));
-      k++
-    ) {
-      console.log('NOTE the browser emptied its storage at a reload: put back, loaded again');
-      await p
-        .run((had2) => {
-          window.__old = 1;
-          localStorage.clear();
-          for (const k2 in had2) {
-            localStorage.setItem(k2, had2[k2]);
-          }
-          location.reload();
-        }, had)
-        .catch(() => {});
-      await loaded();
+    await p.until(
+      () => !window.__old && document.readyState === 'complete' && !!document.querySelector('#items'),
+      [],
+      10000,
+    );
+    const isLost = () => {
+      try {
+        return localStorage.getItem('test_mark') !== '1';
+      } catch (e) {
+        return false; // a test that blocks the storage
+      }
+    };
+    if (marked && (await p.run(isLost))) {
+      throw new Error('the browser lost its storage at a reload');
     }
     await sleep(300);
   };

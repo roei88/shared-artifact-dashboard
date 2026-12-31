@@ -26,13 +26,12 @@ document.addEventListener('securitypolicyviolation', (e) => window.__refused.pus
 
 const sync = () => document.querySelector('#sync')?.textContent || '';
 
-let browser;
-let chromeFile;
-async function chrome(h) {
+let browser; // a promise: tests that start together wait for the same one
+function chrome(h) {
   if (!browser) {
-    chromeFile = path.join(h.folder, 'page.html');
-    fs.writeFileSync(chromeFile, '"storagePrefix":"x"');
-    browser = await launch(chromeFile, {});
+    const file = path.join(h.folder, 'page.html');
+    fs.writeFileSync(file, '"storagePrefix":"x"');
+    browser = launch(file, {});
   }
   return browser;
 }
@@ -47,6 +46,12 @@ async function open(h, link, { width = 1280, base = h.base, script = '' } = {}) 
     await p.until((n) => document.querySelectorAll('#items .card.item').length >= n, [1], 15000),
     'the board opens: ' + p.errors.join(),
   );
+  // the tour opens a moment later and SCRIPT closes it: that click would also close a menu that the test has opened
+  await p.until(
+    () => Object.keys(localStorage).some((k) => k.endsWith('_tour')) && !document.querySelector('.tour-skip'),
+    [],
+    2000,
+  );
   return p;
 }
 
@@ -59,21 +64,25 @@ const shows = (p, title, ms = 2000) =>
   p.until((id, t) => document.querySelector(`#items [data-id="${id}"]`)?.textContent.includes(t), [itemId, title], ms);
 const fill = (h) => h.write(seed.slice(0, 50)).then(() => seed.length > 50 && h.write(seed.slice(50, 100)));
 
-test('the same page opens at computer and phone width, and a change reaches both in under 2 s', async (h) => {
-  await fill(h);
-  const a = await open(h, await ownerLink(h));
-  const b = await open(h, (await h.invite('Tal')).link, { width: 390 });
-  const t = Date.now();
-  await rename(h, 'Changed from outside');
-  assert.ok(await shows(a, 'Changed from outside'));
-  assert.ok(await shows(b, 'Changed from outside'));
-  console.log(`  both in ${Date.now() - t} ms`);
-  assert.ok(
-    await a.until(() => /synced/i.test(document.querySelector('#sync').textContent), [], 5000),
-    await a.run(sync),
-  );
-  assert.deepEqual([...a.errors, ...b.errors], []);
-});
+test(
+  'the same page opens at computer and phone width, and a change reaches both in under 2 s',
+  async (h) => {
+    await fill(h);
+    const a = await open(h, await ownerLink(h));
+    const b = await open(h, (await h.invite('Tal')).link, { width: 390 });
+    const t = Date.now();
+    await rename(h, 'Changed from outside');
+    assert.ok(await shows(a, 'Changed from outside'));
+    assert.ok(await shows(b, 'Changed from outside'));
+    console.log(`  both in ${Date.now() - t} ms`);
+    assert.ok(
+      await a.until(() => /synced/i.test(document.querySelector('#sync').textContent), [], 5000),
+      await a.run(sync),
+    );
+    assert.deepEqual([...a.errors, ...b.errors], []);
+  },
+  { alone: true },
+);
 
 test('a copy that is put back reaches open screens, and changes after it too', async (h) => {
   await fill(h);
@@ -93,15 +102,19 @@ test('a copy that is put back reaches open screens, and changes after it too', a
   assert.ok(await shows(p, 'After the restore', 6000));
 });
 
-test('with sockets blocked, waiting requests carry the changes in under 2 s', async (h) => {
-  await fill(h);
-  const script =
-    'window.WebSocket = class { constructor() { setTimeout(() => this.onclose && this.onclose({}), 0); } send() {} close() {} };';
-  const p = await open(h, await ownerLink(h), { script });
-  await home.sleep(3000); // two failed sockets, then it waits
-  await rename(h, 'Without a socket');
-  assert.ok(await shows(p, 'Without a socket'));
-});
+test(
+  'with sockets blocked, waiting requests carry the changes in under 2 s',
+  async (h) => {
+    await fill(h);
+    const script =
+      'window.WebSocket = class { constructor() { setTimeout(() => this.onclose && this.onclose({}), 0); } send() {} close() {} };';
+    const p = await open(h, await ownerLink(h), { script });
+    await home.sleep(3000); // two failed sockets, then it waits
+    await rename(h, 'Without a socket');
+    assert.ok(await shows(p, 'Without a socket'));
+  },
+  { alone: true },
+);
 
 test(
   'a silent socket is opened again',
@@ -150,14 +163,28 @@ test('on a phone: an open question is answered, the answer changed twice, and tw
     }, text);
     await saved(text);
   }
-  for (const name of ['one.png', 'two.pdf']) {
-    const file = path.join(h.folder, name);
-    fs.writeFileSync(file, name);
-    const before = ((await answer()).files || []).length;
-    const root = (await p.send('DOM.getDocument', {})).root.nodeId;
-    const { nodeId } = await p.send('DOM.querySelector', { nodeId: root, selector: '#fl-back input[type=file]' });
-    await p.send('DOM.setFileInputFiles', { nodeId, files: [file] });
-    for (let i = 0; i < 50 && ((await answer()).files || []).length === before; i++) {
+  for (const [n, name] of ['one.png', 'two.pdf'].entries()) {
+    // found and filled in one step: the window can be drawn again between two
+    await p.run((called) => {
+      const input = document.querySelector('#fl-back input[type=file]');
+      const files = new DataTransfer();
+      const isPicture = called.endsWith('png');
+      // a real picture: a broken one is drawn, fails and is drawn again, and moves what is beside it
+      const bytes = Uint8Array.from(
+        atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAAAABJRU5ErkJggg=='),
+        (c) => c.charCodeAt(0),
+      );
+      files.items.add(
+        new File([isPicture ? bytes : called], called, { type: isPicture ? 'image/png' : 'application/pdf' }),
+      );
+      input.files = files.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }, name);
+    const shown = (many) =>
+      document.querySelectorAll('#fl-back .fwrap').length === many &&
+      [...document.querySelectorAll('#fl-back .fwrap img')].every((image) => image.complete && image.naturalWidth);
+    assert.ok(await p.until(shown, [n + 1], 8000), name + ' is shown in the window');
+    for (let i = 0; i < 50 && ((await answer()).files || []).length <= n; i++) {
       await home.sleep(100);
     }
   }
@@ -723,7 +750,7 @@ test('my agents: a key, a variable of its own, how to set it, the lines, and rem
     seen.push(v);
     assert.match(codes[0], /^brd_/);
     assert.ok(
-      codes.some((c) => c.includes(expected.replace('%', v))),
+      codes.some((c) => c.includes(expected.replaceAll('%', v))),
       v + '\n' + codes.slice(1).join('\n'),
     );
     assert.ok(
@@ -846,4 +873,5 @@ test('restore: a teammate changes another field in that moment; both stay', asyn
   assert.deepEqual([now.title, now.note], [data.items[itemId].title, 'theirs']);
 });
 
-home.run(tests, process.argv[2], {}, () => browser && browser.close());
+const pages = Number(process.env.HOME_PAGES) || 8;
+home.run(tests, process.argv[2], { pages }, async () => browser && (await browser).close());

@@ -46,9 +46,12 @@ jobs:
       - name: Make the release
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          # the notes with pictures, without their title and with full addresses for the pictures, then the list of all changes
+          # the notes with pictures, without their title and with full addresses for the pictures and files, then the list of all changes
           pictures="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$TAG/docs/releases/images/"
-          sed -e 1d -e "s#](images/#]($pictures#g" -e "s#src=\"images/#src=\"$pictures#g" "docs/releases/${TAG#v}.md" > notes.md
+          files="https://github.com/$GITHUB_REPOSITORY/blob/$TAG/"
+          sed -e 1d -e "s#](images/#]($pictures#g" -e "s#src=\"images/#src=\"$pictures#g" \
+            -e "s#](\.\./\.\./#]($files#g" -e "s#](\.\./#](${files}docs/#g" "docs/releases/${TAG#v}.md" > notes.md
+          if grep -n '](\.\|](/\|](images' notes.md; then echo "a link that does not open on the release page"; exit 1; fi
           printf '\n## All changes\n' >> notes.md
           awk -v v="## ${TAG#v} " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md >> notes.md
           gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md

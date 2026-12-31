@@ -28,37 +28,29 @@ module.exports = (tools) => {
         return {};
       }
     });
+    // A runner's browser sometimes comes back from a reload with its storage empty, or with the last values gone back to
+    // older ones. The page writes nothing on leaving, so what stood here now is what the next load has to find: it is put
+    // back before the page's own code runs
+    const keep = had.test_mark
+      ? await p.send('Page.addScriptToEvaluateOnNewDocument', {
+          source: `(${(was) => {
+            try {
+              const mine = (key) => key === 'test_mark' || key.endsWith('_local3');
+              const lost = Object.keys(was).filter((key) => mine(key) && localStorage.getItem(key) !== was[key]);
+              const back = Object.keys(localStorage).filter((key) => mine(key) && !(key in was));
+              lost.forEach((key) => localStorage.setItem(key, was[key]));
+              back.forEach((key) => localStorage.removeItem(key));
+              if (lost.length || back.length) {
+                console.log('NOTE the browser lost storage at a reload: put back before the page ran');
+              }
+            } catch (e) {}
+          }})(${JSON.stringify(had)})`,
+        })
+      : null;
     await p.send('Page.reload');
     await loaded();
-    for (
-      let k = 0;
-      k < 3 &&
-      had.test_mark &&
-      // all of it can be gone, or only what was written last: the edits that are not saved yet
-      (await p.run(
-        (keys) => {
-          try {
-            return keys.some((key) => localStorage.getItem(key) === null);
-          } catch (e) {
-            return false;
-          }
-        },
-        Object.keys(had).filter((key) => key === 'test_mark' || key.endsWith('_local3')),
-      ));
-      k++
-    ) {
-      console.log('NOTE the browser emptied its storage at a reload: put back, loaded again');
-      await p
-        .run((had2) => {
-          window.__old = 1;
-          localStorage.clear();
-          for (const k2 in had2) {
-            localStorage.setItem(k2, had2[k2]);
-          }
-          location.reload();
-        }, had)
-        .catch(() => {});
-      await loaded();
+    if (keep) {
+      await p.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: keep.identifier });
     }
     await sleep(300);
   };

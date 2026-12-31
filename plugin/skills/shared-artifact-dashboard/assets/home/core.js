@@ -657,7 +657,7 @@ export class Board extends DurableObject {
     if (!hit) {
       throw new Refusal('invalid_argument', `there is no project "${String(symbol).slice(0, 20)}"`);
     }
-    return { ...hit[1].data, id: hit[0] };
+    return { ...hit[1].data, id: hit[0], main: ABOUT.project.id };
   }
 
   tasks({ project, ...args }) {

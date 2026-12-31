@@ -74,7 +74,7 @@ module.exports = (t, tools) => {
           ed: document.documentElement.classList.contains('ed'),
           top: mid(all('.ovr-top h1, #q, #btn-create, #tt-set, #view')),
           row: mid(all('#fbar .fdd, #flt-clear')),
-          tabs: tabs.length === 5 && new Set(tabs.map((t2) => t2.left)).size === 1,
+          tabs: tabs.length === 6 && new Set(tabs.map((t2) => t2.left)).size === 1,
           clear:
             tabs.every((t3) => t3.right <= cols.left + 1 || t3.left >= cols.right - 1) && cols.bottom <= bar.top + 1,
           bar: Math.round(innerHeight - bar.bottom),
@@ -215,6 +215,22 @@ module.exports = (t, tools) => {
     ok(
       r.versions.length >= 2 && r.projects.length >= 1,
       '236 the page of versions of a narrow screen lists every version and every project ' + JSON.stringify(r),
+    );
+  });
+  t('238', { width: 1440 }, async (p) => {
+    await p.until(cards);
+    await p.click('#tt-vers');
+    const r = await p.run(() => {
+      const shown = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility()).length;
+      return {
+        versions: shown('#lp-vers .vpage:not(.pp-menu) .rel'),
+        projects: shown('#lp-vers .pp-it'),
+        bar: shown('#relpanel .vpage'),
+      };
+    });
+    ok(
+      r.versions >= 2 && r.projects >= 1 && !r.bar,
+      '238 a wide screen has the versions and the projects in a tab of their own, and not twice ' + JSON.stringify(r),
     );
   });
   t('6', { width: 390 }, async (p) => {

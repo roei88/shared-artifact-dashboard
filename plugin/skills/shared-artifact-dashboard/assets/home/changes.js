@@ -154,7 +154,8 @@ class Plan {
   }
 
   mine(d) {
-    return (d.project || this.project.id) === this.project.id;
+    // what names no project is of the main one, also while another project is worked on
+    return (d.project || this.project.main || this.project.id) === this.project.id;
   }
 
   key(d) {

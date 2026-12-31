@@ -661,8 +661,8 @@ function releaseManager(release) {
   box.appendChild(confirmDelete);
   return { box: box, deleteButton: deleteButton, confirmDelete: confirmDelete };
 }
-/* on a narrow screen the versions have a page of their own: every version of the project, and under them every project,
-   also one that has no version yet. A wide screen keeps the bar and its menus, and hides these (see the styles) */
+/* every version of the project, and under them every project, also one that has no version yet: on the versions' page of
+   a narrow screen, and in the tab of versions of a wide one */
 function versionsPage(panel) {
   var versions = el('div', 'vb-menu vpage');
   versions.setAttribute('role', 'menu');
@@ -690,6 +690,8 @@ function drawReleasePanel() {
   var panel = $('relpanel');
   panel.textContent = '';
   closeReleaseMenu();
+  $('lp-vers').textContent = '';
+  versionsPage($('lp-vers'));
   if (newRel && !$('nr-pop')) {
     setTimeout(showNewRelease, 0);
   }

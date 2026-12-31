@@ -12,6 +12,7 @@
   display: none;
   padding-top: 8px;
 }
+#pane-tasks[data-tt='vers'] #lp-vers,
 #pane-tasks[data-tt='log'] #lp-log,
 #pane-tasks[data-tt='tools'] #lp-tools,
 #pane-tasks[data-tt='diag'] #lp-diag,

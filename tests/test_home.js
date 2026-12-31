@@ -266,6 +266,9 @@ test('an agent reads and changes a second project, by the letters of its keys or
   assert.equal((await h.call(agent, '/api/tasks?project=ABC')).json.tasks.length, 1);
   assert.equal((await h.call(agent, '/api/tasks')).json.tasks.length, 0, 'without one, the main project');
   assert.equal((await h.call(agent, '/api/tasks?project=NOPE')).status, 400);
+  // a task that names no project is of the main one, never of the one asked for
+  await h.write([{ op: 'set', path: 'items/m9', data: { num: 9, title: 'old', type: 'task', status: 'new' } }]);
+  assert.equal((await h.call(agent, '/api/tasks?project=ABC')).json.tasks.length, 1);
   const main = (await change([{ create: { title: 'here', release: '' } }])).json.keys[0];
   const mixed = await change([
     { key: main, set: { status: 'doing' } },

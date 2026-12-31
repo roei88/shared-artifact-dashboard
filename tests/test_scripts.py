@@ -136,6 +136,15 @@ class Write(unittest.TestCase):
     def test_sharing_out_work_is_not_in_this_version(self):
         self.refused("unknown", {"claim": "PRJ-1", "owner": "dana"})
 
+    def test_a_second_project_and_the_letters_it_had(self):
+        projects = {"abc": {"data": {"name": "Second", "symbol": "NEW", "aliases": ["ABC"]}}}
+        planner = board_write.Planner(self.cfg, self.items, self.log, self.rel, NOW, projects=projects)
+        plan = planner.plan({"project": "ABC", "changes": [{"create": {"title": "there", "release": ""}}]})
+        self.assertEqual((plan["symbol"], plan["ops"][0]["data"]["project"]), ("NEW", "abc"))
+        self.assertEqual(plan["ops"][1]["data"]["key"], "NEW-1")
+        with self.assertRaises(board_write.RequestError):
+            planner.plan({"project": "NOPE", "changes": [{"create": {"title": "x"}}]})
+
     def test_blocked_by(self):
         up, log = self.plan({"key": "PRJ-1", "set": {"blockedBy": ["PRJ-2", "PRJ-3", "PRJ-2"]}})["ops"]
         self.assertEqual(up["data"]["blockedBy"], ["s2", "s3"])  # ids: a number can change

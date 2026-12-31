@@ -10,10 +10,12 @@ Changed:
 
 - The symbol of a project, other than the main one, can be changed. The board keeps the old letters: a key written before still finds its task in the search and for agents, and is not given to another task.
 - Agents read and change the tasks of every project of a home, not only the main one.
-- On a narrow screen the page of versions lists every version of the project, and under them every project, also one with no version yet.
+- On a narrow screen the page of versions lists every version of the project, and under them every project, also one with no version yet. A wide screen has the same in a tab "Versions".
+- The script that writes to an Artifact board (`board_write.py`) works on every project, not only the main one: read `projects` and pass `--projects`.
 
 Fixed:
 
+- In a home, the page of people and agents inside the board was white with white text in the dark. It can be read now, and follows the light or dark of the board.
 - The script of the sender of email, which holds a secret, is written for its owner only.
 - `npm run lint` no longer reads the local folder of notes.
 - A copy with a document over 256 KiB is refused whole when it is put back into a home, like any other write of that size.

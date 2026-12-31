@@ -41,7 +41,7 @@ Which board? In a repository, `.claude/board.json` names it: `url` is the artifa
    Looking for work, or asked what is open? Read the `items` file and answer; no script is needed for that.
 2. **Ask for the change** in `request.json` (format: top of `board_write.py`, or `references/external-writers.md`).
    Asked to take a ticket ("take PRJ-5")? Set its status to `doing` and its owner with `plan`, and start only after step 5. Cannot go on until another ticket is done? Say so on the ticket: `"append": {"blockedBy": ["PRJ-2"]}`.
-3. **Plan**: `py board_write.py plan --request request.json --items <file> --log <file> --releases <file> --out plan.json`. If it says REFUSED, fix the request; do not work around it.
+3. **Plan**: `py board_write.py plan --request request.json --items <file> --log <file> --releases <file> --out plan.json`. A project other than the main one: read `projects` too and add `--projects <file>`; a key names its project, and a new task takes `"project": "XYZ"` in the request. If it says REFUSED, fix the request; do not work around it.
 4. **Write**: pass `ops` and `idempotencyKey` from `plan.json` to `db_write` exactly as they are, right away. Refused because a document changed? Someone edited meanwhile: start again from step 1.
 5. **Verify**: read `items` and `log` again and run `py board_write.py verify --plan plan.json --items <new file> --log <new file>`. Only `VERIFIED` means done.
 6. **Report** the keys and that they were verified. Do not republish the page: a publish reloads it for everyone and data does not need it.

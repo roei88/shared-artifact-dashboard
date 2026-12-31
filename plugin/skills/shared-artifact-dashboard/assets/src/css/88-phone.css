@@ -278,9 +278,20 @@
     padding: 6px;
   }
 }
-/* the page of versions: the list of versions and of projects, only where the versions have a page of their own */
+/* the page of versions: the list of versions and of projects. A narrow screen has it under the bar of the version, on the
+   versions' own page; a wide one has it in a tab beside the tasks */
 .vb-menu.vpage {
   display: none;
+}
+#lp-vers .vb-menu.vpage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: static;
+  max-width: 40rem;
+  max-height: none;
+  margin-bottom: 14px;
+  box-shadow: none;
 }
 @media (max-width: 1179px) {
   .vb-menu.vpage {
@@ -294,7 +305,8 @@
     margin-top: 10px;
     box-shadow: none;
   }
-  #pp-btn {
+  #pp-btn,
+  #tt-vers {
     display: none;
   }
 }

@@ -47,7 +47,8 @@ function taskOf(data, symbol, keys, whole) {
 
 // args: {key?, status?, owner?, text?, limit?}; items: id -> {data}
 function readTasks(args, items, project) {
-  const mine = Object.entries(items).filter(([, d]) => (d.data.project || project.id) === project.id);
+  // a task that names no project is of the main one
+  const mine = Object.entries(items).filter(([, d]) => (d.data.project || project.main || project.id) === project.id);
   const keys = Object.fromEntries(
     mine.map(([i, d]) => [i, `${project.symbol}-${Number.isInteger(d.data.num) ? d.data.num : '?'}`]),
   );

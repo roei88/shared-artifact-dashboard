@@ -70,7 +70,7 @@ setTasksTab('items');
 onClick($('tab-tasks'), function () {
   setTab('tasks');
 });
-['log', 'tools', 'diag'].forEach(function (name) {
+['vers', 'log', 'tools', 'diag'].forEach(function (name) {
   onClick($('tt-' + name), function () {
     setTasksTab(name);
     if (name === 'tools') {

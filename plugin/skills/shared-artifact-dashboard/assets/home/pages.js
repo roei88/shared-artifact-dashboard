@@ -8,7 +8,7 @@ const escapeHtml = (s) =>
 
 const T = (key, values = {}) => (TEXTS[key] || key).replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
 
-const STYLE = `:root{color-scheme:light dark;--line:#8886;--accent:#1c5b37}
+const STYLE = `:root{color-scheme:light dark;--line:#8886;--accent:#1c5b37;background:Canvas;color:CanvasText}
 body{font:17px/1.6 system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:6vh 20px}
 h1{font-size:1.35rem}h2{font-size:1.1rem;margin-block-start:2rem}h3{font-size:1rem;margin-block-start:1.5rem}
 button,input,select{font:inherit;padding:.4rem .8rem;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}

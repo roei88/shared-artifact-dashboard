@@ -170,7 +170,7 @@ fillSelect(
   button.setAttribute('aria-expanded', 'false');
   onClick(button, function (event) {
     event.stopPropagation();
-    toggleProjectMenu();
+    toggleProjectMenu(button);
   });
   picker.appendChild(button);
   pane.appendChild(picker);

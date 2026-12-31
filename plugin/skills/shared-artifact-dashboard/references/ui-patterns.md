@@ -61,6 +61,7 @@ One rounded element: `[Version 1.2 v][status chip][target date][build][3/14 done
 - Archive: saves `status:'archived'` and `prevStatus`, switches to another version. Opening an archived version shows the same button highlighted as "restore", which puts `prevStatus` back. Without an "Archived" section in the menu an archived version is unreachable.
 - Trash: opens the manage panel and the existing delete confirmation (move tasks to "No version" or delete them too). Hover turns it red.
 - Exports and backups must include archived versions.
+- Below 1180px the capsule is not used. The page of versions is, from the top: the row of the project (opens the menu of projects), the list of versions, "No version", "+ New version", "Archived (n)". The chosen version is not a row: its card stands in its place, with the whole name as a heading, the progress, and Manage, Archive and Delete in words. Each version is on the page once; the name of the board is not.
 
 ## 6. Menus that survive the host
 
@@ -81,6 +82,7 @@ function renderReleasePanel(){var reopen=!!$('vb-menu');drawReleasePanel();
 - A button in the top line: `[icon] Project PRJ v`, same format as the dropdowns; the label word hides below 1440px.
 - Menu: each project with icon, name, symbol and task count; "+ New project"; "Edit project".
 - Form (modal dialog, Escape and backdrop close): name (used in the title), symbol (2-5 latin letters/digits, starts with a letter, forced to upper case, unique; that of the main project comes from the config, another one can be changed after a confirmation, and the old letters stay in `aliases` so that keys written before still find their task), optional image (resized to 96px), live preview of the generated icon.
+- On a narrow screen the button of the top line is not shown: the row of the page of versions opens the same menu, as wide as the page, at most 70% of its height, a name on up to two lines.
 
 ## 7b. Expanded card: actions and closing
 

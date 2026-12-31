@@ -15,28 +15,57 @@ function renderProjectButton() {
   button.title = T('project.pick_tip', { name: project.name, symbol: project.symbol });
   button.setAttribute('aria-label', T('project.pick_label', { name: project.name, symbol: project.symbol }));
 }
+/* two buttons open the menu: that of the top line, and on a narrow screen the row of the page of versions. Kept by id:
+   the page draws the row anew */
+var menuOpenerId = 'pp-btn';
 function closeProjectMenu() {
   var menu = $('pp-menu');
   if (menu) {
     menu.remove();
   }
-  var button = $('pp-btn');
+  var button = $(menuOpenerId);
   if (button) {
     button.setAttribute('aria-expanded', 'false');
   }
 }
 function placeProjectMenu() {
   var menu = $('pp-menu');
-  var button = $('pp-btn');
+  var button = $(menuOpenerId);
   if (!menu || !button) {
     return;
   }
   var rect = button.getBoundingClientRect();
   menu.style.top = Math.round(rect.bottom + 4) + 'px';
+  if (narrowScreen.matches) {
+    // as wide as the page, and scrolls inside
+    menu.style.insetInline = '8px';
+    menu.style.maxHeight = Math.round(Math.min(innerHeight * 0.7, innerHeight - rect.bottom - 12)) + 'px';
+    return;
+  }
+  menu.style.maxHeight = '';
   menu.style.insetInline =
     'auto ' + Math.max(8, Math.min(Math.round(distanceFromSide(rect, 1)), innerWidth - menu.offsetWidth - 8)) + 'px';
 }
-/* an entry for each project, then new and edit: the menu of the button, and the page of versions of a narrow screen */
+/* the row of the project on the page of versions of a narrow screen */
+function projectRow() {
+  var project = currentProject();
+  var row = el('button', 'pp-row');
+  row.type = 'button';
+  row.id = 'pp-row';
+  var image = document.createElement('img');
+  image.src = iconOf(project);
+  image.alt = '';
+  row.append(image, el('span', 'pp-name', project.name), el('b', 'pp-sym', project.symbol), el('span', 'pp-arrow', '▾'));
+  row.setAttribute('aria-haspopup', 'menu');
+  row.setAttribute('aria-expanded', $('pp-menu') && menuOpenerId === 'pp-row' ? 'true' : 'false');
+  row.setAttribute('aria-label', T('project.pick_label', { name: project.name, symbol: project.symbol }));
+  onClick(row, function (event) {
+    event.stopPropagation();
+    toggleProjectMenu(row);
+  });
+  return row;
+}
+/* an entry for each project, then new and edit: the menu of either button */
 function fillProjects(menu) {
   listProjects().forEach(function (project) {
     var entry = el('button', 'rel pp-it' + (project.id === currentProjectId ? ' on' : ''));
@@ -63,6 +92,10 @@ function fillProjects(menu) {
     onClick(entry, function () {
       closeProjectMenu();
       switchProject(project.id);
+      var opener = $(menuOpenerId);
+      if (opener) {
+        opener.focus();
+      }
     });
     menu.appendChild(entry);
   });
@@ -81,12 +114,13 @@ function fillProjects(menu) {
   });
   menu.appendChild(editButton);
 }
-function toggleProjectMenu() {
+function toggleProjectMenu(opener) {
   if ($('pp-menu')) {
     closeProjectMenu();
     return;
   }
   closeReleaseMenu();
+  menuOpenerId = opener.id;
   var menu = el('div', 'vb-menu pp-menu');
   menu.id = 'pp-menu';
   menu.setAttribute('role', 'menu');
@@ -94,7 +128,7 @@ function toggleProjectMenu() {
   fillProjects(menu);
   document.body.appendChild(menu);
   placeProjectMenu();
-  $('pp-btn').setAttribute('aria-expanded', 'true');
+  opener.setAttribute('aria-expanded', 'true');
   var first = menu.querySelector('.rel.on') || menu.firstChild;
   if (first) {
     first.focus();
@@ -102,7 +136,7 @@ function toggleProjectMenu() {
 }
 document.addEventListener('click', function (event) {
   var menu = $('pp-menu');
-  if (menu && !menu.contains(event.target) && !(event.target.closest && event.target.closest('#pp-btn'))) {
+  if (menu && !menu.contains(event.target) && !(event.target.closest && event.target.closest('#pp-btn, #pp-row'))) {
     closeProjectMenu();
   }
 });
@@ -113,7 +147,7 @@ document.addEventListener('keydown', function (event) {
   }
   if (event.key === 'Escape') {
     closeProjectMenu();
-    var button = $('pp-btn');
+    var button = $(menuOpenerId);
     if (button) {
       button.focus();
     }
@@ -434,7 +468,8 @@ function openProjectForm(project) {
   form.appendChild(row);
   function close() {
     back.remove();
-    var opener = $('pp-btn');
+    // the button that is shown at this width
+    var opener = $(narrowScreen.matches ? 'pp-row' : 'pp-btn');
     if (opener) {
       opener.focus();
     }

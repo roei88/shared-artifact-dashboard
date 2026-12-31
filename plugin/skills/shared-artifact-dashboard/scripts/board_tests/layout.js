@@ -207,14 +207,18 @@ module.exports = (t, tools) => {
     });
   }
   t('236', { width: 390 }, async (p) => {
-    await p.until(() => document.querySelectorAll('.vpage .rel').length);
-    const r = await p.run(() => {
-      const names = (sel) => [...document.querySelectorAll(sel)].map((e) => e.querySelector('b')?.textContent);
-      return { versions: names('#relpanel .vpage:not(.pp-menu) .rel'), projects: names('#relpanel .vpage .pp-it') };
-    });
+    await p.until(() => !!document.querySelector('#relpanel .vpage .rel'));
+    await p.click('#tab-side');
+    const listed = await p.run(() => document.querySelectorAll('#relpanel .pp-it').length);
+    await p.click('#pp-row');
+    const r = await p.run(() => ({
+      versions: document.querySelectorAll('#relpanel .vpage .rel:not(.add), #relpanel .vcard').length,
+      projects: document.querySelectorAll('#pp-menu .pp-it').length,
+    }));
     ok(
-      r.versions.length >= 2 && r.projects.length >= 1,
-      '236 the page of versions of a narrow screen lists every version and every project ' + JSON.stringify(r),
+      !listed && r.versions >= 2 && r.projects >= 1,
+      '236 the page of versions of a narrow screen lists every version, and the projects are in the menu of its row ' +
+        JSON.stringify({ listed, ...r }),
     );
   });
   t('240', { width: 390 }, async (p) => {
@@ -241,16 +245,145 @@ module.exports = (t, tools) => {
     const r = await p.run(() => {
       const shown = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility()).length;
       return {
-        versions: shown('#lp-vers .vpage:not(.pp-menu) .rel'),
-        projects: shown('#lp-vers .pp-it'),
+        versions: shown('#lp-vers .vpage .rel'),
+        projects: shown('#lp-vers .pp-it, #relpanel .pp-row'),
         bar: shown('#relpanel .vpage'),
         selected: document.querySelector('#tt-vers').getAttribute('aria-selected'),
       };
     });
     ok(
-      r.versions >= 2 && r.projects >= 1 && !r.bar && r.selected === 'true',
-      '238 a wide screen has the versions and the projects in a tab of their own, and not twice ' + JSON.stringify(r),
+      r.versions >= 2 && !r.projects && !r.bar && r.selected === 'true',
+      '238 a wide screen has the versions in a tab of their own, and the projects in the top line only ' +
+        JSON.stringify(r),
     );
+  });
+  // the page of versions of a narrow screen
+  const long = 'A release with a very long name that does not fit in one line of a phone';
+  const manyProjects = Object.fromEntries(
+    Array.from({ length: 11 }, (_, i) => [
+      'p' + i,
+      { name: 'Project number ' + i + ' with a name of sixty characters, to the letter' , symbol: 'PR' + i },
+    ]),
+  );
+  const crowded = {
+    ...data,
+    projects: manyProjects,
+    releases: {
+      ...data.releases,
+      long: { name: long, status: 'planned', order: 3 },
+      old: { name: '0.1', status: 'archived', order: 0, prevStatus: 'released' },
+    },
+  };
+  const onPage = async (p) => {
+    await p.until(() => !!document.querySelector('#relpanel .vpage .rel'));
+    await p.click('#tab-side');
+  };
+  for (const width of [390, 320]) {
+    t('246', { width, data: crowded }, async (p) => {
+      await onPage(p);
+      const r = await p.run(() => {
+        const row = document.getElementById('pp-row');
+        const list = document.querySelector('#relpanel .vpage');
+        const names = [...list.querySelectorAll('.rel > b, .vcard .vb-name')].map((e) => e.textContent);
+        return {
+          above: !!row && row.getBoundingClientRect().bottom <= list.getBoundingClientRect().top,
+          twice: names.length - new Set(names).size,
+          picks: document.querySelectorAll('.vb-pick').length,
+          over: document.documentElement.scrollWidth > innerWidth,
+          title: document.querySelector('.side .brandblk h1').checkVisibility(),
+        };
+      });
+      ok(
+        r.above && !r.twice && !r.picks && !r.over && !r.title,
+        '246 at ' + width + ': the project row, then each version once ' + JSON.stringify(r),
+      );
+    });
+    t('247', { width, data: crowded }, async (p) => {
+      await onPage(p);
+      await p.click('#pp-row');
+      const m = await p.run(() => {
+        const menu = document.getElementById('pp-menu');
+        const box = menu.getBoundingClientRect();
+        const sym = document.querySelector('#pp-row .pp-sym');
+        return {
+          scrolls: menu.scrollHeight > menu.clientHeight && box.height <= innerHeight * 0.71,
+          wide: box.width > innerWidth - 32 && box.right <= innerWidth,
+          sym: sym.scrollWidth <= sym.clientWidth,
+        };
+      });
+      await p.click('#pp-menu .pp-it', 2);
+      await sleep(300);
+      const r = await p.run(() => ({
+        focus: document.activeElement.id,
+        shown: document.querySelector('#pp-row .pp-name').textContent,
+        open: !!document.getElementById('pp-menu'),
+      }));
+      ok(
+        m.scrolls && m.wide && m.sym && r.focus === 'pp-row' && r.shown.startsWith('Project number') && !r.open,
+        '247 at ' + width + ': the menu of projects scrolls inside, and gives the focus back ' + JSON.stringify({ m, r }),
+      );
+    });
+    t('248', { width, data: crowded }, async (p) => {
+      await onPage(p);
+      const rowOf = (name) =>
+        p.run((n) => [...document.querySelectorAll('#relpanel .vpage .rel')].findIndex((e) => e.textContent.includes(n)), name);
+      const cut = await p.run((n) => {
+        const b = [...document.querySelectorAll('#relpanel .vpage .rel > b')].find((e) => e.textContent === n);
+        return b.scrollWidth > b.clientWidth;
+      }, long);
+      await p.click('#relpanel .vpage .rel', await rowOf(long));
+      await sleep(300);
+      const r = await p.run(() => {
+        const h = document.querySelector('#relpanel .vcard .vb-name');
+        return {
+          head: h.tagName,
+          whole: h.scrollWidth <= h.clientWidth && h.textContent,
+          focus: document.activeElement.classList.contains('vcard'),
+          over: document.documentElement.scrollWidth > innerWidth,
+        };
+      });
+      ok(
+        cut && r.head === 'H3' && r.whole.includes(long) && r.focus && !r.over,
+        '248 at ' + width + ': a long name is cut in a row and whole in the card ' + JSON.stringify({ cut, ...r }),
+      );
+    });
+  }
+  t('249', { width: 390, data: crowded }, async (p) => {
+    await onPage(p);
+    await p.click('#relpanel .vcard .mgr-btn');
+    const managed = await p.until(() => !!document.querySelector('#relpanel details.mgr[open] #r-date'));
+    await p.click('#relpanel details.mgr .mgr-x');
+    await p.click('#relpanel .vcard .vb-arc');
+    await p.click('.cf-dlg .danger.solid');
+    await p.until(() => Object.values(window.__m.store.releases).some((x) => x.d.name === '1.0' && x.d.status === 'archived'));
+    await sleep(500);
+    const closed = await p.run(() => document.querySelector('#relpanel .vb-arch-toggle').getAttribute('aria-expanded'));
+    if (closed === 'false') {
+      await p.click('#relpanel .vb-arch-toggle');
+    }
+    await p.click('#relpanel .vpage .restore');
+    const back = await p.until(() => Object.values(window.__m.store.releases).filter((x) => x.d.status === 'archived').length === 1);
+    await sleep(500);
+    await p.click('#relpanel .vcard .vb-del');
+    const asked = await p.until(() => !!document.querySelector('#relpanel details.mgr[open] .confirm:not([hidden])'));
+    await p.click('#relpanel details.mgr .mgr-x');
+    await p.click('#relpanel .vpage .rel.add');
+    const made = await p.until(() => !!document.getElementById('nr-name'));
+    ok(
+      managed && back && asked && made,
+      '249 manage, archive, bring back, delete and a new version from the page ' + JSON.stringify({ managed, back, asked, made }),
+    );
+  });
+  t('250', { width: 390 }, async (p) => {
+    await onPage(p);
+    await p.run(() => (window.__m.failWrites = true));
+    await p.click('#relpanel .vcard .vb-arc');
+    await p.click('.cf-dlg .danger.solid');
+    const said = await p.until(() => {
+      const toast = document.getElementById('toast');
+      return toast && toast.checkVisibility() && !toast.hidden && toast.textContent;
+    }, [], 10000);
+    ok(!!said, '250 a failed save is still announced on this page ' + JSON.stringify(said));
   });
   t('6', { width: 390 }, async (p) => {
     await sleep(500);

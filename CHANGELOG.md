@@ -13,7 +13,7 @@ Changed:
 - In a home, the page that asks for an invite link says that signing in is kept in one browser.
 - The symbol of a project, other than the main one, can be changed. The board keeps the old letters: a key written before still finds its task in the search and for agents, and is not given to another task. No project can take the letters that another has or had, also not through a copy that is put back into a home, and a backup that brings an earlier symbol back keeps the later one.
 - Agents read and change the tasks of every project of a home, not only the main one.
-- On a narrow screen the page of versions lists every version of the project, and under them every project, also one with no version yet. A wide screen has the same in a tab "Versions".
+- On a narrow screen the page of versions starts with a row of the project, which opens the list of projects, then every version once. The chosen version is a card with its progress and Manage, Archive and Delete; "+ New release" and the archived versions are under the list. The name of the board is not shown there. A wide screen has the list of versions in a tab "Versions".
 - The script that writes to an Artifact board (`board_write.py`) works on every project, not only the main one: read `projects` and pass `--projects`.
 - The live demo opens in the dark green look, and the pictures of the README and of the release pages are taken in it, each page from the code of its own version (0.1.0 had no green look, and one picture shows the editor look). A board of your own keeps the look its config names.
 

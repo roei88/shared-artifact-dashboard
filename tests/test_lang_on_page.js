@@ -147,6 +147,66 @@ async function turned() {
   );
 }
 
+// a wide screen and a phone: nothing scrolls sideways, and no button of the toolbar or of the tabs is cut
+async function fits(b, lang) {
+  for (const width of [1280, 390]) {
+    const p = await b.open({ width, height: 800 });
+    await p.until(() => document.querySelectorAll('#items .card.item').length);
+    const r = await p.run(() => ({
+      over: document.documentElement.scrollWidth - window.innerWidth,
+      cut: [...document.querySelectorAll('#btn-create, #tt-items, #tt-set, #tt-log, #lang-btn, .tabs button')]
+        .filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1)
+        .map((e) => e.id || e.textContent.trim()),
+    }));
+    ok(r.over <= 0 && !r.cut.length, `${lang}: fits at ${width} (over ${r.over}, cut ${r.cut.join()})`);
+    await p.close();
+  }
+}
+// with the settings, a task and the form open, nothing on the page reads as an English text of the board
+async function noEnglish(b, lang, t, config) {
+  const en = read(f('assets/lang/en.json'));
+  const own = new Set(Object.values(t));
+  const given = fs.readFileSync(config, 'utf8') + JSON.stringify(data);
+  const english = Object.entries(en)
+    .filter(([k, v]) => t[k] !== v && !own.has(v) && /[a-z]{3}/i.test(v) && !given.includes(v))
+    .map(([, v]) => v);
+  const p = await b.open({});
+  await p.until(() => document.querySelectorAll('#items .card.item').length);
+  const seen = [];
+  const look = async () => {
+    seen.push(
+      ...(await p.run(() => {
+        const out = [];
+        document.querySelectorAll('body *:not(script):not(style)').forEach((e) => {
+          if (!e.getClientRects().length) {
+            return;
+          }
+          for (const n of e.childNodes) {
+            if (n.nodeType === 3 && n.data.trim()) {
+              out.push(n.data.trim());
+            }
+          }
+          for (const a of ['title', 'aria-label', 'placeholder']) {
+            if (e.getAttribute(a)) {
+              out.push(e.getAttribute(a).trim());
+            }
+          }
+        });
+        return out;
+      })),
+    );
+  };
+  for (const id of ['#items [data-id="s1"] .fl-open', '#btn-create', '#tt-set']) {
+    await p.click(id);
+    await sleep(300);
+    await look();
+    await p.key('Escape', 27);
+    await sleep(200);
+  }
+  const left = [...new Set(seen.filter((s) => english.includes(s)))];
+  ok(seen.length > 100 && !left.length, `${lang}: no English on the page (${seen.length} seen) ${left.join(' | ')}`);
+  await p.close();
+}
 async function check(lang) {
   const t = read(f(`assets/lang/${lang}.json`));
   const direction = (languages[lang] || { dir: 'ltr' }).dir;
@@ -303,6 +363,11 @@ async function check(lang) {
           .replace('{new}', t['common.yes']),
       `${lang}: archiving, in the script's log: ${archived}`,
     );
+    await p.close();
+    await fits(b, lang);
+    if (lang !== 'en') {
+      await noEnglish(b, lang, t, config);
+    }
   } finally {
     await b.close();
   }

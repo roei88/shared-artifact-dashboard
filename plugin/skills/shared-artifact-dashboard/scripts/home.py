@@ -269,12 +269,14 @@ def run(a):
 # ---- Cloudflare ----
 
 
-def npx(args, cwd=None, show=False):
+def npx(args, cwd=None, show=False, account=None):
     """-> (exit code, everything that was printed). The one place npx is run"""
     exe = shutil.which("npx")
     if not exe:
         raise Stop("Node.js with npx is needed for this")
     env = {**os.environ, "WRANGLER_SEND_METRICS": "false"}
+    if account:
+        env["CLOUDFLARE_ACCOUNT_ID"] = account
     command = [exe, "--yes", WRANGLER, *args]
     if show:  # signing in talks with the person
         return subprocess.run(command, cwd=cwd, env=env).returncode, ""
@@ -306,6 +308,8 @@ def deploy(a):
     out = state_dir("build", a.name, "x")[:-2]
     build_home.build_home(cfg, out)
     config = build_home.wrangler(cfg, a.name)
+    if state and state.get("account"):
+        config["account_id"] = state["account"]
     if a.domain:
         config["routes"] = [{"pattern": a.domain, "custom_domain": True}]
     with open(os.path.join(out, "wrangler.jsonc"), "w", encoding="utf-8") as f:
@@ -369,7 +373,15 @@ def claimed(a):
     out = state_dir("build", a.name, "x")[:-2]
     if npx(["login"], out, show=True)[0]:
         raise Stop("signing in did not finish")
-    found = npx(["deployments", "list", "--name", a.name], out)[0] == 0
+    # a claimed home can be an account of its own beside the one the person had: without a name wrangler looks in one only
+    accounts = re.findall(r"\b[0-9a-f]{32}\b", npx(["whoami"], out)[1]) or [None]
+    found = False
+    for account in accounts:
+        if npx(["deployments", "list", "--name", a.name], out, account=account)[0] == 0:
+            found = True
+            if account:
+                state["account"] = account
+            break
     try:
         same = api(state, "/api/home")["board"] == state["board"]
     except Stop:
@@ -510,7 +522,7 @@ def owner_link(a):
     save(a.name, state)
     if state["kind"] == "cloudflare":
         out = state_dir("build", a.name, "x")[:-2]
-        status, text = npx(["deploy", "--var", f"SETUP:{hashed}"], out)
+        status, text = npx(["deploy", "--var", f"SETUP:{hashed}"], out, account=state.get("account"))
         if status:
             raise Stop("wrangler did not deploy:\n" + hidden(text))
         set_up(a.name, state, tries=10)

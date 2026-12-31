@@ -172,19 +172,23 @@ class Fake:
     ADDRESS = "https://board-board.example.workers.dev"
     CLAIM = "https://dash.cloudflare.com/claim-preview?claimToken=SECRET-TOKEN"
 
-    def __init__(self, signed_in=True, claim=True, limit=False, listed=True):
+    def __init__(self, signed_in=True, claim=True, limit=False, listed=True, accounts=()):
+        self.accounts = accounts
         self.signed_in, self.claim, self.limit, self.listed = signed_in, claim, limit, listed
         self.args, self.setup_hash, self.codes = [], None, []
 
-    def npx(self, args, cwd=None, show=False):
+    def npx(self, args, cwd=None, show=False, account=None):
         self.args.append(args)
+        if args[0] == "whoami" and self.signed_in and self.accounts:
+            return 0, "you are logged in\n" + "\n".join(f"| Name | {a} |" for a in self.accounts)
         if args[0] == "whoami":
             return 0, "you are logged in" if self.signed_in else "You are not authenticated. Please run wrangler login."
         if args[0] == "login":
             self.signed_in = True
             return 0, ""
         if args[0] == "deployments":
-            return (0 if self.listed else 1), ""
+            here = not self.accounts or account == self.accounts[-1]  # without a name wrangler looks in the first
+            return (0 if self.listed and here else 1), ""
         self.setup_hash = args[args.index("--var") + 1].split(":", 1)[1]
         if self.limit:
             return 1, "Error: temporary account limit reached, too many requests"
@@ -258,6 +262,16 @@ class Cloudflare(Base):
         self.assertFalse(home.load("team")["temporary"])
         self.assertIsNone(home.load("team", "claim", must=False))
         self.secrets_stay(fake, out, said, done)
+
+    def test_a_claim_into_a_second_account(self):
+        # a claimed home comes as an account of its own, beside the one the person already had
+        fake = self.use(Fake(signed_in=False, accounts=["a" * 32, "b" * 32]))
+        self.deploy("--accept-terms")
+        self.assertIn("is yours", self.ok("claimed", "--name", "team"))
+        self.assertEqual(home.load("team")["account"], "b" * 32)
+        self.deploy()
+        with open(self.path(".shared-board", "build", "team", "wrangler.jsonc"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["account_id"], "b" * 32)
 
     def test_a_claim_that_came_too_late(self):
         self.use(Fake(signed_in=False, listed=False))

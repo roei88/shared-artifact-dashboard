@@ -43,7 +43,11 @@ function build(folder, page, name = 'board.config.example.json') {
     fs.writeFileSync(file, page);
     args.push('--page', file);
   }
-  execFileSync(PYTHON, args, { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, PYTHONUTF8: '1' } });
+  execFileSync(PYTHON, args, {
+    stdio: ['ignore', 'ignore', 'inherit'],
+    timeout: 60000,
+    env: { ...process.env, PYTHONUTF8: '1' },
+  });
 }
 
 class Home {
@@ -278,6 +282,9 @@ async function run(tests, only, options = {}, end = () => {}) {
     ran++;
     let h;
     let timer;
+    if (process.env.CI) {
+      console.log('.... ' + name); // a run that hangs says where
+    }
     let at = 'start';
     const attempt = async () => {
       h = new Home({ ...options, ...own });

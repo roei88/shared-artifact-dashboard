@@ -770,12 +770,14 @@ async function control() {
 (async () => {
   const langs = [...whole, 'xx'];
   const part = (name, fn) => fn(name).catch((e) => ok(false, name + ': ' + e.message.slice(0, 500)));
-  await Promise.all([
-    part('turned', turned),
-    part('control', control),
-    part('files', files),
-    ...langs.map((l) => part(l, check)),
-  ]); // each has its own browser and its own files
+  // four browsers at a time: a small computer does not start fourteen at once
+  const jobs = [['turned', turned], ['control', control], ['files', files], ...langs.map((l) => [l, check])];
+  const next = async () => {
+    while (jobs.length) {
+      await part(...jobs.shift()); // each has its own browser and its own files
+    }
+  };
+  await Promise.all([next(), next(), next(), next()]);
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(fails ? 'FAILED ' + fails : 'ALL PASSED: ' + langs.join(', '));
   process.exit(fails ? 1 : 0);

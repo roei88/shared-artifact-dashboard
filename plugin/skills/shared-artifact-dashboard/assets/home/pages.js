@@ -64,7 +64,8 @@ function consentPage(name, back, fields) {
     paragraph(T('home.consent_text', { name: name, host: web ? back.host : back.protocol })) +
       `<form method="post" action="/oauth/authorize">${hidden.join('')}
 <button class="main">${escapeHtml(T('home.consent_button'))}</button></form>`,
-    { sendsTo: ' ' + (web ? back.origin : back.protocol) },
+    // a policy takes no IPv6 address, so for [::1], as for an app of its own, the scheme is named
+    { sendsTo: ' ' + (web && !back.hostname.startsWith('[') ? back.origin : back.protocol) },
   );
 }
 

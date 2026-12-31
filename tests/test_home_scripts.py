@@ -156,6 +156,12 @@ class Computer(Base):
         with open(self.path("copy", "files", fid), "rb") as f:
             self.assertEqual(f.read(), b"attached")
 
+        self.start("three")
+        release = [{"op": "set", "path": "releases/r1", "data": {"name": "1.0"}}]
+        home.api(home.load("three"), "/api/write", "POST", {"ops": release})
+        _, stopped = self.cli("import", "--name", "three", "--from", src)
+        self.assertIn("--replace", stopped, "a version without tasks is not wiped unasked")
+
         self.start("two")
         out = self.ok("import", "--name", "two", "--from", self.path("copy"))
         self.assertIn("5 of 5 documents are the same", out)
@@ -265,13 +271,32 @@ class Cloudflare(Base):
 
     def test_a_claim_into_a_second_account(self):
         # a claimed home comes as an account of its own, beside the one the person already had
-        fake = self.use(Fake(signed_in=False, accounts=["a" * 32, "b" * 32]))
+        self.use(Fake(signed_in=False, accounts=["a" * 32, "b" * 32]))
         self.deploy("--accept-terms")
         self.assertIn("is yours", self.ok("claimed", "--name", "team"))
         self.assertEqual(home.load("team")["account"], "b" * 32)
         self.deploy()
         with open(self.path(".shared-board", "build", "team", "wrangler.jsonc"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["account_id"], "b" * 32)
+
+    def test_a_name_belongs_to_one_kind_of_home(self):
+        self.use(Fake())
+        self.deploy()
+        _, stopped = self.cli("container", "--config", CONFIG, "--name", "team", "--out", self.path("c"), "--railway")
+        self.assertIn("another kind", stopped)
+        home.save("desk", {"kind": "computer", "address": "http://127.0.0.1:1", "key": "brd_x"})
+        _, stopped = self.cli("deploy", "--config", CONFIG, "--name", "desk")
+        self.assertIn("another kind", stopped)
+        self.assertEqual(home.load("desk")["key"], "brd_x")
+
+    def test_a_home_claimed_in_time_is_not_given_up_later(self):
+        self.use(Fake(signed_in=False))
+        self.deploy("--accept-terms")
+        claim = home.load("team", "claim")
+        home.save("team", {**claim, "at": claim["at"] - home.CLAIM_S - 1}, "claim")
+        _, stopped = self.deploy("--accept-terms")
+        self.assertIn("home.py claimed", stopped)
+        self.assertEqual(home.load("team")["key"], "brd_the-owner-key")
 
     def test_a_claim_that_came_too_late(self):
         self.use(Fake(signed_in=False, listed=False))

@@ -114,13 +114,28 @@ def language_files(cfg, template):
     }
 
 
-def write_language_files(cfg, template, folder):
-    """<folder>/lang/<code>.js beside the page"""
+def write_language_files(cfg, template, folder, page=None):
+    """<folder>/lang/<code>.js beside the page. Another board's are not written over"""
     files = language_files(cfg, template)
+    mark = os.path.join(folder, "lang", ".page")
+    if page and os.path.isfile(mark):
+        with open(mark, encoding="utf-8") as f:
+            other = f.read()
+        for code, content in files.items():
+            there = os.path.join(folder, "lang", code + ".js")
+            if other != page and os.path.isfile(there):
+                with open(there, encoding="utf-8", newline="") as f:
+                    if f.read() != content:
+                        raise SystemExit(
+                            f"{folder}/lang holds the languages of {other}; build {page} into its own folder"
+                        )
     for code, content in files.items():
         os.makedirs(os.path.join(folder, "lang"), exist_ok=True)
         with open(os.path.join(folder, "lang", code + ".js"), "w", encoding="utf-8", newline="") as f:
             f.write(content)
+    if page and files:
+        with open(mark, "w", encoding="utf-8") as f:
+            f.write(page)
     return files
 
 
@@ -240,7 +255,9 @@ if __name__ == "__main__":
     with open(a.out, "w", encoding="utf-8", newline="") as f:
         f.write(page)
     print("built", a.out, len(page.encode()), "bytes")
-    files = write_language_files(cfg, read_source(cfg), os.path.dirname(os.path.abspath(a.out)))
+    files = write_language_files(
+        cfg, read_source(cfg), os.path.dirname(os.path.abspath(a.out)), os.path.basename(a.out)
+    )
     for code, content in files.items():
         print(f"built lang/{code}.js {len(content.encode())} bytes")
     for note in notes(cfg, read_source(cfg)):

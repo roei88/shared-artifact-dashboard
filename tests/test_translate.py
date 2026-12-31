@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -130,6 +131,30 @@ class Board(unittest.TestCase):
     def keep(english):
         """every {name} and piece of code of the English, so that the made-up translation keeps them"""
         return [m.group() for m in texts.VAR.finditer(english)]
+
+
+class SharedFolder(unittest.TestCase):
+    def test_one_boards_language_files_are_not_written_over_another_s(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build = os.path.join(SKILL, "scripts", "build_board.py")
+            example = os.path.join(SKILL, "assets", "board.config.example.json")
+            os.makedirs(os.path.join(tmp, "own"))
+            with open(os.path.join(tmp, "own", "fr.json"), "w", encoding="utf-8") as f:
+                json.dump({"settings.lang": "Parler"}, f)
+            with open(example, encoding="utf-8") as f:
+                other = {**json.load(f), "texts": os.path.join(tmp, "own")}
+            with open(os.path.join(tmp, "b.json"), "w", encoding="utf-8") as f:
+                json.dump(other, f)
+
+            def run(config, page):
+                args = [sys.executable, build, config, os.path.join(tmp, page)]
+                return subprocess.run(args, capture_output=True, text=True, env={**os.environ, "PYTHONUTF8": "1"})
+
+            self.assertEqual(run(example, "a.html").returncode, 0)
+            stopped = run(os.path.join(tmp, "b.json"), "b.html")
+            self.assertNotEqual(stopped.returncode, 0)
+            self.assertIn("its own folder", stopped.stderr)
+            self.assertEqual(run(os.path.join(tmp, "b.json"), "a.html").returncode, 0, "the same page may change")
 
 
 if __name__ == "__main__":

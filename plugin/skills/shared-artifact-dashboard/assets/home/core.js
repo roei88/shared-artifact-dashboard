@@ -656,7 +656,7 @@ export class Board extends DurableObject {
     this.sql.exec('insert or replace into about values(?,?)', 'setup', hash);
     let owner = this.get("select id from people where role='owner' and kind='person' and not left order by rowid");
     if (!owner) {
-      const short = String(key || 'owner').slice(0, 20);
+      const short = KEY.test(key) ? key : String(key || 'owner').slice(0, 20);
       owner = { id: this.addPerson({ name: cleanName(name), key: short, role: 'owner', kind: 'person' }) };
     }
     return { id: owner.id, key: await this.newKey(owner.id) };
@@ -871,10 +871,13 @@ export class Board extends DurableObject {
         throw new Refusal('conflict', 'the board has documents; send "replace": true to put the copy in their place');
       }
       let seq = this.top();
-      this.sql.exec('delete from docs');
+      // what a copy does not carry stays: each person's own documents and the stored backups
+      this.sql.exec(
+        "delete from docs where path not like 'data/users/%' and path not like 'backups/%' and path not like 'backup_parts/%'",
+      );
       for (const d of docs) {
         this.sql.exec(
-          'insert into docs values(?,?,?,?,?,?,?)',
+          'insert or replace into docs values(?,?,?,?,?,?,?)',
           d.path,
           colOf(d.path),
           JSON.stringify(d.data),

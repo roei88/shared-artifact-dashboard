@@ -278,6 +278,50 @@ test('nothing from another site', async (h) => {
   assert.equal((await h.write([], h.owner)).status, 200);
 });
 
+test("putting a copy back keeps other people's own documents and the stored backups", async (h) => {
+  await h.write(items);
+  const editor = await h.person('Omer', 'editor');
+  const me = (await h.call(editor, '/api/home')).json.me.id;
+  const own = 'data/users/' + me + '/prefs';
+  const kept = await h.write([{ op: 'set', path: own, data: { view: 'list' } }], editor);
+  assert.equal(kept.status, 200, kept.text);
+  const stored = await h.write([{ op: 'set', path: 'backups/b1', data: { at: '2026-01-01' } }]);
+  assert.equal(stored.status, 200, stored.text);
+  assert.ok(
+    (await h.call(h.owner, '/api/copy')).json.docs.some((d) => d.path === 'backups/b1'),
+    'stored before',
+  );
+  const copy = (await h.call(h.owner, '/api/copy')).json;
+  const docs = copy.docs.filter((d) => !d.path.startsWith('data/users/') && !d.path.startsWith('backups/'));
+  assert.equal((await h.call(h.owner, '/api/copy', 'POST', { docs, replace: true })).status, 200);
+  assert.ok(
+    (await h.docs(editor)).docs.some((d) => d.path === own),
+    'the own document is still there',
+  );
+  assert.ok(
+    (await h.call(h.owner, '/api/copy')).json.docs.some((d) => d.path === 'backups/b1'),
+    'the stored backup is still there',
+  );
+});
+
+test('consent: for an [::1] address the policy names the scheme, which a browser accepts', async (h) => {
+  const back = 'http://[::1]:5555/callback';
+  const client = (await register(h, { redirect_uris: [back] })).json.client_id;
+  const page = await authorize(h, h.owner, asking(client, { redirect_uri: back }));
+  assert.match(page.headers.get('content-security-policy'), /form-action 'self' http:(;|$)/);
+});
+
+test(
+  'an owner keeps a short name of up to 31 letters',
+  async (h) => {
+    const key = 'alexandra_from_the_office';
+    const made = await h.call('', '/api/setup', 'POST', { code: h.code, name: 'Alexandra', key });
+    const owner = (await h.call(made.json.key, '/api/people')).json.find((p) => p.role === 'owner');
+    assert.equal(owner.key, key);
+  },
+  { bare: true },
+);
+
 test('a full copy without keys, and going back to it', async (h) => {
   await h.write(items);
   await h.upload(h.owner, 'hello', 'text/plain');

@@ -143,6 +143,14 @@ def new_code():
     return code, hashlib.sha256(code.encode()).hexdigest()
 
 
+def of_kind(name, kind, cfg):
+    """the state of this name, or a new one. One name is one kind of home: its key and address are not another's"""
+    state = load(name, must=False) or {"kind": kind, **people_of(cfg)}
+    if state["kind"] != kind:
+        raise Stop(f'"{name}" is the name of another kind of home on this computer; choose another --name')
+    return state
+
+
 def set_up(name, state, tries=1):
     """the one-time code becomes the owner's key"""
     owner = state["owner"]
@@ -234,7 +242,7 @@ def run(a):
     build_home.build_home(cfg, out)
     store = os.path.join(os.path.abspath(a.data), "store")
     os.makedirs(store, exist_ok=True)
-    state = load(a.name, must=False) or {"kind": "computer", **people_of(cfg)}
+    state = of_kind(a.name, "computer", cfg)
     state["address"] = f"http://127.0.0.1:{a.port}"
     # a new code each start: it is what gives the owner a key when the one kept here is lost
     state["code"], hashed = new_code()
@@ -302,9 +310,17 @@ def deploy(a):
     cfg = load_config(a.config)
     state = load(a.name, must=False)
     if state and state.get("temporary") and claim_left(a.name) <= 0:
+        try:
+            there = api(state, "/api/home")["board"] == state["board"]
+        except Stop:
+            there = False
+        if there:
+            raise Stop(f"the home still answers; if you claimed it, run: home.py claimed --name {a.name}")
         say("The temporary home was not claimed in time and is gone. Nothing was in it; starting over.")
         give_up(a.name)
         state = None
+    if state:
+        of_kind(a.name, "cloudflare", cfg)
     out = state_dir("build", a.name, "x")[:-2]
     build_home.build_home(cfg, out)
     config = build_home.wrangler(cfg, a.name)
@@ -373,7 +389,7 @@ def claimed(a):
     out = state_dir("build", a.name, "x")[:-2]
     if npx(["login"], out, show=True)[0]:
         raise Stop("signing in did not finish")
-    # a claimed home can be an account of its own beside the one the person had: without a name wrangler looks in one only
+    # a claimed home can be an account of its own, beside the one the person had: unnamed, wrangler looks in one only
     accounts = re.findall(r"\b[0-9a-f]{32}\b", npx(["whoami"], out)[1]) or [None]
     found = False
     for account in accounts:
@@ -482,13 +498,14 @@ def container(a):
     cfg = load_config(a.config)
     if not a.railway and not re.fullmatch(r"https://[^\s/?#]+/?", a.public_url or ""):
         raise Stop("--public-url is the https address that people will use, such as https://board.example.com")
+    of_kind(a.name, "container", cfg)
     out = os.path.abspath(a.out)
     build_home.build_home(cfg, out)
     files = {"Dockerfile": dockerfile(), "start.sh": START, "compose.yaml": COMPOSE, ".dockerignore": ".env\n"}
     for name, text in files.items():
         with open(os.path.join(out, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
-    state = load(a.name, must=False) or {"kind": "container", **people_of(cfg)}
+    state = of_kind(a.name, "container", cfg)
     if a.public_url:
         state["address"] = a.public_url.rstrip("/")
     hashed = None
@@ -586,13 +603,13 @@ def import_(a):
     docs, files = read_source(a.source, a.files)
     docs = moving_docs(docs)
     there = api(state, "/api/copy")
-    if any(d["path"].startswith("items/") for d in there["docs"]):
+    if there["docs"]:
         if not a.replace:
-            raise Stop("the home has tasks; with --replace a copy of it is saved first, and then they are replaced")
+            raise Stop("the home has data; with --replace a copy of it is saved first, and then they are replaced")
         kept = state_dir("backups", f"{a.name}-{time.strftime('%Y%m%d-%H%M%S')}", "x")[:-2]
         write_copy(state, kept)
         say(f"A copy of what was there is in {kept}")
-    api(state, "/api/copy", "POST", {"docs": docs, "replace": True})
+    api(state, "/api/copy", "POST", {"docs": docs, "replace": a.replace})
     left = []
     for fid, ftype in attached(docs).items():
         path = files.get(fid)

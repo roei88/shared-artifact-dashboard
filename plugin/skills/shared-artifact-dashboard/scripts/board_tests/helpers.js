@@ -34,13 +34,17 @@ module.exports = (tools) => {
       let k = 0;
       k < 3 &&
       had.test_mark &&
-      (await p.run(() => {
-        try {
-          return !localStorage.getItem('test_mark');
-        } catch (e) {
-          return false;
-        }
-      }));
+      // all of it can be gone, or only what was written last: the edits that are not saved yet
+      (await p.run(
+        (keys) => {
+          try {
+            return keys.some((key) => localStorage.getItem(key) === null);
+          } catch (e) {
+            return false;
+          }
+        },
+        Object.keys(had).filter((key) => key === 'test_mark' || key.endsWith('_local3')),
+      ));
       k++
     ) {
       console.log('NOTE the browser emptied its storage at a reload: put back, loaded again');

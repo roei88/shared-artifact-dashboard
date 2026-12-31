@@ -209,7 +209,9 @@ def mailer(a):
     with open(os.path.join(build_home.HOME, "mailer.gs"), encoding="utf-8") as f:
         script = f.read().replace("{SECRET}", kept["secret"])
     path = state_dir("mailer", a.name + ".gs")
-    with open(path, "w", encoding="utf-8") as f:
+    # the script holds the secret: for this user only, also when the file of an older version is written over
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        os.chmod(path, 0o600)
         f.write(script)
     say(f"Paste {path} into a new project at script.google.com, deploy it as a web app")
     say(f"(execute as: Me; access: Anyone), then: home.py mailer --name {a.name} --url <its address>")

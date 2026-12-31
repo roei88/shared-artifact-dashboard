@@ -343,6 +343,9 @@ class Cloudflare(Base):
         with open(self.path(".shared-board", "mailer", "team.gs"), encoding="utf-8") as f:
             self.assertIn(kept["secret"], f.read())
         self.assertNotIn(kept["secret"], said)
+        if os.name != "nt":  # Windows has no such bits: the folder is the person's own
+            mode = os.stat(self.path(".shared-board", "mailer", "team.gs")).st_mode & 0o777
+            self.assertEqual(mode, 0o600, "the script holds the secret")
         _, stopped = self.cli("mailer", "--name", "team", "--url", "https://example.com/x")
         self.assertIn("script.google.com", stopped)
         url = "https://script.google.com/macros/s/abc/exec"

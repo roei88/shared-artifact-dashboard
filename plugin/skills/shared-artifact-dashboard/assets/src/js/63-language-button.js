@@ -49,6 +49,10 @@ function setLanguage(code) {
 (function () {
   var code = missingLanguage || (keptTexts && keptTexts.version !== CONFIG.languageVersion ? keptTexts.code : '');
   if (!code) {
+    // a browser can lose what was saved just before a page loads again: the texts came along, so keep them now
+    if (keptTexts && !readSetting('texts', '')) {
+      saveSetting('texts', JSON.stringify(keptTexts));
+    }
     return;
   }
   loadLanguage(code, function (loaded) {

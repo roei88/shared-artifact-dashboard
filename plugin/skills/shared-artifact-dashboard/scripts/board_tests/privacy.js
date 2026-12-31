@@ -283,7 +283,6 @@ module.exports = (t, tools) => {
     const both = { id: 'c'.repeat(32), name: 'both.txt', type: 'text/plain' };
     await p.run(
       (a, b) => {
-        const db = window.claude.db;
         return window.claude.use('db').then(async (d) => {
           await d.collection('items').doc('s1').update({ files: a });
           await d.collection('items').doc('s2').update({ files: b });

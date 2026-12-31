@@ -257,6 +257,31 @@ test('a removed person is out, with their agents, and their socket closes', asyn
   assert.equal((await h.call(h.owner, '/api/people', 'DELETE', { id: owner })).status, 400);
 });
 
+test('a file a person uploaded: only with a key, never run, and gone for a person who was removed', async (h) => {
+  const up = [
+    ['image/jpeg', null],
+    ['application/pdf', null],
+    ['text/html', 'attachment'],
+  ];
+  const reader = await h.person('Noa', 'viewer');
+  const me = (await h.call(reader, '/api/home')).json.me.id;
+  const ids = [];
+  for (const [type, disposition] of up) {
+    const id = (await h.upload(h.owner, '<script>alert(1)</script>', type)).json.id;
+    ids.push(id);
+    const r = await h.call(reader, '/_blob/' + id);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(r.headers.get('content-security-policy'), "default-src 'none'; sandbox");
+    assert.match(r.headers.get('cache-control'), /^private/);
+    assert.equal(r.headers.get('content-disposition'), disposition, type);
+    assert.equal((await h.call('', '/_blob/' + id)).status, 401);
+    assert.equal((await h.call('brd_wrong', '/_blob/' + id)).status, 401);
+  }
+  await h.call(h.owner, '/api/people', 'DELETE', { id: me });
+  assert.equal((await h.call(reader, '/_blob/' + ids[0])).status, 401);
+});
+
 test('files, for people with a key, and never as a page', async (h) => {
   const text = await h.upload(h.owner, 'hello', 'text/plain');
   const svg = await h.upload(h.owner, '<svg/>', 'image/svg+xml');

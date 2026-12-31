@@ -120,6 +120,58 @@ test(
   { timeout: 70000 },
 );
 
+test('on a phone: an open question is answered, the answer changed twice, and two files attached', async (h) => {
+  await fill(h);
+  const p = await open(h, (await h.invite('Phone')).link, { width: 390 });
+  const answer = async () => (await h.one('items/s4')).data;
+  const saved = async (want) => {
+    for (let i = 0; i < 50 && (await answer()).answer !== want; i++) {
+      await home.sleep(100);
+    }
+    assert.equal((await answer()).answer, want);
+  };
+  await p.click('#tt-inbox');
+  await p.type('#inb-s4', 'first answer');
+  await p.click('.card.ask[data-id="s4"] .ask-acts button.primary');
+  await saved('first answer');
+
+  await p.click('#tt-items'); // an answered question leaves the list of open ones
+  await p.click('#items [data-id="s4"] .fl-open');
+
+  for (const text of ['second answer', 'third answer']) {
+    await p.run((t) => {
+      const field = document.getElementById('fl-e-ans-s4');
+      field.focus();
+      field.value = t;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+      field.blur();
+    }, text);
+    await saved(text);
+  }
+  for (const name of ['one.png', 'two.pdf']) {
+    const file = path.join(h.folder, name);
+    fs.writeFileSync(file, name);
+    const before = ((await answer()).files || []).length;
+    const root = (await p.send('DOM.getDocument', {})).root.nodeId;
+    const { nodeId } = await p.send('DOM.querySelector', { nodeId: root, selector: '#fl-back input[type=file]' });
+    await p.send('DOM.setFileInputFiles', { nodeId, files: [file] });
+    for (let i = 0; i < 50 && ((await answer()).files || []).length === before; i++) {
+      await home.sleep(100);
+    }
+  }
+  const got = await answer();
+  assert.deepEqual(
+    got.files.map((f) => f.name),
+    ['one.png', 'two.pdf'],
+  );
+  assert.ok(got.answeredBy, 'the answer is signed');
+  for (const f of got.files) {
+    assert.equal((await h.call('', '/_blob/' + f.id)).status, 401);
+  }
+  assert.deepEqual(await p.run(() => window.__refused), []);
+});
+
 test('a file goes up and shows, and a download gives a file', async (h) => {
   await fill(h);
   const p = await open(h, await ownerLink(h));

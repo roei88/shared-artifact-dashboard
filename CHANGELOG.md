@@ -18,6 +18,9 @@ Changed:
 Fixed:
 
 - Broken input to a self-hosted home gets an answer that says what is wrong, not a server error. An `action` over 200 characters, a title with a line break, and a `release` that is not text are refused, also by `board_write.py`.
+- A new version after "v1" is offered the name "v1.1", after "beta" the name "beta 2"; until now the form offered no usable name.
+- The buttons that copy the lines of an agent work also where the browser gives no clipboard.
+- `board_write.py verify` finds two tasks with one number also when one of them names no project.
 - A new project that is made while the form of a new task is open: the form offers the versions of the new project, not of the one before.
 - In a home, the page of people and agents inside the board was white with white text in the dark. It can be read now, and follows the light or dark of the board.
 - The script of the sender of email, which holds a secret, is written for its owner only.

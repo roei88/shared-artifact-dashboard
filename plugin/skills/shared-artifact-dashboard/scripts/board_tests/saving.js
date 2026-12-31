@@ -409,6 +409,21 @@ module.exports = (t, tools) => {
         JSON.stringify(r),
     );
   });
+  const onlyV1 = { ...data, items: {}, releases: { v1: { name: 'v1', status: 'active', order: 1 } } };
+  t('243', { data: onlyV1 }, async (p) => {
+    const offered = async () => {
+      await p.click('#relpanel .vb-add');
+      return p.until(() => (document.getElementById('nr-name') || {}).value);
+    };
+    await p.until(() => !!document.querySelector('#relpanel .vb-add'));
+    const first = await offered();
+    await p.click('#nr-pop button:not(.primary)');
+    await put(p, 'releases', 'beta', { name: 'beta', status: 'planned', order: 2 });
+    await p.run(() => window.__m.emit('releases'));
+    await sleep(300);
+    const second = await offered();
+    ok(first === 'v1.1' && second === 'beta 2', '243 the name offered for a new version ' + JSON.stringify([first, second]));
+  });
   t('235', {}, async (p) => {
     await p.until(cards);
     await p.click('#pp-btn');

@@ -210,6 +210,10 @@ class Write(unittest.TestCase):
         bad = board_write.verify(plan, items, {}, "PRJ")[1]
         self.assertEqual(len(bad), 4)  # wrong value, a number used twice, two missing log entries
         self.assertIn("open board", " ".join(bad))
+        # a task that names no project is of the main one: its number counts too
+        old = copy.deepcopy(items)
+        old["s2"]["data"].pop("project", None)
+        self.assertIn("used by", " ".join(board_write.verify(plan, old, log, "PRJ")[1]))
         # an open board gave the new task another number: that is the new key, not a mismatch
         items["s1"]["data"]["sev"], made = (
             1,

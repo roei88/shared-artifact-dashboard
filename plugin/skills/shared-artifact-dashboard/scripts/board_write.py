@@ -406,7 +406,7 @@ def uid(now):
     return format(int(now.timestamp() * 1000), "x") + secrets.token_hex(4)
 
 
-def verify(plan, items, log, symbol):
+def verify(plan, items, log, symbol, main="main"):
     bad, out = [], []
     docs = {"items": items, "log": log}
     for op in plan["ops"]:
@@ -442,7 +442,7 @@ def verify(plan, items, log, symbol):
                 for x, y in items.items()
                 if x != i
                 and y["data"].get("num") == d["data"].get("num")
-                and y["data"].get("project") == d["data"].get("project")
+                and (y["data"].get("project") or main) == (d["data"].get("project") or main)
             ]
             if twins:
                 bad.append(
@@ -478,7 +478,7 @@ def main():
         if min(os.path.getmtime(a.items), os.path.getmtime(a.log)) < os.path.getmtime(a.plan):
             sys.exit("NOT VERIFIED: these dumps are older than the plan; read again after the write")
         symbol = plan.get("symbol") or cfg["project"]["symbol"]
-        keys, bad = verify(plan, load_docs(a.items), load_docs(a.log), symbol)
+        keys, bad = verify(plan, load_docs(a.items), load_docs(a.log), symbol, cfg["project"]["id"])
         for b in bad:
             print("MISMATCH", b)
         print("NOT VERIFIED" if bad else "VERIFIED: " + ", ".join(keys))

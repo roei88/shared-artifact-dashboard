@@ -715,6 +715,18 @@ async function agentsPage(h) {
   return { p, choose };
 }
 
+test('my agents: a line is copied also where the browser gives no clipboard', async (h) => {
+  const { p, choose } = await agentsPage(h);
+  await choose('codex');
+  await p.run(() => Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }));
+  await p.click('#agent-sign-in button');
+  assert.ok(
+    await p.until(() => document.querySelector('#agent-sign-in button').textContent === 'Copied', [], 5000),
+    await p.run(() => document.querySelector('#agent-sign-in button').textContent),
+  );
+  assert.deepEqual(p.errors, []);
+});
+
 test('my agents: the tools in their order, and signing in first, without a key', async (h) => {
   const { p, choose } = await agentsPage(h);
   const options = await p.run(() => [...document.querySelectorAll('#agent-tool option')].map((o) => o.textContent));

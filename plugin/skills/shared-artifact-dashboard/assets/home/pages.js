@@ -157,6 +157,22 @@ function toolLines(address, symbol, variable) {
   };
 }
 
+// runs in the browser, sent once beside the two scripts. Where the browser gives no clipboard, as over plain HTTP on a
+// network, the older way still copies
+function copyText(text) {
+  const old = () => {
+    const area = Object.assign(document.createElement('textarea'), { value: text });
+    document.body.append(area);
+    area.select();
+    const done = document.execCommand('copy');
+    area.remove();
+    if (!done) {
+      throw new Error('copy');
+    }
+  };
+  return (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(old);
+}
+
 // runs in the browser: my own agents. First the tool, then the way: sign in, or a key that is shown once
 // eslint-disable-next-line max-lines-per-function -- one script of one page, sent to the browser as it is
 function agentsScript(texts, symbol, linesOf) {
@@ -191,7 +207,11 @@ function agentsScript(texts, symbol, linesOf) {
   };
   function block(title, text, more) {
     const copy = el('button', T('home.copy'), { type: 'button' });
-    copy.onclick = () => navigator.clipboard.writeText(text).then(() => (copy.textContent = T('home.copied')));
+    copy.onclick = () =>
+      copyText(text).then(
+        () => (copy.textContent = T('home.copied')),
+        () => failed(new Error(T('home.copy'))),
+      );
     return [el('p', title), el('code', text, { dir: 'ltr', style: 'white-space:pre-wrap', ...more }), copy];
   }
   function row(a) {
@@ -293,21 +313,11 @@ function usersScript(texts, me) {
   // a link or a key is shown once
   function show(text, secret) {
     const copy = el('button', T('home.copy'), { type: 'button', className: 'copy' });
-    // where the browser gives no clipboard, as over plain HTTP on a network, the older way still copies
-    const old = () => {
-      const area = el('textarea', '', { value: secret });
-      document.body.append(area);
-      area.select();
-      const done = document.execCommand('copy');
-      area.remove();
-      if (!done) {
-        throw new Error(T('home.copy'));
-      }
-    };
     copy.onclick = () =>
-      (navigator.clipboard ? navigator.clipboard.writeText(secret) : Promise.reject())
-        .catch(old)
-        .then(() => (copy.textContent = T('home.copied')), failed);
+      copyText(secret).then(
+        () => (copy.textContent = T('home.copied')),
+        () => failed(new Error(T('home.copy'))),
+      );
     out.replaceChildren(el('p', text), el('code', secret, { dir: 'ltr' }), copy);
   }
   const invite = (name, link) => show(T('home.users_link', { name: name }), link);
@@ -463,6 +473,6 @@ function usersPage(me, framed, mail, mailFailed) {
   const failed = mailFailed && me.role === 'owner' ? paragraph(T('home.mail_failed')) : '';
   const body = `${back}${failed}
 ${me.role === 'owner' ? inviteForm(mail) : ''}<div id="out" role="status"></div>
-${agents ? agentForm() : ''}${me.role === 'owner' ? mailSetup() : ''}<script>(${usersScript})(${data.join(',')});${agents ? mine : ''}</script>`;
+${agents ? agentForm() : ''}${me.role === 'owner' ? mailSetup() : ''}<script>${copyText}(${usersScript})(${data.join(',')});${agents ? mine : ''}</script>`;
   return htmlPage(T('home.users_title'), body, { policy: "; script-src 'unsafe-inline'; connect-src 'self'", framed });
 }

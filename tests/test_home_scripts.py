@@ -202,10 +202,37 @@ class Computer(Base):
         self.assertIn("5 of 5 documents are the same", out)
         self.assertEqual(people("two"), people("one"), "who was there is there again, with the same role")
         self.assertIn("5 of 5", self.ok("check", "--name", "two", "--from", src))
+        home.api(home.load("two"), "/api/write", "POST", {"ops": release})
+        out = self.ok("check", "--name", "two", "--from", src)
+        self.assertIn("1 documents are in the home and not in the source", out)
 
         out = self.ok("owner-link", "--name", "one")
         self.assertIn("/join?code=", out)
         self.assertNotIn(state["key"], out)
+
+
+class Says(Base):
+    """home.py says what is wrong, before anything is sent or made"""
+
+    def test_a_copy_that_is_broken_is_named(self):
+        home.save("x", {"kind": "computer", "address": "http://127.0.0.1:9", "key": "brd_x"})
+        for text in ["{", '{"people": []}', '{"docs": 1}', '{"docs": [{"path": "items/a"}]}']:
+            with self.subTest(text):
+                os.makedirs(self.path("src"), exist_ok=True)
+                with open(self.path("src", "board.json"), "w", encoding="utf-8") as f:
+                    f.write(text)
+                with mock.patch.object(home, "api") as sent:
+                    _, stopped = self.cli("import", "--name", "x", "--from", self.path("src"))
+                self.assertIn("board.json: not a copy of a home", stopped)
+                sent.assert_not_called()
+
+    def test_run_does_not_open_an_empty_board_under_a_name_that_has_one(self):
+        home.save("x", {"kind": "computer", "key": "brd_x", "data": "here", "owner": {}, "members": []})
+        with mock.patch.object(home, "program") as program:
+            _, stopped = self.cli("run", "--config", CONFIG, "--name", "x", "--data", self.path("new"))
+        self.assertIn('"x" has a board already, in here; there is none in', stopped or "")
+        program.assert_not_called()
+        self.assertFalse(os.path.exists(self.path("new")))
 
 
 class Fake:

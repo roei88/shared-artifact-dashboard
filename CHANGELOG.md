@@ -18,6 +18,7 @@ Changed:
 Fixed:
 
 - Broken input to a self-hosted home gets an answer that says what is wrong, not a server error. An `action` over 200 characters, a title with a line break, and a `release` that is not text are refused, also by `board_write.py`.
+- `home.py import` of a broken copy names the file and sends nothing; `run` under a name that has a board already does not open an empty one in another folder; `check` says how many documents the home has beyond the source.
 - A new version after "v1" is offered the name "v1.1", after "beta" the name "beta 2"; until now the form offered no usable name.
 - The buttons that copy the lines of an agent work also where the browser gives no clipboard.
 - `board_write.py verify` finds two tasks with one number also when one of them names no project.

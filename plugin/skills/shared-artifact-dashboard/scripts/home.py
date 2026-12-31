@@ -301,14 +301,21 @@ def answers(port):
 
 def run(a):
     cfg = load_config(a.config)
+    state = of_kind(a.name, "computer", cfg)
+    store = os.path.join(os.path.abspath(a.data), "store")
+    if state.get("key") and not os.path.isdir(store):
+        had = f", in {state['data']}" if state.get("data") else ""
+        raise Stop(
+            f'"{a.name}" has a board already{had}; there is none in {a.data}. '
+            "Give the right --data, or another --name for a new board"
+        )
     exe = program(a.program, a.yes)
     if answers(a.port):
         raise Stop(f"port {a.port} is in use; is the home running already?")
     out = os.path.join(os.path.abspath(a.data), "build")
     build_home.build_home(cfg, out)
-    store = os.path.join(os.path.abspath(a.data), "store")
     os.makedirs(store, exist_ok=True)
-    state = of_kind(a.name, "computer", cfg)
+    state["data"] = os.path.abspath(a.data)
     state["address"] = f"http://127.0.0.1:{a.port}"
     # a new code each start: it is what gives the owner a key when the one kept here is lost
     state["code"], hashed = new_code()
@@ -663,12 +670,23 @@ def owner_link(a):
 # ---- moving in, and a copy ----
 
 
+def read_copy(folder):
+    """board.json of a copy of a home"""
+    board = os.path.join(folder, "board.json")
+    try:
+        with open(board, encoding="utf-8") as f:
+            copy = json.load(f)
+        if not all(isinstance(d["path"], str) and isinstance(d["data"], dict) for d in copy["docs"]):
+            raise TypeError
+        return copy
+    except (ValueError, KeyError, TypeError):
+        raise Stop(f"{board}: not a copy of a home") from None
+
+
 def read_source(folder, files):
     """-> (documents, {file id: path of the file}), from dumps of a board or from a copy of a home"""
-    board = os.path.join(folder, "board.json")
-    if os.path.exists(board):
-        with open(board, encoding="utf-8") as f:
-            docs = json.load(f)["docs"]
+    if os.path.exists(os.path.join(folder, "board.json")):
+        docs = read_copy(folder)["docs"]
         files = files or os.path.join(folder, "files")
     else:
         docs = []
@@ -743,11 +761,9 @@ def import_(a):
 
 def people_in_copy(folder):
     """who a copy of a home says was there; None for dumps of a board and for a copy made before 0.1.5"""
-    board = os.path.join(folder, "board.json")
-    if not os.path.exists(board):
+    if not os.path.exists(os.path.join(folder, "board.json")):
         return None
-    with open(board, encoding="utf-8") as f:
-        return json.load(f).get("people")
+    return read_copy(folder).get("people")
 
 
 def add_person(state, body, email):
@@ -788,6 +804,9 @@ def check(a):
     new = {d["path"]: d["data"] for d in there["docs"]}
     bad = [d["path"] for d in docs if new.get(d["path"]) != d["data"]]
     say(f"{len(docs) - len(bad)} of {len(docs)} documents are the same")
+    extra = {d["path"] for d in moving_docs(there["docs"])} - {d["path"] for d in docs}
+    if extra:
+        say(f"{len(extra)} documents are in the home and not in the source")
     missing = set(attached(docs)) - {f["id"] for f in there["files"]}
     if missing:
         say(f"{len(missing)} attached files are not in the home")

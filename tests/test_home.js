@@ -1275,6 +1275,57 @@ const release = set('releases/1.0', { project: example.project.id, name: '1.0', 
 const change = (h, key, body) => h.call(key, '/api/change', 'POST', body);
 const rows = async (h, col) => (await h.docs()).docs.filter((d) => d.path.startsWith(col + '/'));
 
+test('broken input is refused, never a fault of the home', async (h) => {
+  await h.write([release]);
+  const agent = await h.agent(h.owner, 'Codex');
+  const omer = await h.invite('Omer');
+  const made = await change(h, agent, { changes: [{ create: { title: 'one' } }] });
+  const key = made.json.keys[0];
+  const bad = { toString: 1 };
+  const wrong = [];
+  const expect = async (status, what, who, address, body, headers) => {
+    const r = await h.call(who, address, 'POST', body, headers);
+    const ok = status === 'below 500' ? r.status < 500 : r.status === status;
+    if (!ok) {
+      wrong.push(`${what}: ${r.status} ${r.text.slice(0, 80)}`);
+    }
+    return r;
+  };
+  const owned = ['write', 'lease', 'users', 'email', 'signout', 'invites', 'copy'].map((a) => ['/api/' + a, h.owner]);
+  for (const [address, who] of [['/api/setup', ''], ...owned, ['/api/change', agent]]) {
+    await expect(400, address + ' null', who, address, 'null', { 'Content-Type': 'application/json' });
+  }
+  for (const type of ['application/json', 'text/plain']) {
+    await expect('below 500', '/join ' + type, '', '/join', '{"a":1}', { 'Content-Type': type });
+  }
+  await expect(400, 'write key', h.owner, '/api/write', { ops: [], key: bad });
+  for (const field of ['name', 'key', 'tool', 'role', 'kind']) {
+    await expect(400, 'users ' + field, h.owner, '/api/users', { name: 'P', [field]: bad });
+  }
+  for (const address of ['/api/email', '/api/signout', '/api/invites']) {
+    await expect(400, address + ' id', h.owner, address, { id: bad });
+  }
+  const person = await h.call(h.owner, '/api/users', 'POST', { name: 'Noa', key: null });
+  if (person.status !== 200 || !(await h.call(h.owner, '/api/users')).json.find((p) => p.id === person.json.id).key) {
+    wrong.push('a person made with "key": null has no short name: ' + person.text.slice(0, 80));
+  }
+  for (const field of ['title', 'status', 'owner', 'type', 'release', 'pkg', 'source']) {
+    const set = { changes: [{ key, set: { [field]: bad } }] };
+    await expect(400, 'set ' + field, agent, '/api/change', set);
+    await expect(400, 'create ' + field, agent, '/api/change', { changes: [{ create: { title: 't', [field]: bad } }] });
+  }
+  await expect(400, 'requestId', agent, '/api/change', { requestId: bad, changes: [{ create: { title: 't' } }] });
+  await expect(400, 'project', agent, '/api/change', { project: bad, changes: [{ create: { title: 't' } }] });
+  await expect(400, 'key', agent, '/api/change', { changes: [{ key: bad, set: { sev: 2 } }] });
+  for (const [status, action] of [[400, bad], [400, 'x'.repeat(201)], [200, 'x'.repeat(200)]]) {
+    const body = { changes: [{ create: { title: 'act' }, action }] };
+    await expect(status, 'action ' + JSON.stringify(action).slice(0, 20), agent, '/api/change', body);
+  }
+  await expect(400, 'title of two lines', agent, '/api/change', { changes: [{ create: { title: 'a\nb' } }] });
+  assert.ok(omer.id);
+  assert.deepEqual(wrong, []);
+});
+
 test('10 agents create a task at the same moment: 10 numbers', async (h) => {
   await h.write([release]);
   const agents = [];

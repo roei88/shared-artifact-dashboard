@@ -298,6 +298,25 @@ export default {
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+// the JSON of a request: always an object
+async function objectOf(request) {
+  const body = await request.json();
+  if (!isObject(body)) {
+    throw new Refusal('invalid_argument', 'send a JSON object');
+  }
+  return body;
+}
+
+// a request whose fields are plain values: a list or an object is refused, a null counts as not sent
+function plainFields(body) {
+  const fields = Object.entries(body).filter(([, v]) => v !== null);
+  const odd = fields.find(([, v]) => typeof v === 'object');
+  if (odd) {
+    throw new Refusal('invalid_argument', `"${odd[0].slice(0, 20)}" is not a list or an object`);
+  }
+  return Object.fromEntries(fields);
+}
+
 // objects merge, lists and values are replaced
 function merge(old, news) {
   const added = Object.entries(news).map(([k, v]) => [
@@ -717,8 +736,12 @@ export class Board extends DurableObject {
     if (me.role === 'viewer') {
       throw new Refusal('permission_denied', 'a viewer only looks');
     }
-    if (requestId !== undefined && !/^[A-Za-z0-9_.-]{1,128}$/.test(requestId)) {
+    requestId = requestId ?? undefined;
+    if (requestId !== undefined && (typeof requestId !== 'string' || !/^[A-Za-z0-9_.-]{1,128}$/.test(requestId))) {
       throw new Refusal('invalid_argument', '"requestId" is up to 128 letters, digits, _ . or -');
+    }
+    if ((project ?? undefined) !== undefined && typeof project !== 'string') {
+      throw new Refusal('invalid_argument', '"project" is the letters of a project');
     }
     const answer = this.transaction(() => {
       const creates = Array.isArray(request.changes) && request.changes.some((c) => c && c.create);
@@ -960,7 +983,13 @@ export class Board extends DurableObject {
       const found = await this.invitation(code);
       return found ? joinPage(found.me.name, code) : usedPage();
     }
-    const found = await this.invitation((await request.formData()).get('code'));
+    let form;
+    try {
+      form = await request.formData();
+    } catch (e) {
+      return usedPage(); // not the form of the page
+    }
+    const found = await this.invitation(form.get('code'));
     const used =
       found && this.sql.exec('update invites set used=? where hash=? and used is null', Date.now(), found.hash);
     if (!used || !used.rowsWritten) {
@@ -1370,7 +1399,7 @@ export class Board extends DurableObject {
       request = await within(request, MAX_OPEN_BODY);
     }
     if (path === '/api/setup' && method === 'POST') {
-      return json(await this.setup(await request.json()));
+      return json(await this.setup(plainFields(await objectOf(request))));
     }
     if (path === '/join') {
       return this.join(request, url, address);
@@ -1426,10 +1455,11 @@ export class Board extends DurableObject {
     const address = request.headers.get('x-address');
     const path = url.pathname;
     const method = request.method;
-    const body = () => request.json();
+    const body = () => objectOf(request);
+    const fields = async () => plainFields(await objectOf(request));
     if (path === '/api/write' && method === 'POST') {
       const { ops, key } = await body();
-      if (key !== undefined && !/^[A-Za-z0-9_-]{16,128}$/.test(key)) {
+      if (key !== undefined && (typeof key !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(key))) {
         throw new Refusal('invalid_argument', '"key" is 16 to 128 letters, digits, _ or -');
       }
       return json({ seq: this.write(ops, me, key) });
@@ -1444,16 +1474,16 @@ export class Board extends DurableObject {
       return json(await this.upload(request, me, random(24)));
     }
     if (path === '/api/users') {
-      return this.users(method, body, me, url, address);
+      return this.users(method, fields, me, url, address);
     }
     if (path === '/api/email' && method === 'POST') {
-      return json(this.emailRequest(await body(), me));
+      return json(this.emailRequest(await fields(), me));
     }
     if (path === '/api/signout' && method === 'POST') {
-      return json(this.signOut(await body(), me));
+      return json(this.signOut(await fields(), me));
     }
     if (path === '/api/invites' && method === 'POST') {
-      return json(await this.inviteRequest(await body(), me, address));
+      return json(await this.inviteRequest(await fields(), me, address));
     }
     if (method === 'DELETE' && /^\/api\/files\/[A-Za-z0-9_-]{8,64}$/.test(path)) {
       return json(this.deleteFile(path.slice(11), me));
@@ -1497,7 +1527,7 @@ export class Board extends DurableObject {
       return json(this.copy(me));
     }
     if (path === '/api/copy' && request.method === 'POST') {
-      return json(this.restore(await request.json(), me));
+      return json(this.restore(await objectOf(request), me));
     }
     if (request.method === 'PUT' && /^\/api\/files\/[A-Za-z0-9_-]{8,64}$/.test(path)) {
       return json(await this.upload(request, me, path.slice(11)));
@@ -1537,7 +1567,7 @@ export class Board extends DurableObject {
 }
 
 // the letters of a key: "PRJ" of "PRJ-3"
-const symbolOf = (key) => (/^([A-Z][A-Z0-9]{1,4})-\d+$/.exec(String(key || '')) || [])[1];
+const symbolOf = (key) => (/^([A-Z][A-Z0-9]{1,4})-\d+$/.exec(typeof key === 'string' ? key : '') || [])[1];
 
 // all the letters a project has or had
 const lettersOf = (d) => [d.symbol, ...(Array.isArray(d.aliases) ? d.aliases : [])].filter(Boolean);

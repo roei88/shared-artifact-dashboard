@@ -24,7 +24,7 @@ const LOGGED = [
 const TEXT = ['note', 'desc', 'answer'];
 const LISTED = ['type', 'status', 'owner', 'pkg', 'source'];
 const SETTABLE = new Set([...LOGGED, 'pkg', 'source', 'screen', 'device']);
-const AS_TEXT = [...TEXT, 'title', 'branch', 'screen', 'device'];
+const AS_TEXT = [...TEXT, 'title', 'branch', 'screen', 'device', 'release'];
 const PLAN_OPS = 50;
 
 class Refused extends Error {}
@@ -125,7 +125,8 @@ const CHECKS = {
       v.every(
         (x) =>
           object(x) &&
-          /^[A-Za-z0-9_-]{32}$/.test(String(x.id)) &&
+          typeof x.id === 'string' &&
+          /^[A-Za-z0-9_-]{32}$/.test(x.id) &&
           Object.keys(x).every(
             (k) => ['id', 'name', 'type'].includes(k) && typeof x[k] === 'string' && x[k].length <= 300,
           ),
@@ -209,16 +210,20 @@ class Plan {
       !SETTABLE.has(k),
       `${where}: field '${k}' cannot be written (allowed: ${[...SETTABLE].sort().join(', ')})`,
     );
+    // first: nothing below turns a list or an object into text
+    refuseIf(AS_TEXT.includes(k) && typeof v !== 'string', `${where}: ${k} must be text`);
     if (LISTED.includes(k)) {
       const known = typeof v === 'string' && has(this.lists[k], v);
-      refuseIf(!known, `${where}: ${k}='${v}' is not one of ${Object.keys(this.lists[k]).join(', ')}`);
+      const what = typeof v === 'string' ? `${k}='${v}'` : k;
+      refuseIf(!known, `${where}: ${what} is not one of ${Object.keys(this.lists[k]).join(', ')}`);
     }
     if (has(CHECKS, k)) {
       const [bad, message] = CHECKS[k](v, this);
       refuseIf(bad, `${where}: ${message}`);
     }
-    refuseIf(k === 'title' && !String(v).trim(), `${where}: empty title`);
-    refuseIf(AS_TEXT.includes(k) && typeof v !== 'string', `${where}: ${k} must be text`);
+    refuseIf(k === 'title' && !v.trim(), `${where}: empty title`);
+    // marks of direction are ordinary in Hebrew and Arabic: only control characters
+    refuseIf(k === 'title' && /\p{Cc}/u.test(v), `${where}: title has a line break or another control character`);
   }
 
   // the same wording the page writes in its own log entries
@@ -396,6 +401,10 @@ function checkChange(change) {
       .map((k) => `'${k}'`)
       .join(', ')}]`,
   );
+  refuseIf(has(change, 'key') && typeof change.key !== 'string', '"key" is text');
+  const { action } = change;
+  const short = typeof action === 'string' && action && Array.from(action).length <= 200;
+  refuseIf(has(change, 'action') && !short, '"action" is a text of 1 to 200 characters');
   for (const k of ['set', 'append', 'create']) {
     refuseIf(has(change, k) && !object(change[k]), `"${k}" is an object`);
   }

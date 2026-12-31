@@ -31,6 +31,7 @@ import os
 import re
 import secrets
 import sys
+import unicodedata
 import time
 
 from board_config import enums, fill, find_board, load_config, load_docs, load_lang, read_json, use_source
@@ -180,8 +181,11 @@ class Planner:
             raise RequestError(f"{where}: moving to the archive needs --allow-archive")
         if k not in SETTABLE:
             raise RequestError(f"{where}: field {k!r} cannot be written (allowed: {', '.join(sorted(SETTABLE))})")
-        if k in ENUM and v not in self.e[k]:
-            raise RequestError(f"{where}: {k}={v!r} is not one of {', '.join(self.e[k])}")
+        if k in TEXT + ("title", "branch", "screen", "device", "release") and not isinstance(v, str):
+            raise RequestError(f"{where}: {k} must be text")
+        if k in ENUM and (not isinstance(v, str) or v not in self.e[k]):
+            what = f"{k}={v!r}" if isinstance(v, str) else k
+            raise RequestError(f"{where}: {what} is not one of {', '.join(self.e[k])}")
         if k == "sev" and (type(v) is not int or str(v) not in self.e["sev"]):
             raise RequestError(f"{where}: sev must be a number, one of {', '.join(self.e['sev'])}")
         if k == "release" and v and (v not in self.rel or not self.mine(self.rel[v]["data"])):
@@ -192,8 +196,10 @@ class Planner:
                     raise ValueError
             except (ValueError, TypeError):
                 raise RequestError(f"{where}: due must be YYYY-MM-DD") from None
-        if k == "title" and not str(v).strip():
+        if k == "title" and not v.strip():
             raise RequestError(f"{where}: empty title")
+        if k == "title" and any(unicodedata.category(c) == "Cc" for c in v):
+            raise RequestError(f"{where}: title has a line break or another control character")
         if k == "reporters" and (type(v) is not int or v < 1):
             raise RequestError(f"{where}: reporters must be a positive number")
         if k == "archived" and type(v) is not bool:
@@ -205,8 +211,6 @@ class Planner:
             and all(isinstance(x, dict) and re.match(r"^[0-9a-f]{32}$", str(x.get("id"))) for x in v)
         ):
             raise RequestError(f"{where}: files must be a list of {{id, name, type}} with the 32-character asset id")
-        if k in TEXT + ("title", "branch", "screen", "device") and not isinstance(v, str):
-            raise RequestError(f"{where}: {k} must be text")
 
     def show(self, k, v):
         """the same wording the page writes in its own log entries"""
@@ -371,6 +375,11 @@ class Planner:
                 raise RequestError(
                     f'each change has either "key" (with set/append) or "create"; unknown: {sorted(extra)}'
                 )
+            if "key" in ch and not isinstance(ch["key"], str):
+                raise RequestError('"key" is text')
+            action = ch.get("action")
+            if "action" in ch and not (isinstance(action, str) and 1 <= len(action) <= 200):
+                raise RequestError('"action" is a text of 1 to 200 characters')
             if "create" not in ch:
                 key = ch.get("key")
                 if key in seen:

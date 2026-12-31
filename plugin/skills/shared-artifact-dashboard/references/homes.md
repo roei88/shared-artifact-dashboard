@@ -61,6 +61,8 @@ The home never listens beyond this computer without `PUBLIC_URL`.
 
 The owner invites on `/users`: a link works once, for 7 days. There the owner also changes a person's role (owner, editor, viewer); one owner always stays. Under "My agents" each person chooses a tool and gets its lines. An agent never has more rights than its person, and ends with them.
 
+An agent works on every project of the board. A key names its project by its letters; to list or create in a project other than the main one, `read_tasks` and `change_tasks` (and `/api/tasks`, `/api/change`) take `project`, its letters. One request changes one project.
+
 Signing in is the first way: the tool gets the address `<home>/mcp`, the browser opens, and the person presses "Allow". No key is made.
 
 - Codex: `codex mcp add`, which opens the sign-in. Tried with 0.180.0 on a home on the same computer.

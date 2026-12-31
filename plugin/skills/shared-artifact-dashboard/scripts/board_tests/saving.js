@@ -330,6 +330,24 @@ module.exports = (t, tools) => {
     const proj = await val(p, 'projects', 'xyz', 'name');
     ok(proj === 'Theirs', '30 a new project never replaces one that already exists in the database (' + proj + ')');
   });
+  t('237', { data: two }, async (p) => {
+    await p.until(cards);
+    await p.click('#pp-btn');
+    await p.click('#pp-menu .pp-it', 1);
+    await p.click('#pp-btn');
+    await p.click('#pp-menu .pp-edit');
+    await p.run(() => {
+      document.getElementById('pp-sym').value = 'NEW';
+    });
+    await p.click('#pp-form .primary');
+    await p.click('.cf-dlg button');
+    await sleep(500);
+    const r = [await val(p, 'projects', 'abc', 'symbol'), await val(p, 'projects', 'abc', 'aliases')];
+    ok(
+      r[0] === 'NEW' && r[1].join() === two.projects.abc.symbol,
+      '237 the symbol of a project changes, and the old one is kept ' + JSON.stringify(r),
+    );
+  });
   t('235', {}, async (p) => {
     await p.until(cards);
     await p.click('#pp-btn');

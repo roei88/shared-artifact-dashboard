@@ -1,6 +1,26 @@
 # Changelog
 
-What is new in each version, with pictures: [0.1.5](docs/releases/0.1.5.md), [0.1.4](docs/releases/0.1.4.md), [0.1.3](docs/releases/0.1.3.md), [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+What is new in each version, with pictures: [0.1.6](docs/releases/0.1.6.md), [0.1.5](docs/releases/0.1.5.md), [0.1.4](docs/releases/0.1.4.md), [0.1.3](docs/releases/0.1.3.md), [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+
+## 0.1.6 - not released yet
+
+A board gets these when it is built and published again, a home when it is deployed again.
+
+Changed:
+
+- The symbol of a project, other than the main one, can be changed. The board keeps the old letters: a key written before still finds its task in the search and for agents, and is not given to another task.
+- Agents read and change the tasks of every project of a home, not only the main one.
+- On a narrow screen the page of versions lists every version of the project, and under them every project, also one with no version yet.
+
+Fixed:
+
+- The script of the sender of email, which holds a secret, is written for its owner only.
+- `npm run lint` no longer reads the local folder of notes.
+- A copy with a document over 256 KiB is refused whole when it is put back into a home, like any other write of that size.
+
+For developers:
+
+- A Copilot agent in the cloud gets the developer packages before it starts, so that it can run the lint and the tests of a home.
 
 ## 0.1.5 - 2026-12-31
 

@@ -189,7 +189,7 @@ function addNameField(form, project) {
   addFormLabel(form, T('project.name_label')).appendChild(name);
   return name;
 }
-// the symbol stands at the start of every key, so it is chosen once
+// the symbol stands at the start of every key. That of the main project comes from the board's settings
 function addSymbolField(form, project) {
   var label = addFormLabel(form, T('project.symbol_label', { sym: CONFIG.project.symbol }));
   var symbol = document.createElement('input');
@@ -198,7 +198,7 @@ function addSymbolField(form, project) {
   symbol.maxLength = 5;
   symbol.dir = 'ltr';
   symbol.value = project ? project.symbol : '';
-  symbol.disabled = !!project;
+  symbol.disabled = !!project && project.id === MAIN_PROJECT.id;
   symbol.addEventListener('input', function () {
     var clean = symbol.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (clean !== symbol.value) {
@@ -206,8 +206,8 @@ function addSymbolField(form, project) {
     }
   });
   label.appendChild(symbol);
-  if (project) {
-    label.appendChild(el('span', 'muted small', T('project.symbol_fixed')));
+  if (symbol.disabled) {
+    label.appendChild(el('span', 'muted small', T('project.symbol_main')));
   }
   return symbol;
 }
@@ -263,14 +263,16 @@ function projectFormProblem(fields, project, name, symbol) {
   if (!name) {
     return { text: T('project.need_name'), field: fields.name };
   }
-  if (project) {
+  if (project && symbol === project.symbol) {
     return null;
   }
   if (!/^[A-Z][A-Z0-9]{1,4}$/.test(symbol)) {
     return { text: T('project.bad_symbol'), field: fields.symbol };
   }
+  // taken also when another project had these letters before: its old keys must go on meaning its tasks
   var isTaken = listProjects().some(function (other) {
-    return other.symbol === symbol || other.id === symbol.toLowerCase();
+    var had = (other.aliases || []).concat(other.symbol);
+    return !(project && other.id === project.id) && (had.indexOf(symbol) >= 0 || other.id === symbol.toLowerCase());
   });
   return isTaken ? { text: T('project.exists', { symbol: symbol }), field: fields.symbol } : null;
 }
@@ -283,8 +285,8 @@ async function writeProject(id, project, data) {
   }
   if (isThere) {
     var changes = { updatedAt: data.updatedAt };
-    ['name', 'icon'].forEach(function (key) {
-      if (data[key] !== (project[key] || '')) {
+    ['name', 'icon', 'symbol', 'aliases'].forEach(function (key) {
+      if (key in data && data[key] !== (project[key] || '')) {
         changes[key] = data[key];
       }
     });
@@ -307,6 +309,17 @@ function openNewProject(id) {
   query = '';
   $('q').value = '';
 }
+// every task of the project gets another key: said, with how many, before it happens
+function confirmSymbol(project, symbol) {
+  var tasks = allItems.filter(function (item) {
+    return projectIdOf(item) === project.id;
+  }).length;
+  return confirmBox({
+    title: T('project.symbol_change_title', { old: project.symbol, new: symbol }),
+    text: T('project.symbol_change_text', { n: tasks, old: project.symbol }),
+    ok: T('common.save'),
+  });
+}
 async function saveProject(form, project, close) {
   var isNew = !project;
   form.message.textContent = '';
@@ -315,7 +328,7 @@ async function saveProject(form, project, close) {
     return;
   }
   var name = form.name.value.trim();
-  var symbol = project ? project.symbol : form.symbol.value.trim();
+  var symbol = form.symbol.disabled ? project.symbol : form.symbol.value.trim();
   var problem = projectFormProblem(form, project, name, symbol);
   if (problem) {
     form.message.textContent = problem.text;
@@ -323,6 +336,7 @@ async function saveProject(form, project, close) {
     return;
   }
   var id = project ? project.id : symbol.toLowerCase();
+  // the letters may be new, the project is the same one
   var data = {
     name: name,
     symbol: symbol,
@@ -331,6 +345,14 @@ async function saveProject(form, project, close) {
     updatedAt: nowIso(),
     by: myId || '',
   };
+  if (project && symbol !== project.symbol) {
+    if (!(await confirmSymbol(project, symbol))) {
+      return;
+    }
+    data.aliases = (project.aliases || []).concat(project.symbol).filter(function (had) {
+      return had !== symbol;
+    });
+  }
   var again = function (text) {
     form.submit.disabled = false;
     form.submit.textContent = isNew ? T('project.create') : T('common.save');

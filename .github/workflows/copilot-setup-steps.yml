@@ -1,0 +1,25 @@
+name: Copilot setup steps
+
+# What a Copilot agent in the cloud gets before it starts, so that it can run the lint and the tests of a home: the same
+# tools as the checks in ci.yml. GitHub reads this file from the default branch, and only a job of this name.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/copilot-setup-steps.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Developer packages
+        run: npm ci --ignore-scripts && pip install ruff==0.17.8

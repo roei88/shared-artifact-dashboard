@@ -52,7 +52,8 @@ function readTasks(args, items, project) {
     mine.map(([i, d]) => [i, `${project.symbol}-${Number.isInteger(d.data.num) ? d.data.num : '?'}`]),
   );
   if (args.key) {
-    const hit = mine.filter(([i]) => keys[i] === args.key);
+    const asked = currentKey(args.key, project);
+    const hit = mine.filter(([i]) => keys[i] === asked);
     if (!hit.length) {
       throw new Refused(`${args.key}: no such task`);
     }

@@ -6,7 +6,10 @@ var numFloors = {};
 function highestNumber(pid) {
   var top = numFloors[pid] || 0;
   var loc = readUnsaved().items || {};
-  var pattern = new RegExp('^' + symbolOf(pid).replace(/[^A-Za-z0-9]/g, '') + '-(\\d+)');
+  var letters = symbolsOf(pid).map(function (symbol) {
+    return symbol.replace(/[^A-Za-z0-9]/g, '');
+  });
+  var pattern = new RegExp('^(?:' + letters.join('|') + ')-(\\d+)');
   function see(number) {
     if (number > top) {
       top = number;

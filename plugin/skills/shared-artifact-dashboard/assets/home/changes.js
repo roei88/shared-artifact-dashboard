@@ -29,6 +29,12 @@ const PLAN_OPS = 50;
 
 class Refused extends Error {}
 
+// a key with letters that the project had before means the same task today
+function currentKey(key, project) {
+  const [, symbol, num] = /^([A-Z][A-Z0-9]{1,4})-(\d+)$/.exec(String(key || '')) || [];
+  return (project.aliases || []).includes(symbol) ? `${project.symbol}-${num}` : key;
+}
+
 function refuseIf(bad, message) {
   if (bad) {
     throw new Refused(message);
@@ -155,11 +161,12 @@ class Plan {
     return `${this.project.symbol}-${d.num}`;
   }
 
-  find(key) {
+  find(asked) {
+    const key = currentKey(asked, this.project);
     const hit = Object.keys(this.items).filter(
       (i) => this.mine(this.items[i].data) && this.key(this.items[i].data) === key,
     );
-    refuseIf(hit.length !== 1, `${key}: ${hit.length ? 'used by several tasks' : 'no such task'}`);
+    refuseIf(hit.length !== 1, `${asked}: ${hit.length ? 'used by several tasks' : 'no such task'}`);
     return hit[0];
   }
 
@@ -179,8 +186,10 @@ class Plan {
     const nums = Object.values(this.items)
       .filter((d) => this.mine(d.data))
       .map((d) => d.data.num || 0);
-    const symbol = this.project.symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const logged = new RegExp(`^${symbol}-(\\d+)`);
+    // also the letters the project had before: the number of a deleted task is not given out again
+    const symbols = [this.project.symbol, ...(this.project.aliases || [])];
+    const letters = symbols.map((s) => String(s).replace(/[^A-Za-z0-9]/g, '')).join('|');
+    const logged = new RegExp(`^(?:${letters})-(\\d+)`);
     for (const d of Object.values(this.log)) {
       const m = logged.exec(String(d.data.key || ''));
       if (m) {

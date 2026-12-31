@@ -650,7 +650,10 @@ export class Board extends DurableObject {
     if (!symbol || symbol === ABOUT.project.symbol) {
       return ABOUT.project;
     }
-    const hit = Object.entries(this.collection('projects')).find(([, d]) => d.data.symbol === symbol);
+    const projects = Object.entries(this.collection('projects'));
+    const hit =
+      projects.find(([, d]) => d.data.symbol === symbol) ||
+      projects.find(([, d]) => (d.data.aliases || []).includes(symbol));
     if (!hit) {
       throw new Refusal('invalid_argument', `there is no project "${String(symbol).slice(0, 20)}"`);
     }
@@ -708,10 +711,11 @@ export class Board extends DurableObject {
       };
       const changes = Array.isArray(request.changes) ? request.changes : [];
       const symbols = new Set([project, ...changes.map((c) => symbolOf(c && c.key))].filter(Boolean));
-      if (symbols.size > 1) {
+      const named = [...symbols].map((symbol) => this.projectFor(symbol));
+      if (new Set(named.map((p) => p.id)).size > 1) {
         throw new Refusal('invalid_argument', 'one request changes one project: send one for each');
       }
-      const about = { ...this.aboutFor(me), project: this.projectFor([...symbols][0]) };
+      const about = { ...this.aboutFor(me), project: named[0] || ABOUT.project };
       const { ops, keys, notes } = planChange(request, docs, about, new Date());
       let seq = this.top();
       const before = { ...this.stored() };
@@ -1266,6 +1270,11 @@ export class Board extends DurableObject {
       throw new Refusal('invalid_argument', '"docs" is a list');
     }
     docs.forEach((d) => checkOps([{ op: 'set', path: d && d.path, data: d && d.data }]));
+    // the same size as any other write, and all of them before anything is deleted
+    const large = docs.find((d) => new TextEncoder().encode(JSON.stringify(d.data)).length > MAX_DOC);
+    if (large) {
+      throw new Refusal('too_large', `"${large.path}" is over ${MAX_DOC / 1024} KiB`);
+    }
     this.transaction(() => {
       // what a copy does not carry stays: each person's own documents and the stored backups
       const carried = "path not like 'data/users/%' and path not like 'backups/%' and path not like 'backup_parts/%'";

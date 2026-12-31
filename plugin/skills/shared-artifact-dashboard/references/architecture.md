@@ -32,7 +32,7 @@ The look "fields" asks Google Fonts for Assistant and Secular One; "editor" uses
   Whether a task is blocked is never stored: `blockersOf()` works it out from the tasks it names. One that is closed, dropped, archived or deleted blocks nothing.
 - `releases`: project, name, status (planned, active, released, archived), prevStatus, order, targetDate, releasedAt, build, notes. The id is the name in the main project and `<project>~<name>` in others.
 - `log`: project, at, who, by, col, itemId, key, title, action, details.
-- `projects`: name, symbol, icon. A document without `project` belongs to the main project, which is defined in the page (`MAIN_PROJECT`).
+- `projects`: name, symbol, icon, and `aliases` (the symbols it had). A document without `project` belongs to the main project, which is defined in the page (`MAIN_PROJECT`).
 - `backups`, `backup_parts`, `board_state`: the board's own daily copies and the lease that lets only one open page make them.
 
 ## Loading

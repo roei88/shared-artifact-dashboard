@@ -267,8 +267,40 @@ test('an agent reads and changes a second project, by the letters of its keys or
   assert.equal((await h.call(agent, '/api/tasks')).json.tasks.length, 0, 'without one, the main project');
   assert.equal((await h.call(agent, '/api/tasks?project=NOPE')).status, 400);
   const main = (await change([{ create: { title: 'here', release: '' } }])).json.keys[0];
-  const mixed = await change([{ key: main, set: { status: 'doing' } }, { key: 'ABC-1', set: { sev: 2 } }]);
+  const mixed = await change([
+    { key: main, set: { status: 'doing' } },
+    { key: 'ABC-1', set: { sev: 2 } },
+  ]);
   assert.equal(mixed.status, 400, mixed.text);
+});
+
+test('a project whose symbol changed still answers to the old keys, and numbers go on', async (h) => {
+  const agent = await h.agent(h.owner, 'Codex');
+  const project = { name: 'Second', symbol: 'NEW', aliases: ['OLD'] };
+  await h.write([
+    { op: 'set', path: 'projects/old', data: project },
+    { op: 'set', path: 'items/o1', data: { num: 1, title: 'x', type: 'task', status: 'new', project: 'old' } },
+    { op: 'set', path: 'log/l1', data: { key: 'OLD-7', action: 'deleted', project: 'old' } },
+  ]);
+  assert.equal((await h.call(agent, '/api/tasks?key=OLD-1')).json.task.key, 'NEW-1');
+  const change = (changes, more) => h.call(agent, '/api/change', 'POST', { changes, ...more });
+  assert.equal((await change([{ key: 'OLD-1', set: { status: 'doing' } }])).status, 200);
+  const made = await change([{ create: { title: 'next', release: '' } }], { project: 'OLD' });
+  assert.deepEqual(made.json.keys, ['NEW-8'], made.text);
+});
+
+test('a copy with a document that is too large is refused whole, and what is there stays', async (h) => {
+  await h.write([{ op: 'set', path: 'releases/r1', data: { name: '1.0' } }]);
+  const docs = [
+    { path: 'releases/r2', data: { name: '2.0' } },
+    { path: 'releases/big', data: { name: 'x'.repeat(300 * 1024) } },
+  ];
+  const r = await h.call(h.owner, '/api/copy', 'POST', { docs, replace: true });
+  assert.equal(r.json.code, 'too_large', r.text.slice(0, 200));
+  assert.deepEqual(
+    (await h.docs()).docs.map((d) => d.path),
+    ['releases/r1'],
+  );
 });
 
 test('a removed person is out, with their agents, and their socket closes', async (h) => {

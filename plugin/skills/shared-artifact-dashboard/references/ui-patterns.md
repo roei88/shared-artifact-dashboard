@@ -80,7 +80,7 @@ function renderReleasePanel(){var reopen=!!$('vb-menu');drawReleasePanel();
 
 - A button in the top line: `[icon] Project PRJ v`, same format as the dropdowns; the label word hides below 1440px.
 - Menu: each project with icon, name, symbol and task count; "+ New project"; "Edit project".
-- Form (modal dialog, Escape and backdrop close): name (used in the title), symbol (2-5 latin letters/digits, starts with a letter, forced to upper case, unique, locked after creation), optional image (resized to 96px), live preview of the generated icon.
+- Form (modal dialog, Escape and backdrop close): name (used in the title), symbol (2-5 latin letters/digits, starts with a letter, forced to upper case, unique; that of the main project comes from the config, another one can be changed after a confirmation, and the old letters stay in `aliases` so that keys written before still find their task), optional image (resized to 96px), live preview of the generated icon.
 
 ## 7b. Expanded card: actions and closing
 

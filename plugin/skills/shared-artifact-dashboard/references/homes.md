@@ -1,6 +1,6 @@
 # A home for the board: for people without a Claude account
 
-A home is one small program that serves the same board page and keeps the data itself. People join with a link, without an account. Agents of any tool read and change tasks with a key of their own. Everything is set up with `scripts/home.py` (`python3` on Mac and Linux).
+A home is the board's own server, instead of a claude.ai Artifact. There are two kinds that others can reach: a Cloudflare account, and a container (Railway or a server of your own); it can also run on one computer only, to try it. It is one small program that serves the same board page and keeps the data itself. People join with a link, without an account. Agents of any tool read and change tasks with a key of their own. Everything is set up with `scripts/home.py` (`python3` on Mac and Linux).
 
 ## Which home
 

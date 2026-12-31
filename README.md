@@ -1,6 +1,6 @@
 # shared-artifact-dashboard
 
-A shared task board for a small team, inside one claude.ai Artifact or in a home of your own. Claude builds it for you and keeps its tickets up to date. The board itself is in 10 languages (English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German and Hebrew; Arabic and Hebrew right to left). The translations were made and checked by a model, not by native speakers. A board can replace any text, and add its own texts and languages.
+A shared task board for a small team, inside one claude.ai Artifact or on a server of your own: a Cloudflare account, or a container (Railway or any server). Claude builds it for you and keeps its tickets up to date. The board itself is in 10 languages (English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German and Hebrew; Arabic and Hebrew right to left). The translations were made and checked by a model, not by native speakers. A board can replace any text, and add its own texts and languages.
 
 ### [Try the live demo](https://roei88.github.io/shared-artifact-dashboard/)
 
@@ -50,12 +50,12 @@ You can also [build the demo on your own computer](docs/details.md#build-the-dem
 ## What you need
 
 - A Claude plan that lets artifacts store data: Pro, Max, Ultra, Team or Enterprise.
-- An Artifact board: a Claude account for every person on it. A board in [its own home](plugin/skills/shared-artifact-dashboard/references/homes.md) (Cloudflare, a container or your computer): people join by a link, without an account, and agents of any tool work on it with a key.
+- An Artifact board: a Claude account for every person on it. A board on [its own server, called a home](plugin/skills/shared-artifact-dashboard/references/homes.md) (a Cloudflare account or a container; or your computer only, to try it): people join by a link, without an account, and agents of any tool work on it with a key.
 - Python 3.9+. For the page tests also Node 22+ and Chrome, Edge or Chromium.
 
 ## Your data
 
-Everything is stored in your own artifact, or in your own home if you set one up, with a copy in each viewer's browser. There is no server of ours and no analytics. The page loads fonts from Google (`fonts.googleapis.com`) and three libraries (SortableJS, html2canvas, jsPDF) from `cdnjs.cloudflare.com`. A copy to a Google Doc is off unless you turn it on. [Everything about data and security](SECURITY.md)
+Everything is stored in your own artifact, or on your own server if you set one up, with a copy in each viewer's browser. There is no server of ours and no analytics. The page loads fonts from Google (`fonts.googleapis.com`) and three libraries (SortableJS, html2canvas, jsPDF) from `cdnjs.cloudflare.com`. A copy to a Google Doc is off unless you turn it on. [Everything about data and security](SECURITY.md)
 
 ## More
 

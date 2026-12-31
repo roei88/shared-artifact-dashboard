@@ -4,11 +4,11 @@ What is new in each version, with pictures: [0.1.3](docs/releases/0.1.3.md), [0.
 
 ## 0.1.3 - 2026-12-31
 
-A board can have a home of its own, for people without a Claude account and agents of any tool. A board that is an Artifact needs nothing.
+A board can run on a server of your own (a "home") instead of an Artifact, for people without a Claude account and agents of any tool. A board that is an Artifact needs nothing.
 
 New:
 
-- A home: the same board page on Cloudflare, in a container or on one computer. People join by a link. Set up with `home.py` (`references/homes.md`).
+- A home: the same board page on Cloudflare or in a container (or on one computer only, to try it). People join by a link. Set up with `home.py` (`references/homes.md`).
 - Any tool connects. Signing in comes first, without a key to copy: Cursor, Codex, Claude Code, Claude on the web, desktop and phone, and ChatGPT (which connects a server of your own only on the Business, Enterprise and Edu plans, on the web). A key is the second way, over MCP or plain HTTP.
 - An existing board moves in with `home.py import`; `home.py copy` takes it out again.
 - 10 whole languages: English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German and Hebrew. A file for each, loaded when a viewer chooses it. They were translated and reviewed by a model, not by native speakers; Portuguese, Russian and German were reviewed by the same model that translated them.

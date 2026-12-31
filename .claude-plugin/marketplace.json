@@ -1,8 +1,8 @@
 {
   "name": "shared-artifact-dashboard",
-  "description": "Shared boards for tasks, bugs and releases, as a claude.ai Artifact or in a home of your own.",
+  "description": "Shared boards for tasks, bugs and releases, as a claude.ai Artifact or on your own server (Cloudflare or a container).",
   "owner": { "name": "Roy Cohen" },
   "plugins": [
-    { "name": "shared-artifact-dashboard", "source": "./plugin", "description": "Shared, database-backed boards, as a claude.ai Artifact or in a home of your own: build one, change it, update its tickets safely." }
+    { "name": "shared-artifact-dashboard", "source": "./plugin", "description": "Shared, database-backed boards, as a claude.ai Artifact or on your own server (Cloudflare or a container): build one, change it, update its tickets safely." }
   ]
 }

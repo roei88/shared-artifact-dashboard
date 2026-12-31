@@ -47,7 +47,7 @@ No config for this board yet? Make one from `assets/board.config.example.json` w
 
 ## New board
 
-First ask where it will live: an Artifact (everyone has a Claude account) or a home (people join by a link: `references/homes.md`). For a home, do steps 1 to 3, then follow `homes.md` in place of 4 to 7.
+First ask where it will live: an Artifact (everyone has a Claude account) or a home, which is a server of their own, on Cloudflare or in a container (people join by a link: `references/homes.md`). For a home, do steps 1 to 3, then follow `homes.md` in place of 4 to 7.
 
 1. Copy `assets/board.config.example.json` to the person's own folder and fill it in with them: language (`lang`: one of `en`, `zh`, `hi`, `es`, `ar`, `fr`, `pt`, `ru`, `de`, `he`; for `he` start from `board.config.example.he.json`; all 10 are offered, `languages` narrows the list), name, key prefix (`symbol`), people, packages. A short tour opens on each person's first visit and from the "?" button; `"tour": false` leaves it out. `theme` is the look: `fields` (the default), `green`, `editor` or `auto`; `mode` is light or dark: `auto` (as in Claude), `device`, `light` or `dark`; each viewer can choose another, light or dark, and another language, by the button beside the settings or in the settings (the gear button). `lang` is only the language the board opens in. Offer the ready easter egg, `"eggs": {"preset": "dogs"}`: two dogs run when a task is done. Keep the file out of any public repository.
 2. `py build_board.py board.config.json board.html`

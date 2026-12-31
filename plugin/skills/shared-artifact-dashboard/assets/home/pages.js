@@ -181,10 +181,10 @@ function keyEnd(a, T) {
   }
   const at = new Date(a.ends);
   const left = at - Date.now();
-  const date = `\u2068${at.toLocaleDateString(document.documentElement.lang)}\u2069`;
+  const day = at.toLocaleDateString(document.documentElement.lang);
   return Object.assign(document.createElement('span'), {
     className: left <= 0 ? 'ended' : left < 7 * 864e5 ? 'soon' : 'note',
-    textContent: left <= 0 ? T('home.agent_ended') : T('home.agent_ends', { date }),
+    textContent: left <= 0 ? T('home.agent_ended') : T('home.agent_ends', { date: `\u2068${day}\u2069` }),
   });
 }
 

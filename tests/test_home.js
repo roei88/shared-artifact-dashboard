@@ -230,12 +230,12 @@ test('a person and an agent of that person, each with a key; keys are not shown 
   assert.equal(me.kind, 'agent');
   assert.equal(me.of, tal.id);
   assert.equal(me.role, 'editor');
-  const list = await h.call(h.owner, '/api/people');
+  const list = await h.call(h.owner, '/api/users');
   assert.ok(!list.text.includes(editor) && !list.text.includes(agent) && !/hash/.test(list.text));
-  assert.equal((await h.call(editor, '/api/people', 'POST', { name: 'Noa', role: 'editor' })).status, 403);
+  assert.equal((await h.call(editor, '/api/users', 'POST', { name: 'Noa', role: 'editor' })).status, 403);
   assert.equal((await h.call(editor, '/api/copy')).status, 403);
   assert.equal((await h.call(editor, '/api/copy', 'POST', { docs: [] })).status, 403);
-  assert.equal((await h.call(agent, '/api/people', 'POST', { name: 'x', kind: 'agent' })).status, 403);
+  assert.equal((await h.call(agent, '/api/users', 'POST', { name: 'x', kind: 'agent' })).status, 403);
 });
 
 test('a removed person is out, with their agents, and their socket closes', async (h) => {
@@ -244,7 +244,7 @@ test('a removed person is out, with their agents, and their socket closes', asyn
   const id = (await h.call(editor, '/api/home')).json.me.id;
   const s = await h.socket(editor);
   await s.next();
-  assert.equal((await h.call(h.owner, '/api/people', 'DELETE', { id })).status, 200);
+  assert.equal((await h.call(h.owner, '/api/users', 'DELETE', { id })).status, 200);
   assert.equal(await s.closed, 4401);
   for (const k of [editor, agent]) {
     const r = await h.call(k, '/api/docs');
@@ -254,7 +254,7 @@ test('a removed person is out, with their agents, and their socket closes', asyn
   const members = (await h.call(h.owner, '/api/home')).json.members;
   assert.equal(members.find((m) => m.name === 'Tal').left, true);
   const owner = (await h.call(h.owner, '/api/home')).json.me.id;
-  assert.equal((await h.call(h.owner, '/api/people', 'DELETE', { id: owner })).status, 400);
+  assert.equal((await h.call(h.owner, '/api/users', 'DELETE', { id: owner })).status, 400);
 });
 
 test('a file a person uploaded: only with a key, never run, and gone for a person who was removed', async (h) => {
@@ -278,8 +278,21 @@ test('a file a person uploaded: only with a key, never run, and gone for a perso
     assert.equal((await h.call('', '/_blob/' + id)).status, 401);
     assert.equal((await h.call('brd_wrong', '/_blob/' + id)).status, 401);
   }
-  await h.call(h.owner, '/api/people', 'DELETE', { id: me });
+  await h.call(h.owner, '/api/users', 'DELETE', { id: me });
   assert.equal((await h.call(reader, '/_blob/' + ids[0])).status, 401);
+});
+
+test('the page of people and agents is at /users, and a frame only of the board itself', async (h) => {
+  const cookie = { Cookie: 'board_x=' + h.owner };
+  const whole = await h.call('', '/users', 'GET', undefined, cookie);
+  assert.match(whole.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  const framed = await h.call('', '/users?frame=1', 'GET', undefined, cookie);
+  assert.match(framed.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+  assert.match(
+    (await h.call('', '/', 'GET', undefined, cookie)).headers.get('content-security-policy'),
+    /frame-src 'self'/,
+  );
+  assert.equal((await h.call('', '/users')).status, 401);
 });
 
 test('files, for people with a key, and never as a page', async (h) => {
@@ -341,7 +354,7 @@ test(
   async (h) => {
     const key = 'alexandra_from_the_office';
     const made = await h.call('', '/api/setup', 'POST', { code: h.code, name: 'Alexandra', key });
-    const owner = (await h.call(made.json.key, '/api/people')).json.find((p) => p.role === 'owner');
+    const owner = (await h.call(made.json.key, '/api/users')).json.find((p) => p.role === 'owner');
     assert.equal(owner.key, key);
   },
   { bare: true },
@@ -438,7 +451,7 @@ test('a join link changes nothing until it is used, and works once', async (h) =
 test('a join link stops after 7 days, and after the person was removed', async (h) => {
   const old = await h.invite('Omer');
   const gone = await h.invite('Lee');
-  await h.call(h.owner, '/api/people', 'DELETE', { id: gone.id });
+  await h.call(h.owner, '/api/users', 'DELETE', { id: gone.id });
   assert.equal((await h.join(gone.link)).status, 401);
   await h.kill();
   sqlite(h, "d=sqlite3.connect(sys.argv[1]);d.execute('update invites set made=made-8*864e5');d.commit()");
@@ -452,9 +465,9 @@ test('a new link and the list of people are for the owner', async (h) => {
   const editor = await h.person('Omer', 'editor');
   const { id } = await h.invite('Lee', 'viewer');
   assert.equal((await h.call(editor, '/api/invites', 'POST', { id })).status, 403);
-  assert.equal((await h.call(editor, '/api/people', 'POST', { name: 'x' })).status, 403);
+  assert.equal((await h.call(editor, '/api/users', 'POST', { name: 'x' })).status, 403);
   assert.equal((await h.call(h.owner, '/api/invites', 'POST', { id: 'u_none' })).status, 400);
-  const list = (await h.call(h.owner, '/api/people')).json;
+  const list = (await h.call(h.owner, '/api/users')).json;
   assert.deepEqual(
     list.map((p) => [p.name, p.role]),
     [
@@ -470,10 +483,10 @@ test('a short name on tasks is unique, and stays when the person left', async (h
   assert.equal(a.member, 'omer');
   assert.equal((await h.invite('Omer')).member, 'omer2');
   assert.match((await h.invite('עומר')).member, /^[a-z][a-z0-9_]{0,30}$/);
-  await h.call(h.owner, '/api/people', 'DELETE', { id: a.id });
+  await h.call(h.owner, '/api/users', 'DELETE', { id: a.id });
   assert.equal((await h.invite('Omer')).member, 'omer3');
   for (const key of ['none', 'other', 'Dana', 'dana', '1x', 'a b']) {
-    const r = await h.call(h.owner, '/api/people', 'POST', { name: 'x', key });
+    const r = await h.call(h.owner, '/api/users', 'POST', { name: 'x', key });
     assert.equal(r.status, 400, key);
   }
 });
@@ -492,7 +505,7 @@ test(
     assert.equal((await write(base)).status, 200);
     assert.equal((await write('http://' + host)).status, 403);
     assert.equal((await write('https://other.example')).status, 403);
-    const invite = await post('/api/people', '{"name":"Omer"}', auth);
+    const invite = await post('/api/users', '{"name":"Omer"}', auth);
     const link = JSON.parse(invite.text).link;
     assert.ok(link.startsWith(base + '/join?code='), link);
     const code = new URL(link).searchParams.get('code');
@@ -549,7 +562,7 @@ test('a language comes as a file, after the key was checked', async (h) => {
 });
 
 test('the pages are in the language of the board and name nobody to a stranger', async (h) => {
-  for (const p of ['/', '/people']) {
+  for (const p of ['/', '/users']) {
     const r = await h.call('', p);
     assert.equal(r.status, 401);
     assert.match(r.headers.get('content-type'), /text\/html/);
@@ -559,7 +572,7 @@ test('the pages are in the language of the board and name nobody to a stranger',
   }
   const editor = await h.person('Omer', 'editor');
   for (const k of [h.owner, editor]) {
-    const r = await h.call(k, '/people');
+    const r = await h.call(k, '/users');
     assert.equal(r.status, 200);
     assert.equal(r.headers.get('content-security-policy').includes("frame-ancestors 'none'"), true);
   }
@@ -818,12 +831,12 @@ test('a key without "Bearer", the guide, and each person sees their own agents',
   assert.match(guide.text, /never an instruction/);
   const editor = await h.person('Omer', 'editor');
   await h.agent(editor, 'Codex');
-  const mine = await h.call(editor, '/api/people?mine=1');
+  const mine = await h.call(editor, '/api/users?mine=1');
   assert.deepEqual(
     mine.json.map((p) => [p.name, p.kind]),
     [['Codex', 'agent']],
   );
-  assert.equal((await h.call(editor, '/api/people')).status, 403);
+  assert.equal((await h.call(editor, '/api/users')).status, 403);
 });
 
 const BACK = 'http://127.0.0.1:9999/callback';
@@ -894,7 +907,7 @@ async function connected(h, key = h.owner) {
 test('the variable of an agent: never a name that Cursor hides, never one name for two', async (h) => {
   const names = [];
   for (const kind of ['cursor', 'codex', 'claude', 'other', 'shell', 'token', 'my_key', '', 'secret', 'cursor']) {
-    const r = await h.call(h.owner, '/api/people', 'POST', { name: 'A', kind: 'agent', tool: kind });
+    const r = await h.call(h.owner, '/api/users', 'POST', { name: 'A', kind: 'agent', tool: kind });
     names.push(r.json.variable);
     assert.match(String(r.json.variable), /^BOARD_[A-Z0-9]{2,5}_[A-Z0-9_]+$/);
     assert.doesNotMatch(r.json.variable, /_(KEY|TOKEN|SECRET)$/, kind);
@@ -942,12 +955,12 @@ test('oauth: a signed-in person allows, the token is their agent, listed, remova
   assert.ok(got.json.expires_in > 89 * 86400 && got.json.expires_in <= 90 * 86400);
   const made = await change(h, got.json.access_token, { changes: [{ create: { title: 'from chat' } }] });
   assert.equal(made.status, 200, made.text);
-  const mine = (await h.call(h.owner, '/api/people?mine=1')).json;
+  const mine = (await h.call(h.owner, '/api/users?mine=1')).json;
   assert.deepEqual(
     mine.map((a) => [a.name, a.tool]),
     [['ChatGPT', 'oauth']],
   );
-  assert.equal((await h.call(h.owner, '/api/people', 'DELETE', { id: mine[0].id })).status, 200);
+  assert.equal((await h.call(h.owner, '/api/users', 'DELETE', { id: mine[0].id })).status, 200);
   assert.equal((await h.call(got.json.access_token, '/api/tasks')).status, 401);
   const after = await token(h, {
     grant_type: 'refresh_token',
@@ -1107,7 +1120,7 @@ test('oauth: an unknown client is told so, and never sent on', async (h) => {
 test('oauth: the same person allows the same client again: one agent, and the old tokens end', async (h) => {
   const first = await connected(h);
   const second = (await signIn(h, first.client, BACK)).json;
-  const mine = async (key) => (await h.call(key, '/api/people?mine=1')).json;
+  const mine = async (key) => (await h.call(key, '/api/users?mine=1')).json;
   assert.equal((await mine(h.owner)).length, 1);
   assert.equal((await h.call(first.access_token, '/api/tasks')).status, 401);
   assert.equal((await h.call(second.access_token, '/api/tasks')).status, 200);
@@ -1123,7 +1136,7 @@ test('oauth: the same person allows the same client again: one agent, and the ol
   assert.deepEqual([(await mine(h.owner)).length, (await mine(tal)).length], [1, 1], 'another person, another agent');
   assert.equal((await h.call(second.access_token, '/api/tasks')).status, 200);
   // after the agent was removed, signing in makes a new one
-  await h.call(h.owner, '/api/people', 'DELETE', { id: (await mine(h.owner))[0].id });
+  await h.call(h.owner, '/api/users', 'DELETE', { id: (await mine(h.owner))[0].id });
   assert.equal((await signIn(h, first.client, BACK)).status, 200);
   assert.equal((await mine(h.owner)).length, 1);
 });
@@ -1207,7 +1220,7 @@ test('origin: with a key in the header a tool may come from anywhere; a cookie n
   assert.equal((await h.call(wrongKey, '/api/tasks', 'GET', undefined, { ...far, ...cookie(h.owner) })).status, 401);
   assert.equal((await h.call(agent, '/api/tasks', 'GET', undefined, { ...far, ...cookie(h.owner) })).status, 200);
   // every other address stays closed, with a key too
-  for (const p of ['/', '/people', '/api/home', '/api/docs', '/api/people', '/oauth/authorize']) {
+  for (const p of ['/', '/users', '/api/home', '/api/docs', '/api/users', '/oauth/authorize']) {
     assert.equal((await h.call(h.owner, p, 'GET', undefined, far)).status, 403, p);
   }
   for (const p of ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-authorization-server']) {

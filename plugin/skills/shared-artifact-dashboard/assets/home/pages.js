@@ -19,10 +19,10 @@ li .name{flex:1 1 10rem}.left{opacity:.55}.note{opacity:.75}
 code{display:block;word-break:break-all;background:#8882;padding:.6rem;border-radius:8px;margin-block:.5rem}
 @media(prefers-color-scheme:dark){:root{--accent:#2e7d52}}`;
 
-function htmlPage(title, body, { status = 200, policy = '', sendsTo = '' } = {}) {
+function htmlPage(title, body, { status = 200, policy = '', sendsTo = '', framed = false } = {}) {
   const html = `<!doctype html><html lang="${ABOUT.lang}" dir="${ABOUT.dir}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body><h1>${escapeHtml(title)}</h1>${body}</body></html>`;
+<title>${escapeHtml(title)}</title><style>${STYLE}</style>${framed ? '<base target="_top">' : ''}</head><body>${framed ? '' : `<h1>${escapeHtml(title)}</h1>`}${body}</body></html>`;
   return new Response(html, {
     status,
     headers: {
@@ -30,7 +30,7 @@ function htmlPage(title, body, { status = 200, policy = '', sendsTo = '' } = {})
       'Cache-Control': 'no-store',
       'Referrer-Policy': 'same-origin',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'${sendsTo}; frame-ancestors 'none'; base-uri 'none'${policy}`,
+      'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'${sendsTo}; frame-ancestors ${framed ? "'self'" : "'none'"}; base-uri 'none'${policy}`,
     },
   });
 }
@@ -159,17 +159,17 @@ function agentsScript(texts, symbol, linesOf) {
     const li = el('li', '', { className: 'row' });
     const name = el('span', '', { className: 'name' });
     name.append(el('bdi', a.name));
-    const remove = el('button', T('home.people_remove'), { type: 'button' });
+    const remove = el('button', T('home.users_remove'), { type: 'button' });
     remove.onclick = () => {
-      if (window.confirm(T('home.people_remove_ask', { name: a.name }))) {
-        api('/api/people', 'DELETE', { id: a.id }).then(load, failed);
+      if (window.confirm(T('home.users_remove_ask', { name: a.name }))) {
+        api('/api/users', 'DELETE', { id: a.id }).then(load, failed);
       }
     };
     li.append(name, remove);
     return li;
   }
   const load = () =>
-    api('/api/people?mine=1', 'GET').then((agents) => byId('agents').replaceChildren(...agents.map(row)), failed);
+    api('/api/users?mine=1', 'GET').then((agents) => byId('agents').replaceChildren(...agents.map(row)), failed);
 
   function signIn(tool, title, lines) {
     const parts = [el('h3', T('home.agent_sign_in'))];
@@ -218,7 +218,7 @@ function agentsScript(texts, symbol, linesOf) {
   form.onsubmit = (e) => {
     e.preventDefault();
     const tool = select.value;
-    api('/api/people', 'POST', { name: form.elements.name.value, kind: 'agent', tool }).then((a) => {
+    api('/api/users', 'POST', { name: form.elements.name.value, kind: 'agent', tool }).then((a) => {
       form.reset();
       made(tool, a);
       load();
@@ -231,7 +231,7 @@ function agentsScript(texts, symbol, linesOf) {
 
 // runs in the browser; written as a function so that it is checked as code. T and me come with it
 // eslint-disable-next-line max-lines-per-function -- one script of one page, sent to the browser as it is
-function peopleScript(texts, me) {
+function usersScript(texts, me) {
   // eslint-disable-next-line no-shadow
   const T = (key, values = {}) => (texts[key] || key).replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
   const el = (tag, text, more) => {
@@ -257,20 +257,20 @@ function peopleScript(texts, me) {
     copy.onclick = () => navigator.clipboard.writeText(secret).then(() => (copy.textContent = T('home.copied')));
     out.replaceChildren(el('p', text), el('code', secret, { dir: 'ltr' }), copy);
   }
-  const invite = (name, link) => show(T('home.people_link', { name: name }), link);
+  const invite = (name, link) => show(T('home.users_link', { name: name }), link);
   function row(p) {
     const li = el('li', '', { className: p.left ? 'row left' : 'row' });
     const name = el('span', '', { className: 'name' });
     name.append(el('bdi', p.name));
     li.append(name);
-    li.append(el('span', p.left ? T('home.people_left') : roles[p.role], { className: 'note' }));
+    li.append(el('span', p.left ? T('home.users_left') : roles[p.role], { className: 'note' }));
     if (!p.left && p.id !== me.id) {
-      const again = el('button', T('home.people_new_link'), { type: 'button' });
+      const again = el('button', T('home.users_new_link'), { type: 'button' });
       again.onclick = () => api('/api/invites', 'POST', { id: p.id }).then((a) => invite(p.name, a.link), failed);
-      const remove = el('button', T('home.people_remove'), { type: 'button' });
+      const remove = el('button', T('home.users_remove'), { type: 'button' });
       remove.onclick = () => {
-        if (window.confirm(T('home.people_remove_ask', { name: p.name }))) {
-          api('/api/people', 'DELETE', { id: p.id }).then(load, failed);
+        if (window.confirm(T('home.users_remove_ask', { name: p.name }))) {
+          api('/api/users', 'DELETE', { id: p.id }).then(load, failed);
         }
       };
       li.append(...(p.kind === 'person' ? [again, remove] : [remove]));
@@ -278,7 +278,7 @@ function peopleScript(texts, me) {
     return li;
   }
   function load() {
-    return api('/api/people', 'GET').then((people) => {
+    return api('/api/users', 'GET').then((people) => {
       list.replaceChildren(...people.filter((p) => p.kind === 'person').map(row));
     }, failed);
   }
@@ -287,7 +287,7 @@ function peopleScript(texts, me) {
     form.onsubmit = (e) => {
       e.preventDefault();
       const name = form.elements.name.value;
-      api('/api/people', 'POST', { name, role: form.elements.role.value }).then((a) => {
+      api('/api/users', 'POST', { name, role: form.elements.role.value }).then((a) => {
         form.reset();
         invite(name, a.link);
         load();
@@ -298,12 +298,12 @@ function peopleScript(texts, me) {
 }
 
 function inviteForm() {
-  return `<h2>${escapeHtml(T('home.people_invite'))}</h2><form id="invite">
-<label>${escapeHtml(T('home.people_name'))} <input name="name" required maxlength="60" autocomplete="off"></label>
-<label>${escapeHtml(T('home.people_role'))} <select name="role">
+  return `<h2>${escapeHtml(T('home.users_invite'))}</h2><form id="invite">
+<label>${escapeHtml(T('home.users_name'))} <input name="name" required maxlength="60" autocomplete="off"></label>
+<label>${escapeHtml(T('home.users_role'))} <select name="role">
 <option value="editor">${escapeHtml(T('home.role_editor'))}</option>
 <option value="viewer">${escapeHtml(T('home.role_viewer'))}</option></select></label>
-<button class="main">${escapeHtml(T('home.people_invite'))}</button></form><ul id="list"></ul>`;
+<button class="main">${escapeHtml(T('home.users_invite'))}</button></form><ul id="list"></ul>`;
 }
 
 const TOOLS = [
@@ -322,19 +322,20 @@ function agentForm() {
 <label>${escapeHtml(T('home.agent_tool'))} <select id="agent-tool">${options}</select></label>
 <section id="agent-sign-in"></section>
 <section id="agent-key"><h3>${escapeHtml(T('home.agent_with_key'))}</h3><p>${escapeHtml(T('home.agent_key_text'))}</p>
-<form id="agent"><label>${escapeHtml(T('home.people_name'))} <input name="name" required maxlength="60" autocomplete="off"></label>
+<form id="agent"><label>${escapeHtml(T('home.users_name'))} <input name="name" required maxlength="60" autocomplete="off"></label>
 <button>${escapeHtml(T('home.agent_add'))}</button></form><div id="agent-out" role="status"></div></section>
 <section id="agent-rules"></section>`;
 }
 
-function peoplePage(me) {
+function usersPage(me, framed) {
   const texts = Object.fromEntries(Object.entries(TEXTS).filter(([k]) => k.startsWith('home.')));
   const quoted = (v) => JSON.stringify(v).replaceAll('<', '\\u003c');
   const data = [texts, { id: me.id, role: me.role }].map(quoted);
   const agents = me.kind === 'person' && me.role !== 'viewer';
   const mine = `(${agentsScript})(${data[0]},${quoted(ABOUT.project.symbol)},${toolLines});`;
-  const body = `<p><a href="/">${escapeHtml(T('home.people_back'))}</a></p>
+  const back = framed ? '' : `<p><a href="/">${escapeHtml(T('home.users_back'))}</a></p>`;
+  const body = `${back}
 ${me.role === 'owner' ? inviteForm() : ''}<div id="out" role="status"></div>
-${agents ? agentForm() : ''}<script>(${peopleScript})(${data.join(',')});${agents ? mine : ''}</script>`;
-  return htmlPage(T('home.people_title'), body, { policy: "; script-src 'unsafe-inline'; connect-src 'self'" });
+${agents ? agentForm() : ''}<script>(${usersScript})(${data.join(',')});${agents ? mine : ''}</script>`;
+  return htmlPage(T('home.users_title'), body, { policy: "; script-src 'unsafe-inline'; connect-src 'self'", framed });
 }

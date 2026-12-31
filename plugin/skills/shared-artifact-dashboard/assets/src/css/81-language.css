@@ -40,6 +40,21 @@
     gap: 5px;
   }
 }
+.users-ico {
+  --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M2.5 20c.6-3.600 3.300-5.500 6.500-5.500s5.900 1.900 6.500 5.500M16 4.800a3.500 3.500 0 0 1 0 6.400M17.500 14.800c2.200.700 3.600 2.500 4 5.200'/%3E%3C/svg%3E");
+}
+#lp-users iframe {
+  display: block;
+  width: 100%;
+  height: min(70vh, 720px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.tabs .set-btn[aria-pressed='true'] {
+  box-shadow: inset 0 -3px 0 var(--brand);
+}
+.tabs .set-btn:not(.lang-btn),
 .tabs .lang-btn {
   flex: 0 0 44px;
   height: auto;

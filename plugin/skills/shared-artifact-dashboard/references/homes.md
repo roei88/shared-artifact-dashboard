@@ -36,7 +36,7 @@ The home never listens beyond this computer without `PUBLIC_URL`.
 
 ## People and agents
 
-The owner invites on `/people`: a link works once, for 7 days. Under "My agents" each person chooses a tool and gets its lines. An agent never has more rights than its person, and ends with them.
+The owner invites on `/users`: a link works once, for 7 days. Under "My agents" each person chooses a tool and gets its lines. An agent never has more rights than its person, and ends with them.
 
 Signing in is the first way: the tool gets the address `<home>/mcp`, the browser opens, and the person presses "Allow". No key is made.
 

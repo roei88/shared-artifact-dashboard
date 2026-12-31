@@ -1,6 +1,6 @@
 // The home of a board: its requests, documents, people and files. scripts/build_home.py joins the modules of this folder
 // into one worker.js, puts in BOARD_PAGE, LANGUAGE_FILES, LISTS, TEXTS and ABOUT, and imports DurableObject.
-/* global DurableObject, BOARD_PAGE, LANGUAGE_FILES, ABOUT, LISTS, TEXTS, planChange, Refused, readTasks, guideText, mcp, needInvitePage, signInFirstPage, removedPage, usedPage, joinPage, peoplePage, oauth, isOauthPath, OAUTH_OPEN */
+/* global DurableObject, BOARD_PAGE, LANGUAGE_FILES, ABOUT, LISTS, TEXTS, planChange, Refused, readTasks, guideText, mcp, needInvitePage, signInFirstPage, removedPage, usedPage, joinPage, usersPage, oauth, isOauthPath, OAUTH_OPEN */
 
 const MAX_OPS = 50;
 const MAX_DOC = 256 * 1024;
@@ -23,6 +23,7 @@ const POLICY = [
   "media-src 'self' blob:",
   "connect-src 'self'",
   "frame-ancestors 'none'",
+  "frame-src 'self'", // the page of people and agents opens inside the board
   "base-uri 'none'",
   "form-action 'self'",
 ].join('; ');
@@ -129,7 +130,7 @@ function keysOf(request) {
 }
 
 const OPEN = ['/api/setup', '/join']; // answered without a key
-const PAGES = ['/', '/people', '/oauth/authorize']; // a stranger gets a page here, not JSON
+const PAGES = ['/', '/users', '/oauth/authorize']; // a stranger gets a page here, not JSON
 const strangerPage = (path) => (path === '/oauth/authorize' ? signInFirstPage() : needInvitePage());
 const FOR_AGENTS = ['/mcp', '/api/tasks', '/api/change', '/api/guide'];
 
@@ -949,8 +950,8 @@ export class Board extends DurableObject {
     if (path === '/oauth/authorize') {
       return oauth(this, request, path, me);
     }
-    if (path === '/people' && method === 'GET') {
-      return peoplePage(me);
+    if (path === '/users' && method === 'GET') {
+      return usersPage(me, url.searchParams.has('frame'));
     }
     if (path.startsWith('/lang/') && method === 'GET') {
       return this.language(path);
@@ -994,8 +995,8 @@ export class Board extends DurableObject {
     if (path === '/api/files' && method === 'POST') {
       return json(await this.upload(request, me, random(24)));
     }
-    if (path === '/api/people') {
-      return this.people(method, body, me, url, address);
+    if (path === '/api/users') {
+      return this.users(method, body, me, url, address);
     }
     if (path === '/api/invites' && method === 'POST') {
       return json(await this.inviteRequest(await body(), me, address));
@@ -1006,7 +1007,7 @@ export class Board extends DurableObject {
     throw new Refusal('invalid_argument', 'there is no such address', undefined, 404);
   }
 
-  async people(method, body, me, url, address) {
+  async users(method, body, me, url, address) {
     if (method === 'POST') {
       return json(await this.addRequest(await body(), me, address));
     }

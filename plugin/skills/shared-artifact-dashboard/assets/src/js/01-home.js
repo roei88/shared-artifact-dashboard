@@ -32,12 +32,53 @@ if (HOME) {
     CONFIG.storagePrefix += '_' + HOME.board + '_' + HOME.me.id;
   })();
 }
+// people and agents: a button that is always in the main frame, and their page inside the board, as the settings are
+function peopleButton() {
+  var button = el('button', 'set-btn');
+  var panel = el('div', 'tpanel');
+  var head = el('div', 'sec-head');
+  var done = el('button', 'primary', T('settings.done'));
+  var title = el('h2', null, T('home.users_title'));
+  var frame = null;
+  button.id = 'users-btn';
+  button.type = done.type = 'button';
+  button.title = T('home.users_title');
+  button.setAttribute('aria-label', button.title);
+  button.setAttribute('aria-controls', 'lp-users');
+  button.append(el('span', 'set-ico users-ico'));
+  panel.id = 'lp-users';
+  title.id = 'users-h';
+  panel.setAttribute('role', 'region');
+  panel.setAttribute('aria-labelledby', title.id);
+  head.append(title, done);
+  panel.append(head);
+  $('lp-set').after(panel);
+  keepInFrame(button, function () {
+    $('tt-set').before(button);
+  });
+  onClick(button, function () {
+    if ($('pane-tasks').dataset.tt === 'users') {
+      return setTasksTab('items');
+    }
+    if (!frame) {
+      frame = el('iframe');
+      frame.title = T('home.users_title');
+      frame.allow = 'clipboard-write';
+      frame.src = '/users?frame=1';
+      panel.append(frame);
+    }
+    setTab('tasks');
+    $('createbox').hidden = true;
+    setTasksTab('users');
+  });
+  onClick(done, function () {
+    setTasksTab('items');
+    button.focus();
+  });
+}
 // what a home adds to the settings and the tools
 function homePage() {
-  var link = el('a', 'btn', T('home.people_title'));
-  link.id = 'set-people';
-  link.href = '/people';
-  $('set-diag').parentElement.append(link);
+  peopleButton();
   $('agent-db-text').previousElementSibling.textContent = T('guide.home.about');
   homeState();
   // someone was added since the page was opened: offer to load it again, at the same place

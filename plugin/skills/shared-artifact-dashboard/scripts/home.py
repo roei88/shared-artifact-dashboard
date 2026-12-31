@@ -634,10 +634,10 @@ def import_(a):
 
 
 def add_people(state):
-    have = {p["key"] for p in api(state, "/api/people") if p["kind"] == "person"}
+    have = {p["key"] for p in api(state, "/api/users") if p["kind"] == "person"}
     for m in state["members"]:
         if m["key"] not in have:
-            got = api(state, "/api/people", "POST", {"name": m["name"], "key": m["key"], "role": "editor"})
+            got = api(state, "/api/users", "POST", {"name": m["name"], "key": m["key"], "role": "editor"})
             say(f"A link for {m['name']}, it works once: {got['link']}")
 
 

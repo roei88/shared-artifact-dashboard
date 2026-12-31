@@ -1,4 +1,17 @@
 // Helpers for the elements of the page: finding and making them, clicks, panels, the status line, small dialogs.
+// a main control is in the main frame at every width: at its own place on a wide screen, beside the tabs on a narrow one
+function keepInFrame(button, atWide) {
+  var wide = matchMedia('(min-width:1180px)');
+  function place() {
+    if (wide.matches) {
+      atWide();
+    } else {
+      document.querySelector('.tabs').append(button);
+    }
+  }
+  wide.addEventListener('change', place);
+  place();
+}
 var $ = function (id) {
   return document.getElementById(id);
 };

@@ -57,7 +57,7 @@ module.exports = (t, tools) => {
     await p.until(cards);
     const read = () =>
       p.run(() => ({
-        link: document.querySelector('a[href="/people"]')?.textContent || '',
+        link: document.getElementById('users-btn')?.title || '',
         db: document.getElementById('agent-db-text').textContent,
         browser: document.getElementById('agent-text').textContent,
         about: document.getElementById('agent-db-text').previousElementSibling.textContent,
@@ -70,14 +70,14 @@ module.exports = (t, tools) => {
       !without.link &&
         without.db.includes('db_write') &&
         !without.db.includes('read_tasks') &&
-        on.link === T['home.people_title'] &&
+        on.link === T['home.users_title'] &&
         on.db.includes(ADDRESS + '/mcp') &&
         on.db.includes('read_tasks') &&
         on.db.includes('change_tasks') &&
         !/db_write|Artifact/.test(on.db + on.about) &&
         on.browser.includes(ADDRESS) &&
         !on.browser.includes('Claude account'),
-      '202 a home offers its people page and its own instructions for an agent; without a home there is neither ' +
+      '202 a home offers its page of people, on a button and its own instructions for an agent; without a home there is neither ' +
         JSON.stringify({ without: without.link, on }),
     );
   });

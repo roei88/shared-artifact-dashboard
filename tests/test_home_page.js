@@ -172,6 +172,30 @@ test('on a phone: an open question is answered, the answer changed twice, and tw
   assert.deepEqual(await p.run(() => window.__refused), []);
 });
 
+test('people and agents, and the settings, are in the main frame at every width, and open inside the board', async (h) => {
+  await fill(h);
+  const link = await ownerLink(h);
+  for (const width of [390, 1280]) {
+    const p = await open(h, width === 390 ? link : await ownerLink(h), { width });
+    for (const id of ['#users-btn', '#tt-set']) {
+      assert.ok(await p.run((s) => document.querySelector(s).getClientRects().length, id), id + ' at ' + width);
+    }
+    if (width === 390) {
+      await p.click('.tabs button'); // the other main tab: the two buttons stay
+      assert.ok(await p.run(() => document.getElementById('users-btn').getClientRects().length));
+    }
+    await p.click('#users-btn');
+    const inside = await p.until(
+      () => !!document.querySelector('#lp-users iframe')?.contentDocument?.querySelector('#out'),
+      [],
+      10000,
+    );
+    assert.ok(inside, 'the page is inside the board at ' + width);
+    assert.equal(await p.run(() => location.pathname), '/');
+    assert.deepEqual(await p.run(() => window.__refused), []);
+  }
+});
+
 test('a file goes up and shows, and a download gives a file', async (h) => {
   await fill(h);
   const p = await open(h, await ownerLink(h));
@@ -447,7 +471,7 @@ for (const [how, offline] of [
             await home.sleep(1000);
           }
           assert.ok((await kept()) > 0, 'nothing was kept to begin with');
-          assert.equal((await h.call(h.owner, '/api/people', 'DELETE', { id: tal.id })).status, 200);
+          assert.equal((await h.call(h.owner, '/api/users', 'DELETE', { id: tal.id })).status, 200);
           if (offline) {
             await m.up();
           }
@@ -528,11 +552,11 @@ for (const [code, status] of [
   );
 }
 
-// /people with a tool chosen; the answer reads what the page then offers
+// /users with a tool chosen; the answer reads what the page then offers
 async function agentsPage(h) {
   await fill(h);
   const p = await open(h, (await h.invite('Tal')).link);
-  await p.run(() => (window.location.href = '/people'));
+  await p.run(() => (window.location.href = '/users'));
   assert.ok(
     await p.until(() => !!document.querySelector('#agent-tool option'), [], 10000),
     'the list of tools is there',
@@ -604,7 +628,7 @@ test('my agents: the tools in their order, and signing in first, without a key',
   assert.match(other.rules.text, /AGENTS\.md/);
   assert.doesNotMatch(other.signIn.text, /needs an address on the internet/);
   assert.equal((await choose('shell')).signIn, null);
-  const mine = await p.run(() => fetch('/api/people?mine=1').then((r) => r.json()));
+  const mine = await p.run(() => fetch('/api/users?mine=1').then((r) => r.json()));
   assert.deepEqual(mine, [], 'no key was made');
   assert.deepEqual(p.errors, []);
 });

@@ -96,7 +96,7 @@ async function turned() {
   delete example.packages;
   delete example.sources; // left to the defaults, which turn with the language
   for (const lang of ['en', 'he']) {
-    const page = f('turned-' + lang + '.html');
+    const page = f('turned-' + lang + '/board.html');
     python(f('scripts/build_board.py'), json('turned-' + lang + '.json', { ...example, lang }), page);
     const b = await launch(page, data);
     try {
@@ -217,7 +217,7 @@ async function check(lang) {
     ...read(f(`assets/board.config.example${lang === 'he' ? '.he' : ''}.json`)),
     lang,
   });
-  const page = f(lang + '.html');
+  const page = f(lang + '/board.html');
   python(f('scripts/build_board.py'), config, page);
   const b = await launch(page, data);
   try {
@@ -561,7 +561,7 @@ async function drawnIn(p, code, selector) {
 async function control() {
   const all = Object.keys(languages);
   const ar = read(f('assets/lang/ar.json'));
-  const page = f('all.html');
+  const page = f('all/board.html');
   const ready = () => document.querySelectorAll('#items .card.item').length;
   python(
     f('scripts/build_board.py'),
@@ -717,7 +717,7 @@ async function control() {
   }
   // a project's name that looks like a place for a value stays as it is written
   const odd = 'A {{x}} $& "q"';
-  const named = f('named.html');
+  const named = f('named/board.html');
   python(
     f('scripts/build_board.py'),
     json('named.json', {
@@ -739,7 +739,7 @@ async function control() {
     await nb.close();
   }
   // a board in Hebrew that offers an odd number of the others
-  const he = f('odd.html');
+  const he = f('odd/board.html');
   python(
     f('scripts/build_board.py'),
     json('odd.json', { ...read(f('assets/board.config.example.he.json')), languages: ['en', 'ar', 'fr', 'es'] }),

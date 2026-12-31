@@ -6,7 +6,9 @@
   settingsButton.title = T('settings.tip');
   settingsButton.setAttribute('aria-controls', 'lp-set');
   settingsButton.append(el('span', 'set-ico'), el('span', null, T('settings.title')));
-  $('btn-create').after(settingsButton);
+  keepInFrame(settingsButton, function () {
+    $('btn-create').after(settingsButton);
+  });
   function leave() {
     setTasksTab('items');
   }

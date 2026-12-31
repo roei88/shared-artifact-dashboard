@@ -140,7 +140,7 @@ class Home {
   }
 
   async invite(name, role = 'editor', key = this.owner) {
-    const r = await this.call(key, '/api/people', 'POST', { name, role });
+    const r = await this.call(key, '/api/users', 'POST', { name, role });
     if (r.status !== 200) {
       throw new Error('invite: ' + r.status + ' ' + r.text);
     }
@@ -176,7 +176,7 @@ class Home {
   }
 
   async agent(of, name) {
-    const r = await this.call(of, '/api/people', 'POST', { name, kind: 'agent', tool: name.toLowerCase() });
+    const r = await this.call(of, '/api/users', 'POST', { name, kind: 'agent', tool: name.toLowerCase() });
     if (r.status !== 200) {
       throw new Error('agent: ' + r.status + ' ' + r.text);
     }

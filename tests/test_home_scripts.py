@@ -139,7 +139,7 @@ class Computer(Base):
         self.assertIn(huge + ".bin (over 7 MB)", out)
         self.assertIn("A link for", out)
         self.assertNotIn("brd_", out)
-        keys = {p["key"] for p in home.api(state, "/api/people") if p["kind"] == "person"}
+        keys = {p["key"] for p in home.api(state, "/api/users") if p["kind"] == "person"}
         self.assertLessEqual({state["owner"]["key"], *[m["key"] for m in state["members"]]}, keys)
 
         _, stopped = self.cli("import", "--name", "one", "--from", src)

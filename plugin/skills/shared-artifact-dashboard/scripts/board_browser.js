@@ -239,6 +239,8 @@ function startChrome(chrome, dir) {
     chrome,
     [
       '--headless=new',
+      // in a container that runs as root (a cloud session) Chrome starts only without its sandbox; the pages are our own
+      ...(process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : []),
       '--remote-debugging-port=0',
       '--user-data-dir=' + path.join(dir, 'profile'),
       '--no-first-run',
@@ -421,9 +423,10 @@ async function openPage(browser, { width = 1440, height = 900, dark = false, ctx
       errors.push((m.params.exceptionDetails.exception || {}).description || m.params.exceptionDetails.text);
     }
   });
-  const script = pretendScript(opt.data || browser.data, { tourKey: browser.tourKey, ...opt });
+  // opt.url, opt.script and opt.ready: a page that brings its own platform, such as a home, in place of the pretend one
+  const script = opt.script ?? pretendScript(opt.data || browser.data, { tourKey: browser.tourKey, ...opt });
   await prepare(S, { width, height, dark }, script);
-  await S('Page.navigate', { url: browser.url });
+  await S('Page.navigate', { url: opt.url || browser.url });
   const p = { errors, ctx, send: S };
   addReading(p, S);
   addInput(p, S);
@@ -433,7 +436,11 @@ async function openPage(browser, { width = 1440, height = 900, dark = false, ctx
       await send('Target.disposeBrowserContext', { browserContextId: ctx });
     }
   };
-  await p.until(() => document.readyState === 'complete' && !!document.querySelector('#items'), [], 10000);
+  await p.until(
+    (sel) => document.readyState === 'complete' && !!document.querySelector(sel),
+    [opt.ready || '#items'],
+    10000,
+  );
   await sleep(400);
   return p;
 }
@@ -461,9 +468,14 @@ async function launch(builtFile, data) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
   const file = path.join(dir, 'page.html');
   fs.writeFileSync(file, wrap(fs.readFileSync(builtFile, 'utf8')));
+  // the files of the other languages stand beside the built page, so they stand beside its copy too
+  const lang = path.join(path.dirname(path.resolve(builtFile)), 'lang');
+  if (fs.existsSync(lang)) {
+    fs.cpSync(lang, path.join(dir, 'lang'), { recursive: true });
+  }
   const started = startChrome(chrome, dir);
   const { send, on } = await connect(await started.url);
   const browser = { send, on, data, url: pathToFileURL(file).href, tourKey: prefix && prefix + '_tour' };
-  return { open: (opt) => openPage(browser, opt), close: () => closeChrome(started.proc, send, dir) };
+  return { url: browser.url, open: (opt) => openPage(browser, opt), close: () => closeChrome(started.proc, send, dir) };
 }
 module.exports = { launch, loadData, sleep };

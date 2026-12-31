@@ -218,7 +218,8 @@ function addIconField(form, project, symbol) {
   file.type = 'file';
   file.id = 'pp-icon';
   file.accept = 'image/*';
-  var chosen = { icon: project ? project.icon || '' : '' };
+  var kept = project ? String(project.icon || '') : '';
+  var chosen = { icon: /^data:image\//.test(kept) ? kept : '' };
   var remove = el('button', null, T('project.icon_remove'));
   function showPreview() {
     var isMain = project && project.id === MAIN_PROJECT.id && defaultLogo;

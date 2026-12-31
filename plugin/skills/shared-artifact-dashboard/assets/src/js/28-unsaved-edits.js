@@ -159,6 +159,57 @@ function forgetEdits(col, id) {
   }
   writeUnsaved(stored);
 }
+// takes the unsaved edits of these fields away, because something else is about to be written there; the others stay. The
+// answer puts them back, for when that write fails: except a field that was typed in again meanwhile
+function setAsideEdits(col, id, fields) {
+  var stored = readUnsaved();
+  var edit = (stored[col] || {})[id];
+  if (!edit) {
+    return function () {};
+  }
+  var before = JSON.parse(JSON.stringify(edit));
+  var due = [];
+  fields.forEach(function (field) {
+    ['d', 'b', 's', 'seen'].forEach(function (part) {
+      if (edit[part]) {
+        delete edit[part][field];
+      }
+    });
+    settleLogEntry(edit, field, false, undefined, due);
+  });
+  if (!Object.keys(edit.d).some(isRealField)) {
+    delete stored[col][id];
+  }
+  writeUnsaved(stored);
+  sendLogEntries(due);
+  return function () {
+    var again = readUnsaved();
+    var inCollection = (again[col] = again[col] || {});
+    var now = inCollection[id] || Object.assign({}, before, { d: {}, b: {}, s: {}, log: [] });
+    fields.concat('updatedAt').forEach(function (field) {
+      if (field in before.d && !(field in now.d)) {
+        ['d', 'b', 's'].forEach(function (part) {
+          if (field in before[part]) {
+            now[part][field] = before[part][field];
+          }
+        });
+      }
+    });
+    var old = before.log || [];
+    now.log = old.concat(
+      (now.log || []).filter(function (held) {
+        return !old.some(function (other) {
+          return other.ev.id === held.ev.id;
+        });
+      }),
+    );
+    inCollection[id] = now;
+    writeUnsaved(again);
+  };
+}
+function isRealField(field) {
+  return field !== 'updatedAt';
+}
 // a deletion hides the document at once; what still waits for it stays until the deletion is seen in the database, so a
 // deletion that fails loses nothing
 function markReleaseDeleted(id) {

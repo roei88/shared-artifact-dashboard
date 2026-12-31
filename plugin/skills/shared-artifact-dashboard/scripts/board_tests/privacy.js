@@ -19,6 +19,26 @@ module.exports = (t, tools) => {
       await p.run((s) => document.body.innerText.includes(s), T['load.no_access']),
       '12 without database access the page says so',
     );
+    const box = () => p.run(() => [...document.querySelectorAll('.cf-dlg')].map((d) => d.innerText).join('|'));
+    ok((await box()).includes(T['guest.title']), '12 and a message says why and what to do');
+    await p.click('.cf-dlg button');
+    ok(!(await box()) && !p.errors.length, '12 the message closes with its one button');
+  });
+  t('226', {}, async (p) => {
+    await p.until(cards);
+    const box = () => p.run(() => [...document.querySelectorAll('.cf-dlg')].map((d) => d.innerText).join('|'));
+    ok(!(await box()), '226 a board that loads shows no message');
+    await p.click('#tt-set');
+    await p.click('#set-share');
+    ok((await box()).includes(T['share.text']), '226 "Share this board" says who sees what');
+    await p.click('.cf-dlg button');
+    await p.click('#tt-tools');
+    await p.click('#copy-agent');
+    const url = await p.run(() => document.body.innerText);
+    ok(
+      (await box()).includes(T['share.no_url_title']) || /https:/.test(url),
+      '226 copying for an agent with no link of the board says so',
+    );
   });
   // text in the database is written by people: a value of a wrong form must stay text in the PDF too
   const evil = many(600);
@@ -166,6 +186,56 @@ module.exports = (t, tools) => {
       '65 a copy in the browser that is older than two weeks is not shown and is removed ' + JSON.stringify(r),
     );
   });
+  t('223', {}, async (p) => {
+    // whatever stops an upload, a card says which file and why
+    await before(p, () => {
+      const use = window.claude.use;
+      window.claude.use = async (k) =>
+        k === 'assets'
+          ? {
+              list: async () => ({ assets: [] }),
+              upload: async () => {
+                throw Object.assign(new Error('x'), { code: window.__code });
+              },
+            }
+          : use(k);
+    });
+    await p.until(cards);
+    await p.click('#items .card.item summary');
+    const cases = {
+      too_large: T['files.why_big'].replace('{size}', '2.0'),
+      permission_denied: T['files.no_permission'],
+      signed_out: T['files.no_permission'],
+      unavailable: T['files.why_offline'],
+      quota_exceeded: T['files.why_limit'],
+      resting: T['files.why_limit'],
+      unsupported_type: T['files.not_accepted'],
+      odd_thing: T['files.why_code'].replace('{why}', 'odd_thing'),
+    };
+    const wrong = [];
+    for (const [code, why] of Object.entries(cases)) {
+      const said = await p.run(async (c) => {
+        window.__code = c;
+        const toastBox = () => document.getElementById('toast');
+        if (toastBox()) {
+          toastBox().textContent = '';
+        }
+        const input = document.querySelector('#items .card.item input[type=file]');
+        const d = new DataTransfer();
+        d.items.add(new File([new Uint8Array(2e6)], 'big.txt', { type: 'text/plain' }));
+        input.files = d.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        for (let i = 0; i < 40 && !(toastBox() && toastBox().textContent); i++) {
+          await new Promise((f) => setTimeout(f, 50));
+        }
+        return (toastBox() || {}).textContent || '';
+      }, code);
+      if (!said.includes('big.txt') || !said.includes(why)) {
+        wrong.push([code, said]);
+      }
+    }
+    ok(!wrong.length, '223 an upload that is stopped says which file and why ' + JSON.stringify(wrong));
+  });
   t('66', {}, async (p) => {
     await before(p, () => {
       window.__up = [];
@@ -256,6 +326,74 @@ module.exports = (t, tools) => {
       !r.written && r.key === null && r.lang === lang && lang2 === lang,
       '123 nothing that another site put in the name of the window reaches the board ' +
         JSON.stringify({ ...r, lang2 }),
+    );
+  });
+  t('209', {}, async (p) => {
+    await p.until(cards);
+    await before(p, () => {
+      const use = window.claude.use;
+      window.__gone = [];
+      window.claude.use = async (k) =>
+        k !== 'assets'
+          ? use(k)
+          : {
+              upload: async () => ({ id: 'f'.repeat(32), contentType: 'text/plain' }),
+              delete: async (id) => {
+                if (window.__refuse) {
+                  throw { code: 'store_unavailable' };
+                }
+                window.__gone.push([id, window.__m.store.items.s1.d.files.map((f) => f.name).join()]);
+                return { deleted: true };
+              },
+            };
+    });
+    await p.until(cards);
+    const one = { id: 'a'.repeat(32), name: 'one.txt', type: 'text/plain' };
+    const two = { id: 'b'.repeat(32), name: 'two.txt', type: 'text/plain' };
+    const both = { id: 'c'.repeat(32), name: 'both.txt', type: 'text/plain' };
+    await p.run(
+      (a, b) => {
+        return window.claude.use('db').then(async (d) => {
+          await d.collection('items').doc('s1').update({ files: a });
+          await d.collection('items').doc('s2').update({ files: b });
+        });
+      },
+      [one, two, both],
+      [both],
+    );
+    await p.until(() => document.querySelector('#items [data-id="s1"] .fdel'), [], 8000);
+    await p.click('#items [data-id="s1"] .fl-open'); // the files of a card stand in the task window
+    const files = () => p.run(() => window.__m.store.items.s1.d.files.map((f) => f.name).join());
+    const press = async (name, yes) => {
+      const at = await p.run(
+        (n) => [...document.querySelectorAll('#fl-back .fdel')].findIndex((b) => b.title.includes(n)),
+        name,
+      );
+      await p.click('#fl-back .fdel', at);
+      await p.click(yes ? '.cf-dlg button.danger' : '.cf-dlg button:not(.danger)');
+      await sleep(700);
+    };
+    await press('one.txt', false);
+    const no = { files: await files(), gone: await p.run(() => window.__gone.length) };
+    await press('one.txt', true);
+    const yes = { files: await files(), gone: await p.run(() => window.__gone) };
+    await press('both.txt', true);
+    const shared = { files: await files(), gone: await p.run(() => window.__gone.length) };
+    await p.run(() => (window.__refuse = true));
+    await press('two.txt', true);
+    const failed = await files();
+    ok(
+      no.files === 'one.txt,two.txt,both.txt' &&
+        no.gone === 0 &&
+        yes.files === 'two.txt,both.txt' &&
+        yes.gone.length === 1 &&
+        yes.gone[0][0] === one.id &&
+        yes.gone[0][1] === 'two.txt,both.txt' &&
+        shared.files === 'two.txt' &&
+        shared.gone === 1 &&
+        failed === 'two.txt',
+      '209 a file is deleted only after a yes, first off its task; one that another task names stays stored; a refusal brings it back ' +
+        JSON.stringify({ no, yes, shared, failed }),
     );
   });
   t('125', {}, async (p) => {

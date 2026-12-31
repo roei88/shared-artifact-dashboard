@@ -1,4 +1,17 @@
 // Helpers for the elements of the page: finding and making them, clicks, panels, the status line, small dialogs.
+// a main control is in the main frame at every width: at its own place on a wide screen, beside the tabs on a narrow one
+function keepInFrame(button, atWide) {
+  var wide = matchMedia('(min-width:1180px)');
+  function place() {
+    if (wide.matches) {
+      atWide();
+    } else {
+      document.querySelector('.tabs').append(button);
+    }
+  }
+  wide.addEventListener('change', place);
+  place();
+}
 var $ = function (id) {
   return document.getElementById(id);
 };
@@ -78,6 +91,10 @@ function onClick(element, handler) {
 function fillSelect(select, map, def) {
   select.textContent = '';
   Object.keys(map).forEach(function (key) {
+    // on a home: someone who left is not offered, only shown where they already are
+    if (CONFIG.left && CONFIG.left[key] === map[key] && key !== String(def)) {
+      return;
+    }
     var option = document.createElement('option');
     option.value = key;
     option.textContent = map[key];
@@ -147,10 +164,16 @@ function confirmDialog(options) {
   var yes = el('button', options.danger ? 'danger solid' : 'primary', options.ok || T('common.confirm'));
   var noButton = el('button', null, options.cancel || T('common.cancel'));
   row.appendChild(yes);
-  row.appendChild(noButton);
+  if (options.cancel !== false) {
+    row.appendChild(noButton); // a message that only tells has one button
+  }
   dialog.appendChild(row);
   back.appendChild(dialog);
   return { back: back, yes: yes, no: noButton };
+}
+// a message that the person closes: what cannot be done here, and what can
+function tellBox(title, text) {
+  return confirmBox({ title: title, text: text, ok: T('common.close'), cancel: false });
 }
 // resolves true for yes; Escape, the no button and a click outside answer no
 function confirmBox(options) {
@@ -173,7 +196,9 @@ function confirmBox(options) {
         event.stopPropagation();
         done(false);
       } else if (event.key === 'Tab') {
-        var buttons = [parts.yes, parts.no];
+        var buttons = [parts.yes, parts.no].filter(function (button) {
+          return button.isConnected;
+        });
         var index = buttons.indexOf(document.activeElement);
         event.preventDefault();
         buttons[(index + (event.shiftKey ? buttons.length - 1 : 1)) % buttons.length].focus();

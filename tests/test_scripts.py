@@ -6,6 +6,7 @@ import datetime as dt
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -438,7 +439,7 @@ class Build(unittest.TestCase):
             c = {**cfg, "tour": tour}
             page = build_board.build(c, board_config.read_source(c))
             with self.subTest(tour):
-                self.assertEqual([x in page for x in ("'_tour'", "#relpanel .vb-pick,#tab-side", ".tour{")], [tour] * 3)
+                self.assertEqual([x in page for x in ("'_tour'", "#relpanel .verbar,#tab-side", ".tour{")], [tour] * 3)
         self.assertIs(cfg["tour"], True)
 
     def test_every_key_of_the_config_reaches_the_page(self):
@@ -467,7 +468,8 @@ class Build(unittest.TestCase):
                 "mode": "device",
             },
         )
-        self.assertEqual(set(board_config.DEFAULTS) | {"project", "members"}, set(seen) | {"hints"})
+        # "texts" names a folder: tests/test_translate.py
+        self.assertEqual(set(board_config.DEFAULTS) | {"project", "members"}, set(seen) | {"hints", "texts"})
         for key, value in [*seen.items(), *(("hints", {**cfg["hints"], h: "zz hint"}) for h in board_config.HINTS)]:
             with self.subTest(key):
                 c = {**cfg, key: value}
@@ -962,6 +964,23 @@ class Live(unittest.TestCase):
             )
             self.assertTrue(r.stdout.startswith(b"MISMATCH"), r.stderr[-300:])
 
+    def test_the_language_files_are_compared_too(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = [os.path.join(tmp, n) for n in ("build.html", "live.html")]
+            for p in paths:
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write("<title>Board</title>\n<p>one</p>\n")
+            for folder, text in (("lang", "new"), ("published", "old")):
+                os.mkdir(os.path.join(tmp, folder))
+                with open(os.path.join(tmp, folder, "fr.js"), "w", encoding="utf-8") as f:
+                    f.write(text)
+            r = subprocess.run(
+                [sys.executable, os.path.join(SCRIPTS, "verify_live.py"), *paths, os.path.join(tmp, "published")],
+                capture_output=True,
+            )
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(b"fr.js differs", r.stdout)
+
     def test_renamed_artifact_is_still_the_build(self):
         self.assertEqual(self.check("<!doctype html><body>\n<title>My name for it</title>\n<p>one</p></body>"), 0)
 
@@ -1083,6 +1102,46 @@ class Validate(unittest.TestCase):
         lg = docs("log", 1)
         lg["l1"]["data"]["at"] = "2026-01-10T09:10:00Z"
         self.assertEqual((len(self.run_it(log=lg)[0]), len(self.run_it(log=lg)[1])), (0, 1))
+
+
+class ChangeCases(unittest.TestCase):
+    """tests/change_cases.json: what a request must become. The home (test_home.js) is measured by the same file"""
+
+    def test_the_writer_gives_what_every_case_says(self):
+        with open(os.path.join(ROOT, "tests", "change_cases.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        self.assertGreaterEqual(len(data["cases"]), 25)
+        for c in data["cases"]:
+            with self.subTest(c["name"]):
+                self.run_case(data, c)
+
+    def run_case(self, data, c):
+        cfg = board_config.load_config(CONFIG_HE if c.get("lang") == "he" else CONFIG)
+        docs = copy.deepcopy(data["base"])
+        for x in [*docs["items"].values(), *docs["releases"].values()]:
+            x["data"]["project"] = cfg["project"]["id"]
+        for i, new in c.get("patch", {}).get("items", {}).items():
+            docs["items"].setdefault(i, {"version": 1, "updatedAt": "", "data": {}})["data"].update(new)
+        docs["log"].update(c.get("log", {}))
+        req, expect = dict(c["request"]), c["expect"]
+        planner = board_write.Planner(
+            cfg,
+            docs["items"],
+            docs["log"],
+            docs["releases"],
+            board_write.parse(data["now"]),
+            req.pop("archive", False),
+        )
+        if "refused" in expect:
+            with self.assertRaises(board_write.RequestError) as e:
+                planner.plan(req)
+            self.assertIn(expect["refused"], str(e.exception))
+            return
+        text = json.dumps(planner.plan(req)["ops"], ensure_ascii=False)
+        for n, made in enumerate(dict.fromkeys(re.findall(r"\b[cl][0-9a-f]{19}\b", text))):
+            text = text.replace(made, f"NEW{n}")
+        self.assertEqual(json.loads(text), expect["ops"])
+        self.assertEqual(len(planner.warn), expect["warns"])
 
 
 if __name__ == "__main__":

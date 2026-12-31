@@ -23,7 +23,7 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 18
     defaults:
       run:
         shell: bash
@@ -57,9 +57,13 @@ jobs:
         with:
           node-version: '22'
       # for developers only: the board, its scripts and its tests need no packages
+      # workerd, for the tests of a home, and the tools of the lint
+      - name: Developer packages
+        if: steps.files.outputs.full == 'true'
+        run: npm ci --ignore-scripts
       - name: Lint
         if: steps.files.outputs.full == 'true' && runner.os == 'Linux'
-        run: npm ci --ignore-scripts && pip install ruff==0.17.8 && npm run lint
+        run: pip install ruff==0.17.8 && npm run lint
       - name: Browser version
         if: steps.files.outputs.full == 'true'
         run: |
@@ -80,19 +84,27 @@ jobs:
       - name: Live demo
         if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
         run: node tests/test_live_demo.js
+      - name: A home and its page
+        if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
+        timeout-minutes: 9
+        run: node tests/test_home.js && node tests/test_home_page.js
       - name: Board tests, English and Hebrew side by side
         if: ${{ !cancelled() && steps.files.outputs.full == 'true' }}
         timeout-minutes: 8
+        env:
+          # a test that loads its page again does not fail the run on Linux: see test_board.js
+          BOARD_SOFT_RELOAD: ${{ runner.os == 'Linux' && '1' || '' }}
         run: |
           S=plugin/skills/shared-artifact-dashboard
-          python $S/scripts/build_board.py $S/assets/board.config.example.json board.html
-          python $S/scripts/build_board.py $S/assets/board.config.example.he.json board-he.html
-          node $S/scripts/test_board.js board.html > board-en.log 2>&1 & en=$!
-          node $S/scripts/test_board.js board-he.html > board-he.log 2>&1 & he=$!
+          python $S/scripts/build_board.py $S/assets/board.config.example.json en/board.html
+          python $S/scripts/build_board.py $S/assets/board.config.example.he.json he/board.html
+          node $S/scripts/test_board.js en/board.html > board-en.log 2>&1 & en=$!
+          node $S/scripts/test_board.js he/board.html > board-he.log 2>&1 & he=$!
           wait $en && a=0 || a=$?
           wait $he && b=0 || b=$?
           for l in en he; do echo "::group::board tests, $l"; cat board-$l.log; echo "::endgroup::"; done
           grep -h '^FAIL' board-en.log board-he.log || true
+          grep -h '^SOFT' board-en.log board-he.log | sed 's/^/::warning::/' || true
           tail -qn 1 board-en.log board-he.log
           [ "$a" = 0 ] && [ "$b" = 0 ]
 

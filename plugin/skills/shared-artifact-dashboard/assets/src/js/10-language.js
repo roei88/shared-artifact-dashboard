@@ -24,6 +24,22 @@ LANGUAGES.forEach(function (language, index) {
     languageIndex = index;
   }
 });
+// The page holds English and the board's own language; another one is the file lang/<code>.js. What was loaded is kept in
+// this browser as {code, version, texts}, so the next visit starts in it at once
+var missingLanguage = '';
+var keptTexts = null;
+if (!TEXTS[languageIndex]) {
+  try {
+    keptTexts = (carriedState && carriedState.texts) || JSON.parse(readSetting('texts', 'null'));
+  } catch (error) {}
+  if (keptTexts && keptTexts.code === LANGUAGES[languageIndex][0]) {
+    TEXTS[languageIndex] = keptTexts.texts;
+  } else {
+    missingLanguage = LANGUAGES[languageIndex][0];
+    keptTexts = null;
+    languageIndex = 0;
+  }
+}
 var RTL = LANGUAGES[languageIndex][2] === 'rtl';
 var texts = Object.assign({}, TEXTS[BASE_LANGUAGE], TEXTS[languageIndex]);
 var pluralRules = new Intl.PluralRules([LANGUAGES[languageIndex][0], 'en']);

@@ -1,4 +1,10 @@
 // Files of a task: preparing, uploading, showing and downloading them.
+// a file's name as it is shown and saved: no control characters, and no marks that turn the order of letters around,
+// by which "gpj.exe" reads as a picture; at most 200 whole letters
+function cleanFileName(name) {
+  var clean = String(name == null ? '' : name).replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069\u2028\u2029]/gu, '');
+  return Array.from(clean).slice(0, 200).join('');
+}
 function fileType(file) {
   if (file.type && !/;/.test(file.type) && file.type !== 'application/octet-stream') {
     return file.type;
@@ -47,6 +53,26 @@ async function removePhotoDetails(file) {
     );
   });
 }
+// why a file did not go up, in words of the person; the code stays for a reason that has no words
+function uploadWhy(error, file) {
+  var code = (error && error.code) || '';
+  if (code === 'unsupported_type') {
+    return /^video\//.test(fileType(file)) ? T('files.not_accepted_video') : T('files.not_accepted');
+  }
+  if (code === 'too_large') {
+    return T('files.why_big', { size: (file.size / 1e6).toFixed(1) });
+  }
+  if (/permission|signed_out|removed|forbidden/.test(code)) {
+    return T('files.no_permission');
+  }
+  if (/unavailable|offline|network|timeout/.test(code)) {
+    return T('files.why_offline');
+  }
+  if (/resting|rate|quota|exhausted|limit/.test(code)) {
+    return T('files.why_limit');
+  }
+  return T('files.why_code', { why: code || (error && error.message) || T('common.error') });
+}
 // failed: given by a form that stays open for a file that did not go up, and filled with the file and the reason. A
 // file that did go up is remembered on it, so another try does not send it twice
 async function uploadAll(fileList, failed) {
@@ -55,7 +81,7 @@ async function uploadAll(fileList, failed) {
     if (failed) {
       failed.push({ f: file, why: why });
     } else {
-      toast(said || why);
+      toast(said || why, 9000);
     }
   }
   for (var i = 0; i < fileList.length; i++) {
@@ -74,15 +100,10 @@ async function uploadAll(fileList, failed) {
     }
     try {
       var result = await assets.upload(await removePhotoDetails(file), { type: fileType(file) });
-      out.push((file.up = { id: result.id, name: file.name, type: result.contentType }));
+      out.push((file.up = { id: result.id, name: cleanFileName(file.name), type: result.contentType }));
     } catch (error) {
-      var why;
-      if ((error && error.code) === 'unsupported_type') {
-        why = /^video\//.test(fileType(file)) ? T('files.not_accepted_video') : T('files.not_accepted');
-      } else {
-        why = T('files.why_code', { why: (error && error.code) || (error && error.message) || T('common.error') });
-      }
-      no(file, why, T('files.upload_failed', { name: file.name }));
+      var why = uploadWhy(error, file);
+      no(file, why, T('files.upload_failed', { name: file.name }) + '. ' + why);
     }
   }
   return out;
@@ -198,7 +219,66 @@ async function downloadFile(file) {
     );
   }
 }
-function renderFiles(files) {
+// the bytes are deleted only when no other task names them
+function fileStillNamed(id, itemId) {
+  return (
+    allItems.some(function (other) {
+      return (
+        other.id !== itemId &&
+        (other.files || []).some(function (file) {
+          return file.id === id;
+        })
+      );
+    }) || JSON.stringify(CONFIG).indexOf(id) >= 0
+  );
+}
+// first off the task, then out of the storage: a task never names a file that is gone. A storage that refuses gets the
+// file back on the task, so it can be tried again
+async function deleteFile(item, file) {
+  var name = file.name || T('files.unnamed');
+  var yes = await confirmBox({
+    title: T('files.delete_title'),
+    text: T('files.delete_text', { name: name }),
+    ok: T('files.delete'),
+    danger: true,
+  });
+  if (!yes) {
+    return;
+  }
+  var rest = (latestItem(item).files || []).filter(function (other) {
+    return other.id !== file.id;
+  });
+  if (!(await updateDoc('items', item.id, { files: rest }, T('action.file_deleted')))) {
+    return;
+  }
+  if (fileStillNamed(file.id, item.id)) {
+    return;
+  }
+  try {
+    await assets.delete(file.id);
+  } catch (error) {
+    logStep('file delete ' + ((error && error.code) || error));
+    await updateDoc('items', item.id, { files: (latestItem(item).files || []).concat(file) }, T('action.files_added'));
+    toast(T('files.delete_failed', { name: name }), 9000);
+  }
+}
+// a delete button beside a file, for who may change the task
+function withDelete(node, file, item) {
+  if (!item || !canWrite || !assets || !assets['delete']) {
+    return node;
+  }
+  var box = el('span', 'fwrap');
+  var button = el('button', 'fdel', '\u00d7');
+  button.title = T('files.delete_named', { name: file.name || T('files.unnamed') });
+  button.setAttribute('aria-label', button.title);
+  onClick(button, function (event) {
+    event.stopPropagation();
+    deleteFile(item, file);
+  });
+  box.append(node, button);
+  return box;
+}
+function renderFiles(files, item) {
   var box = el('div', 'files');
   var list = files || [];
   var imgs = list.filter(isImage);
@@ -244,7 +324,7 @@ function renderFiles(files) {
         downloadFile(file);
       });
     }
-    box.appendChild(button);
+    box.appendChild(withDelete(button, file, item));
   });
   return box;
 }

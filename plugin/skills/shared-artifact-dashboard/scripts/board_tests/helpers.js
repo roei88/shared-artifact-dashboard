@@ -13,6 +13,7 @@ module.exports = (tools) => {
   // A mark of the test's own is left there before every reload (an earlier emptying can have taken the one of run()). The mark is gone after the reload: the browser did it, so what was there is put back and the page loaded again.
   // The mark is there: whatever is missing, the page lost it, and the test fails.
   const again = async (p) => {
+    tools.reloaded.add(p.test);
     const loaded = () =>
       p.until(
         () => !window.__old && document.readyState === 'complete' && !!document.querySelector('#items'),
@@ -34,13 +35,17 @@ module.exports = (tools) => {
       let k = 0;
       k < 3 &&
       had.test_mark &&
-      (await p.run(() => {
-        try {
-          return !localStorage.getItem('test_mark');
-        } catch (e) {
-          return false;
-        }
-      }));
+      // all of it can be gone, or only what was written last: the edits that are not saved yet
+      (await p.run(
+        (keys) => {
+          try {
+            return keys.some((key) => localStorage.getItem(key) === null);
+          } catch (e) {
+            return false;
+          }
+        },
+        Object.keys(had).filter((key) => key === 'test_mark' || key.endsWith('_local3')),
+      ));
       k++
     ) {
       console.log('NOTE the browser emptied its storage at a reload: put back, loaded again');
@@ -102,10 +107,28 @@ module.exports = (tools) => {
         c.querySelector('summary').click();
       }
     }, id);
-  const change = async (p, id, v) => {
-    await openCard(p, id);
-    return changeNow(p, id, v);
-  };
+  // opens the card and writes in one call, so nothing is drawn again in between; what is missing is named
+  const change = (p, id, v) =>
+    p.run(
+      (id2, v2) => {
+        const all = [...document.querySelectorAll('#items .card.item')];
+        const card = all.find((c) => id2.endsWith('-' + c.dataset.id));
+        if (!document.getElementById(id2) && card) {
+          card.querySelector('summary').click();
+        }
+        const e = document.getElementById(id2);
+        if (!e) {
+          const there = all.map((c) => c.dataset.id).join();
+          const open = card ? card.querySelector('details').open : 'no such card';
+          throw new Error(`no field ${id2}; cards: ${there || 'none'}; its card is open: ${open}`);
+        }
+        e.value = v2;
+        e.dispatchEvent(new Event('input', { bubbles: true }));
+        e.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+      id,
+      v,
+    );
   const changeNow = (p, id, v) =>
     p.run(
       (id3, v2) => {

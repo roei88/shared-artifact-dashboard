@@ -2,7 +2,7 @@
 // copy button
 var AGENT = [
   T('guide.browser.1', { name: '%NAME%' }),
-  T('guide.browser.2', { url: '%URL%' }),
+  HOME ? T('guide.home.browser', { url: '%URL%' }) : T('guide.browser.2', { url: '%URL%' }),
   '',
   T('guide.browser.3'),
   T('guide.browser.4'),
@@ -16,12 +16,16 @@ function agentText() {
   var project = currentProject();
   return AGENT.replace(/%(NAME|SYM|URL)%/g, function (whole, word) {
     if (word === 'NAME') {
-      return project.name;
+      return shortName(project);
     }
     return word === 'SYM' ? project.symbol : BOARD_URL;
   });
 }
 var BOARD_URL = CONFIG.boardUrl;
+// a project's name goes into text that an agent is given: one short line, whatever was typed
+function shortName(project) {
+  return String(project.name).replace(/\s+/g, ' ').slice(0, 40);
+}
 function keysOf(map) {
   return Object.keys(map)
     .map(function (key) {
@@ -31,8 +35,11 @@ function keysOf(map) {
 }
 function agentDbText() {
   var project = currentProject();
+  if (HOME) {
+    return homeAgentText(project);
+  }
   return [
-    T('guide.db.intro', { name: project.name }),
+    T('guide.db.intro', { name: shortName(project) }),
     T('guide.db.link', { url: BOARD_URL }),
     T('guide.db.skill'),
     '',

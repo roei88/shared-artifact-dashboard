@@ -1,3 +1,17 @@
+// one document that somebody wrote wrongly must not stop the page for everybody: what the page walks as a list of files
+// is one, of entries that name a file
+function cleanDoc(data) {
+  if ('files' in data) {
+    data.files = (Array.isArray(data.files) ? data.files : [])
+      .filter(function (file) {
+        return file && typeof file.id === 'string';
+      })
+      .map(function (file) {
+        return 'name' in file ? Object.assign({}, file, { name: cleanFileName(file.name) }) : file;
+      });
+  }
+  return data;
+}
 /* ---------- loading ---------- Listening to the database, and saying what arrived. */
 // how many answers were saved copies and how many were confirmed, for the diagnostics and for the rules below
 function countSnapshot(col, isCached, metadata) {
@@ -25,7 +39,7 @@ function applySnap(col, snapshot) {
     docs = snapshot.docs.map(function (doc) {
       var data = Object.assign({}, doc.data() || {});
       data.id = doc.id;
-      return data;
+      return cleanDoc(data);
     });
   } catch (error) {
     logStep('live ' + col + ' could not be read: ' + (error && error.message));

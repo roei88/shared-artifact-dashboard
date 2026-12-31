@@ -58,4 +58,6 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     page = build()
     (out / "index.html").write_bytes(page.encode("utf-8"))
+    cfg = board_config.load_config(ROOT / "demo" / "project" / "board.config.en.json")
+    build_board.write_language_files(cfg, board_config.read_source(cfg), str(out))
     print("built", out / "index.html", len(page.encode()), "bytes")

@@ -15,6 +15,7 @@
 #pane-tasks[data-tt='log'] #lp-log,
 #pane-tasks[data-tt='tools'] #lp-tools,
 #pane-tasks[data-tt='diag'] #lp-diag,
+#pane-tasks[data-tt='users'] #lp-users,
 #pane-tasks[data-tt='set'] #lp-set {
   display: block;
 }

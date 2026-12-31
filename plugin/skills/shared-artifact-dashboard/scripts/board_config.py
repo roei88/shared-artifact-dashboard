@@ -7,6 +7,19 @@ import re
 import sys
 from urllib.parse import quote
 
+import texts
+from texts import (  # noqa: F401 - the other scripts and the tests take them from here
+    FORM,
+    HINTS,
+    VAR,
+    fill,
+    is_count,
+    languages,
+    load_lang,
+    own_texts,
+    read_json,
+)
+
 if sys.version_info < (3, 9):  # noqa: UP036
     sys.exit(
         "Python 3.9 or newer is needed, this is %d.%d: install a newer Python and run again"  # noqa: UP031
@@ -15,10 +28,8 @@ if sys.version_info < (3, 9):  # noqa: UP036
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "..", "assets", "src")
-LANG = os.path.join(HERE, "..", "assets", "lang")
-LANGUAGES = os.path.join(HERE, "..", "assets", "languages.json")
 EGGS = os.path.join(HERE, "..", "assets", "eggs")
-OWN_LANG = None
+SRC_LANG = None
 KEY = re.compile(r"^[a-z][a-z0-9_]{0,30}$")
 BOARD_URL = re.compile(r"^https://claude\.ai/\S+$")
 DEFAULTS = {
@@ -29,7 +40,8 @@ DEFAULTS = {
     "repo_url": "",
     "mirror_doc": "",
     "lang": "en",
-    "languages": ["en", "he"],
+    "texts": "",
+    "languages": None,
     "packages": {},
     "sources": {},
     "eggs": {},
@@ -41,15 +53,6 @@ DEFAULTS = {
     "default_owner": "",
     "request_owner": "",
 }
-HINTS = (
-    "title_example",
-    "device_label",
-    "device_example",
-    "label_example",
-    "branch_example",
-    "no_release_example",
-    "privacy",
-)
 
 
 def no_file(kind, e, tb, usual=sys.excepthook):
@@ -63,71 +66,31 @@ def no_file(kind, e, tb, usual=sys.excepthook):
 sys.excepthook = no_file
 
 
-def fail(msg):
-    sys.exit("config error: " + msg)
+fail = texts.fail
 
 
-def read_json(path):
-    """one object from a file that a person or Claude wrote: a mark at its start (Windows PowerShell 5 adds one) is
-    fine, a mistake is one line"""
-    try:
-        with open(path, encoding="utf-8-sig") as f:
-            v = json.load(f)
-    except ValueError as e:
-        sys.exit(f"{path} is not valid JSON: {e}")
-    if not isinstance(v, dict):
-        sys.exit(f"{path} must hold one JSON object, {{...}}")
-    return v
+def own_folder(path, named):
+    """ "texts" of the config, or the lang/ folder of a --src copy: never both, or one would hide the other"""
+    if not isinstance(named, str):
+        fail('texts must be a folder beside the config, for example "texts"')
+    src = SRC_LANG if SRC_LANG and os.path.isdir(SRC_LANG) else None
+    if not named:
+        return src
+    if src:
+        fail(f'the board has "texts" and {src} holds texts too: move them into the folder {named}')
+    return os.path.join(os.path.dirname(os.path.abspath(path)), named)
 
 
 def use_source(path):
     """--src: read the page, and the value lists in it, from this copy of assets/src instead of the plugin's.
     <path>/lang/<code>.json is optional: the texts in it replace the plugin's."""
-    global SRC, OWN_LANG
+    global SRC, SRC_LANG
     if not path:
         return
     missing = [n for n in ("page.html", "css", "js") if not os.path.exists(os.path.join(path, n))]
     if missing:
         fail(f"--src {path}: no {', '.join(missing)} there. It must be a copy of the folder {os.path.normpath(SRC)}")
-    SRC, OWN_LANG = path, os.path.join(path, "lang")
-
-
-def languages():
-    """code -> {"name": as its own speakers write it, "dir": "ltr" or "rtl"}. Only scripts written in horizontal
-    lines: the board has no layout for vertical ones."""
-    return read_json(LANGUAGES)
-
-
-FORM = re.compile(r"\.(zero|one|two|few|many|other)$")
-
-
-def own_texts(code):
-    """only what is translated: an empty text in assets/lang/<code>.json is a place that waits for its translation"""
-    if code not in languages():
-        fail(f"lang {code!r} is not one of {', '.join(languages())}")
-    t = read_json(os.path.join(LANG, code + ".json"))
-    own = OWN_LANG and os.path.join(OWN_LANG, code + ".json")
-    if own and os.path.isfile(own):
-        t.update(read_json(own))
-    return {k: v for k, v in t.items() if v}
-
-
-def is_count(key, t):
-    """<key>.other beside <key>.one: the forms of a count {n}. "default.source.other" is a source, not a form"""
-    return bool(FORM.search(key)) and FORM.sub(".one", key) in t
-
-
-def load_lang(code):
-    """key -> text. What is not translated yet is in English; a count is in one language, with all its forms."""
-    en, t = own_texts("en"), own_texts(code)
-    missing = [k for k in en if k not in t and not (is_count(k, en) and FORM.sub(".other", k) in t)]
-    for k in missing:
-        if is_count(k, en):  # no general form yet: the few that are translated would stand beside English ones
-            t = {x: v for x, v in t.items() if FORM.sub("", x) != FORM.sub("", k)}
-    for k in list(t):
-        if k.endswith(".other") and is_count(k, en):
-            t.setdefault(FORM.sub(".one", k), t[k])
-    return {**{k: en[k] for k in missing}, **t}
+    SRC, SRC_LANG = path, os.path.join(path, "lang")
 
 
 def ready_eggs(eggs):
@@ -153,6 +116,9 @@ def load_config(path):
         )
     c = {**json.loads(json.dumps(DEFAULTS)), **raw}
     c["eggs"] = ready_eggs(c["eggs"])
+    texts.OWN = own_folder(path, c["texts"])
+    if "languages" not in raw:
+        c["languages"] = list(languages())
     t = load_lang(c["lang"])
     if not isinstance(c["languages"], list) or [x for x in c["languages"] if x not in languages()]:
         fail(f"languages must be a list of codes from {', '.join(languages())}")
@@ -242,7 +208,6 @@ def js_text(s):
     return json.dumps(str(s), ensure_ascii=False)[1:-1].replace('\\"', '"').replace("'", "\\'").replace("</", "<\\/")
 
 
-VAR = re.compile(r"\{(\w+)\}")
 STRING = re.compile(r"'((?:[^'\\\n]|\\.)*)'")
 
 
@@ -270,13 +235,6 @@ def translate(markup, t):
         lambda m: escape(t[m.group(1)]) if m.group(1) in t else fail(f"no text for {m.group(1)!r}"),
         markup,
     )
-
-
-def fill(t, key, **values):
-    """a text of the board with its {names} filled in, for the scripts; T() in 10-language.js does it in the page"""
-    if key + ".one" in t:
-        key += ".one" if values["n"] == 1 else ".other"
-    return VAR.sub(lambda m: str(values[m.group(1)]), t[key])
 
 
 def js_map(src, name):
@@ -352,8 +310,9 @@ def enums(cfg):
     maps = {"type": "TYPE", "sev": "SEVERITY", "status": "STATUS", "release_status": "RELEASE_STATUS"}
     e = {k: js_map(src, f"{v}_LABELS") for k, v in maps.items()}
     e["owner"] = {"none": t["config.no_owner"], **{m["key"]: m["name"] for m in cfg["members"]}}
-    e["pkg"] = cfg["packages"]
-    e["source"] = cfg["sources"]
+    own = texts.board_texts(cfg["lang"])
+    e["pkg"] = {k: own.get("default.pkg." + k, v) for k, v in cfg["packages"].items()}
+    e["source"] = {k: own.get("default.source." + k, v) for k, v in cfg["sources"].items()}
     return e
 
 

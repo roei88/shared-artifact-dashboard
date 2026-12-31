@@ -72,19 +72,74 @@ function hasRowChanged(row, now) {
 }
 async function readRowNow(row) {
   var snapshot = await withTimeout(db.collection(row.col).doc(row.doc.id).get(), 15000);
+  row.version = snapshot.version;
   return snapshot.exists ? snapshot.data() : null;
 }
-// writes one chosen row; a document that is still there gets only the fields that were shown
-async function writeRow(row, now, at) {
+// a home refuses the write when the document is no longer the one that was compared; an Artifact has no such condition
+function writeCompared(ref, op, values, row, now) {
+  if (!HOME) {
+    return ref[op](values);
+  }
+  return ref[op](values, now ? { ifVersion: row.version } : { strict: true });
+}
+// a file that was deleted for good stays off the task. Only a clear "not found" counts: anything else keeps the file
+async function filesThatExist(files, kept) {
+  var out = [];
+  for (var i = 0; i < files.length; i++) {
+    var file = files[i];
+    var there = kept.some(function (other) {
+      return other.id === file.id;
+    });
+    if (!there) {
+      try {
+        there = (await fetch(blobUrl(file.id), { headers: { Range: 'bytes=0-0' } })).status !== 404;
+      } catch (error) {
+        there = true;
+      }
+    }
+    if (there) {
+      out.push(file);
+    }
+  }
+  return out;
+}
+// writes one chosen row; a document that is still there gets only the fields that were shown. Before a second try it is read
+// and compared again: seconds have passed
+async function writeRow(row, now, at, moved) {
   var ref = db.collection(row.col).doc(row.doc.id);
   var values = row.gone ? withoutViewFields(row.doc) : Object.assign({}, row.ch);
   delete values.id;
-  values.updatedAt = stampAfter(now);
-  row.tried = now || {};
-  forgetEdits(row.col, row.doc.id);
-  await retry(function () {
-    return row.gone ? ref.set(values) : ref.update(values);
-  });
+  if (Array.isArray(values.files)) {
+    values.files = await filesThatExist(values.files, (now && now.files) || []);
+  }
+  var tries = 0;
+  var stop = null;
+  if (row.gone) {
+    unmarkDeleted(row.col, row.doc.id);
+  }
+  var putBack = setAsideEdits(row.col, row.doc.id, Object.keys(values));
+  try {
+    await inOrder(row.col + '/' + row.doc.id, function () {
+      return retry(async function () {
+        if (tries++) {
+          now = await readRowNow(row);
+          if (hasRowChanged(row, now)) {
+            stop = moved();
+            return;
+          }
+        }
+        row.tried = now || {};
+        values.updatedAt = stampAfter(now);
+        await writeCompared(ref, row.gone ? 'set' : 'update', values, row, now);
+      });
+    });
+    if (stop) {
+      throw stop;
+    }
+  } catch (error) {
+    putBack();
+    throw error;
+  }
   row.done = true;
   var deleted = row.gone ? ' · ' + T('restore.was_deleted') : '';
   var details = T('restore.from', { at: formatTime(at), gone: deleted });
@@ -119,7 +174,7 @@ async function restoreRows(rows, at) {
     if (hasRowChanged(row, now)) {
       throw moved();
     }
-    await writeRow(row, now, at);
+    await writeRow(row, now, at, moved);
     done++;
   }
   refresh();

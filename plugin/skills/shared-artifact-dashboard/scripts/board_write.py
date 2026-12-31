@@ -192,7 +192,7 @@ class Planner:
         if k == "blockedBy":
             return ", ".join(self.key(self.items[i]["data"]) for i in blocked_ids({k: v}) if i in self.items) or "-"
         if k == "files":
-            return fill(self.t, "count.files", n=len(v or []))
+            return fill(self.t, "count.files", self.cfg["lang"], n=len(v or []))
         if k in self.e:
             return self.e[k].get(str(v)) or str(v or "-")
         t = "" if v is None else str(v)
@@ -259,7 +259,8 @@ class Planner:
         data = {**new, "updatedAt": stamp_after(self.now, cur.get("updatedAt"))}
         if data["updatedAt"] != iso(self.now):
             self.warn.append(
-                f"{key}: the task already carries a time in the future ({cur['updatedAt']}); kept in order after it"
+                f"{key}: the task already carries a time in the future ({iso(parse(cur['updatedAt']))}); "
+                "kept in order after it"
             )
         details = " · ".join(
             fill(self.t, "log.change", field=self.t["field." + k], old=self.show(k, cur.get(k)), new=self.show(k, v))

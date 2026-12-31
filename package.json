@@ -7,6 +7,7 @@
   "devDependencies": {
     "eslint": "10.17.0",
     "prettier": "3.10.3",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "workerd": "1.20261223.1"
   }
 }

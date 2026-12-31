@@ -5,7 +5,6 @@ import io
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,6 +14,7 @@ SKILL = Path(__file__).resolve().parents[1] / "plugin" / "skills" / "shared-arti
 sys.path.insert(0, str(SKILL / "scripts"))
 import board_config  # noqa: E402
 import build_board  # noqa: E402
+import texts  # noqa: E402
 
 CONFIG = SKILL / "assets" / "board.config.example.json"
 CONFIG_HE = SKILL / "assets" / "board.config.example.he.json"
@@ -22,10 +22,13 @@ LANGS = {c: board_config.load_lang(c) for c in board_config.languages()}  # with
 OWN = {c: board_config.own_texts(c) for c in LANGS}
 EN = OWN["en"]
 SOURCE = {
-    p.relative_to(SKILL).as_posix(): p.read_text("utf-8") for p in sorted((SKILL / "assets" / "src").rglob("*.*"))
+    p.relative_to(SKILL).as_posix(): p.read_text("utf-8")
+    for folder in ("src", "home")
+    for p in sorted((SKILL / "assets" / folder).rglob("*.*"))
 }
 SCRIPTS = {
-    n: (SKILL / "scripts" / n).read_text("utf-8") for n in ("board_config.py", "build_board.py", "board_write.py")
+    n: (SKILL / "scripts" / n).read_text("utf-8")
+    for n in ("board_config.py", "texts.py", "build_board.py", "board_write.py")
 }
 HEBREW = re.compile("[\u0590-\u05ff]")
 STRING = re.compile(r"'((?:[^'\\\n]|\\.)*)'")
@@ -75,79 +78,54 @@ class Lang(unittest.TestCase):
 
     def test_the_languages(self):
         langs = board_config.languages()
-        self.assertEqual(len(langs), 24)
-        self.assertEqual(list(langs)[0], "en")
+        self.assertEqual(list(langs), ["en", "zh", "hi", "es", "ar", "fr", "pt", "ru", "de", "he"])
         self.assertEqual(
             [
                 c
                 for c, v in langs.items()
-                if set(v) != {"name", "dir"} or v["dir"] not in ("ltr", "rtl") or not v["name"].strip()
+                if set(v) != {"name", "dir", "forms"} or v["dir"] not in ("ltr", "rtl") or not v["name"].strip()
             ],
             [],
         )
-        self.assertEqual([c for c, v in langs.items() if v["dir"] == "rtl"], ["ar", "ur", "pnb", "he"])
+        self.assertEqual([c for c, v in langs.items() if v["dir"] == "rtl"], ["ar", "he"])
+        self.assertEqual(sorted(p.stem for p in (SKILL / "assets" / "lang").glob("*.json")), sorted(langs))
 
-    def test_every_language_has_a_place_for_every_text(self):
-        r = subprocess.run(
-            ["node", str(Path(__file__).resolve().parents[1] / "tools" / "sync_languages.js"), "--check"],
-            capture_output=True,
-            encoding="utf-8",
-        )
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-
-    def test_translations(self):
-        self.assertEqual(
-            {c: sorted({base(k) for k in EN} - {base(k) for k in OWN[c]}) for c in ("en", "he")},
-            {"en": [], "he": []},
-            "these two are always whole",
-        )
-        for code, t in OWN.items():
+    def test_every_language_is_whole(self):
+        """nothing is built or released with a text that is missing or worded wrongly"""
+        en = texts.english()
+        for code in board_config.languages():
+            found = texts.problems(code, texts.plugin_texts(code), en)
             with self.subTest(code):
-                self.assertEqual([k for k in t if t[k] != t[k].strip()], [], "spaces around the text")
-                want = {k: variables(EN.get(k) or EN[base(k) + ".other"]) for k in t}
-                # a form of a count may say the number in words
-                self.assertEqual(
-                    [
-                        k
-                        for k in t
-                        if not k.startswith("format.")
-                        and variables(t[k]) != want[k]
-                        and not (base(k) != k and not k.endswith(".other") and variables(t[k]) == want[k] - {"n"})
-                    ],
-                    [],
-                )
-                self.assertEqual(
-                    [k for k in t if base(k) != k and not t.get(base(k) + ".other")],
-                    [],
-                    'a count needs its general form, "other"',
-                )
+                self.assertEqual((len(found), found[:5]), (0, []))
 
     def test_a_missing_translation_is_in_english(self):
         with tempfile.TemporaryDirectory() as d:
             for text, want in (
                 ({}, {}),
-                ({"count.files.few": "x {n}"}, {}),
+                ({"count.files.zero": "x {n}"}, {}),
                 ({"count.files.other": "x {n}"}, {"count.files.one": "x {n}", "count.files.other": "x {n}"}),
             ):
-                Path(d, "ru.json").write_text(json.dumps(text), "utf-8")
-                board_config.OWN_LANG = d
+                Path(d, "kk.json").write_text(json.dumps(text), "utf-8")
+                Path(d, "languages.json").write_text('{"kk": {"name": "Kk", "dir": "ltr", "forms": {}}}', "utf-8")
+                texts.OWN = d
                 try:
-                    self.assertEqual(board_config.load_lang("ru"), {**EN, **OWN["ru"], **want})
+                    self.assertEqual(board_config.load_lang("kk"), {**EN, **want})
                 finally:
-                    board_config.OWN_LANG = None
+                    texts.OWN = None
 
     def test_languages_of_a_board(self):
         cfg = board_config.load_config(CONFIG)
-        self.assertEqual(cfg["languages"], ["en", "he"])
+        self.assertEqual(cfg["languages"], list(board_config.languages()))
 
         def offered(**c):
             page = build_board.build({**cfg, **c}, board_config.read_source(cfg))
             return [x[0] for x in json.loads(re.search(r"var LANGUAGES=(\[\[.*?\]\]);", page).group(1))]
 
-        self.assertEqual(offered(), ["en", "he"])
-        self.assertEqual(offered(lang="ar"), ["ar", "en", "he"])
+        self.assertEqual(offered(), ["en", "zh", "hi", "es", "ar", "fr", "pt", "ru", "de", "he"])
+        self.assertEqual(offered(languages=["he"]), ["en", "he"])
+        self.assertEqual(offered(lang="ar", languages=["en", "he"]), ["ar", "en", "he"])
         self.assertEqual(offered(lang="he", languages=[]), ["he"])
-        self.assertEqual(offered(lang="he", languages=["pnb", "en"]), ["he", "en", "pnb"])
+        self.assertEqual(offered(lang="he", languages=["ru", "en"]), ["he", "en", "ru"])
         for bad in ("he", ["xx"], [1]):
             with tempfile.TemporaryDirectory() as d, self.subTest(bad), self.assertRaises(SystemExit) as e:
                 p = Path(d, "c.json")
@@ -216,9 +194,7 @@ class Lang(unittest.TestCase):
         cfg = board_config.load_config(CONFIG)
         page = build_board.build(cfg, board_config.read_source(cfg))
         self.assertNotRegex(page.split('<script id="app">')[0], HEBREW)
-        self.assertIn(
-            'var LANGUAGES=[["en","English","ltr"],["he","' + board_config.languages()["he"]["name"] + '","rtl"]]', page
-        )
+        self.assertIn('["he","' + board_config.languages()["he"]["name"] + '","rtl"]]', page)
 
     def test_hebrew_writes_claude_in_hebrew(self):
         """the name stays in Latin letters only in what a script or a file reads"""

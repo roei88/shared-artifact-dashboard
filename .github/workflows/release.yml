@@ -32,20 +32,17 @@ jobs:
       - name: The tag is the version in every place that names it
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          grep -q "^version: ${TAG#v}$" "$SKILL/SKILL.md"
+          grep -q "^  version: \"${TAG#v}\"$" "$SKILL/SKILL.md"
           for f in "$SKILL/metadata.json" plugin/.claude-plugin/plugin.json; do test "v$(jq -r .version "$f")" = "$TAG"; done
           grep -q "^## ${TAG#v} - " CHANGELOG.md
           test -f "docs/releases/${TAG#v}.md"
+      - name: Every language is whole
+        run: python3 "$SKILL/scripts/translate.py" check
       - name: Sign the files of the skill
         if: startsWith(github.ref, 'refs/tags/')
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: |
-            plugin/skills/**/SKILL.md
-            plugin/skills/**/SKILL_HE.md
-            plugin/skills/**/LICENSE
-            plugin/skills/**/metadata.json
-            plugin/skills/**/scripts/**
+          subject-path: plugin/**
       - name: Make the release
         if: startsWith(github.ref, 'refs/tags/')
         run: |

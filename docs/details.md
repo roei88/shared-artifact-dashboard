@@ -22,11 +22,14 @@ The [live demo](https://roei88.github.io/shared-artifact-dashboard/) is the same
 - Claude reads the board, adds and updates tasks, and checks after writing. Asked to take a task, it sets the status to in progress and names the person.
 - A repository can name its board in `.claude/board.json`, so that a new session finds it. Claude writes it only if you agree. In a public repository the link is visible to everyone, so add the file to `.gitignore` there.
 
-The plugin has no hooks and no MCP server.
+The plugin has no hooks and no MCP server. A board in a home has its own: see below.
 
 ## Limits
 
-- There are no notifications, no permissions per task and no public API.
+- On an Artifact the database cannot refuse a write when somebody changed the same field in the same moment, so the last one stays. When restoring a backup, ask others not to edit those tasks. A home of your own does refuse it.
+- A file is deleted for good with the × beside it (editors and the owner). Copies that were downloaded or backed up stay, and on Cloudflare the database can be restored up to 30 days back. Restoring a backup of the board does not bring the file back. A restore reads each task again just before it writes and stops if somebody changed it; on an Artifact, whose database has no conditional write, a change made in that fraction of a second can still be overwritten (a home refuses it).
+- There are no notifications and no permissions per task. An Artifact board has no public API; a home has MCP (sign in, or a key) and HTTP (a key).
+- A home: files up to 7 MB, roles are owner, editor and viewer, and Cloudflare's free quota applies ([homes](../plugin/skills/shared-artifact-dashboard/references/homes.md)).
 - On Pro, Max and Ultra, whoever may edit tasks may also change the page: [more on sharing](../plugin/skills/shared-artifact-dashboard/references/sharing.md).
 - Claude writes to the main project of the config only. Projects added from the board itself are edited on the board.
 - If two people change the same single-value field, such as status or owner, the later change stays. An unsent change to such a field is dropped, with a message, when someone else changed it meanwhile.
@@ -59,6 +62,8 @@ Reported by others about Claude itself:
 
 ## What is in the repository
 
+A home is built from `assets/home/` by `scripts/build_home.py` and set up by `scripts/home.py`.
+
 `plugin/` is what gets installed: the skill, its evals, a short README and the license. The tests and the CI stay outside it. `plugin/evals/` holds example tasks with graders. `demo/` holds the made-up demo project and what builds it.
 
 The other paths are inside `plugin/skills/shared-artifact-dashboard/`.
@@ -67,4 +72,5 @@ The other paths are inside `plugin/skills/shared-artifact-dashboard/`.
 - `assets/src/`: the board's page, styles and code, with placeholders.
 - `assets/board.config.example.json`: the one file you fill in per board; `assets/board.config.example.he.json` is the same in Hebrew.
 - `scripts/`: build, write, check and measure. To change the look or behaviour of one board, copy `assets/src/` and pass the copy with `--src`.
-- `references/`: how it works, sharing, publishing, pitfalls, UI patterns, testing, easter eggs.
+- `assets/home/`: the code of a home. `assets/lang/`: every text of the board, a file per language.
+- `references/`: how it works, sharing, publishing, moving, homes, languages, pitfalls, UI patterns, testing, easter eggs.

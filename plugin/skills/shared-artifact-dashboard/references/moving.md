@@ -18,3 +18,14 @@ Work on a copy. The live board is only read: no write, no publish, no `declare_c
 The backup's "restore" is not a way to move: it does not bring the change log back, and it writes a log entry for each task.
 
 Moving for real: agree on a moment when nobody edits, repeat steps 1, 6 and 8 with fresh dumps on an empty copy, then share the new link. Keep the old board.
+
+## Into a home (`homes.md`)
+
+The home is set up first. Then, with the dumps of step 1 and a folder with the attached files, each named by its id:
+
+1. `py home.py import --name team --from <dumps> --files <folder>`. Ids stay, so no text changes. The people of the config get a link each. A file over 7 MB is named and left out. A home that already has anything a person made (a task, a version, a request) is refused; `--replace` saves a copy of it first.
+2. `py home.py check --name team --from <dumps>` compares every document.
+
+Nothing is written to the board you come from. `py home.py copy --name team --out <folder>` makes a folder that `import` reads again.
+
+The `lang/` files of the build are published with the page, at every publish. A board with its own texts: the folder `texts` moves together with `board.config.json`.

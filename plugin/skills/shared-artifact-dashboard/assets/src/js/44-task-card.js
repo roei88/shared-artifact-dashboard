@@ -100,7 +100,7 @@ function cardInfo(item) {
   if (item.files && item.files.length) {
     var section = el('section', 'ci-sec ci-files ci-more');
     section.appendChild(el('h4', 'ci-h', T('card.files_n', { n: item.files.length })));
-    section.appendChild(renderFiles(item.files));
+    section.appendChild(renderFiles(item.files, item));
     box.appendChild(section);
   }
   addDatesSection(box, item);

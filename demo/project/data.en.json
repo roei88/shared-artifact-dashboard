@@ -765,6 +765,17 @@
    "action": "Files attached",
    "details": ""
   },
+  "l26": {
+   "at": "@-10!",
+   "who": "Noa",
+   "by": "",
+   "col": "items",
+   "itemId": "d01",
+   "key": "KITE-1",
+   "title": "Checkout button stays grey after coupon",
+   "action": "File deleted",
+   "details": ""
+  },
   "l15": {
    "at": "@-11!",
    "who": "Noa",

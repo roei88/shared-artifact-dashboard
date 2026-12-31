@@ -55,7 +55,7 @@ module.exports = (t, tools) => {
     await p.click('#tt-set');
     const a = await now();
     const codes = await p.run(() => [...document.querySelectorAll('#set-lang button')].map((b) => b.dataset.v));
-    const other = codes.find((c) => c !== lang);
+    const other = lang === 'he' ? 'en' : 'he'; // one that turns the direction of the page
     await p.click(`#set-lang [data-v="${other}"]`);
     await p.until(
       (o) => document.documentElement.lang === o && document.querySelectorAll('#items .card.item').length,

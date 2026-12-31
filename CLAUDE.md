@@ -5,3 +5,4 @@
 - What the skill does and the order of work: `plugin/skills/shared-artifact-dashboard/SKILL.md`. Tests: `CONTRIBUTING.md`. Run all of them before a commit.
 - What differs between boards goes into the config, not the template.
 - Never write to a live board, publish one or push without an explicit request.
+- A language is in `languages.json` only when every text of it is translated and reviewed. After a new English text, run `scripts/translate.py out` and `in` for each language.

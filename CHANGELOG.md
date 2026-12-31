@@ -1,6 +1,50 @@
 # Changelog
 
-What is new in each version, with pictures: [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+What is new in each version, with pictures: [0.1.3](docs/releases/0.1.3.md), [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+
+## 0.1.3 - 2026-12-31
+
+A board can run on a server of your own (a "home") instead of an Artifact, for people without a Claude account and agents of any tool. A board that is an Artifact needs nothing. A home on the free Cloudflare plan has daily limits (100,000 requests); `references/homes.md` says what the paid plan changes, and what it costs (as of 31.12.26; prices and limits are Cloudflare's and can change).
+
+New:
+
+- A home: the same board page on Cloudflare or in a container (or on one computer only, to try it). People join by a link. Set up with `home.py` (`references/homes.md`).
+- Any tool connects. Signing in comes first, without a key to copy: Cursor, Codex, Claude Code, Claude on the web, desktop and phone, and ChatGPT (which connects a server of your own only on the Business, Enterprise and Edu plans, on the web). A key is the second way, over MCP or plain HTTP.
+- An existing board moves in with `home.py import`; `home.py copy` takes it out again.
+- 10 whole languages: English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German and Hebrew. A file for each, loaded when a viewer chooses it. They were translated and reviewed by a model, not by native speakers; Portuguese, Russian and German were reviewed by the same model that translated them.
+- Texts of your own: a board can replace any text, add new ones and add a whole language, in a folder that an update does not touch (`"texts"` in the config, `scripts/translate.py`). A missing text stops the build.
+- The 16 places for languages without a translation left; a config that names one stops with the list of those there are. A new board offers all 10.
+- An Artifact board that is built again is published together with its `lang/` files.
+- A home can sign people in with a code sent to their email (Google Apps Script in your Gmail; `home.py mailer`; the steps are on the owner's `/users` page, in every language). Links stay the default, and are warned about before one is made.
+- A home: "Sign out my other devices" for every person, and the owner can sign somebody's devices out. For a lost or shared device.
+- A file can be deleted for good: the × beside it takes it off the task and deletes it from the storage, after a yes. Editors and the owner.
+- On a home, people and agents open from a button at the top, inside the board (`/users`); settings and language are in the same place.
+
+- The tour of a first visit says that it is a tour: a title, the rest of the page dimmed, an arrow to the control, a "Skip the tour" button in plain sight, and movement (not when the device asks for less motion). The dimming is drawn as the screen's borders, which phones show. It also covers the whole board: list or columns, requests, versions, backup, agents, language, people, and each part of the settings. After an update, who saw it before gets only what is new, once.
+
+Fixed:
+
+- Restoring from a backup no longer drops what you typed in other fields and was not saved yet, also when the restore fails. Before a second try it looks again whether somebody changed the task. A board of 0.1.2 and before gets this only when it is built and published again.
+- An emoji at the place where a long name or log value is cut is kept whole, not cut in half.
+- The page tests start Chrome in a container that runs as root, as a cloud session does.
+- A home holds a request to its size limit also when no length is given: the body is counted while it is read.
+- A file that does not go up is named with the reason: too large, no permission, no connection, a limit reached, or a kind that is not accepted.
+- The owner sees every agent on the page of people, with whose it is, and can remove it; signing a person out also ends a consent that was not finished.
+- Security: programs are not taken from the folder one stands in; a tool's name and return address on the consent page are checked; a flood of tool registrations pushes out the oldest instead of stopping new ones.
+- An Artifact board tells a visitor who is not signed in why it has no tasks; "Share this board" in the settings says who sees what; copying instructions for an agent with no link of the board says so instead of copying an empty one.
+- With the dogs easter egg on, the two dogs stand beside what the tour shows and trot to the next.
+- A file's name is shown without control characters and without the marks that reverse the order of letters, so that a program cannot pass for a picture.
+- A home holds each agent and each person to a pace (`429` with `Retry-After`). What can stop a board, on claude.ai and on Cloudflare: `docs/limits.md`.
+- Security, a home: one write could stop the board for everybody (a document nested very deeply). Documents have a depth and the board a size limit, so that no member can fill or break it for the others.
+- Security: kinds of files are matched by their whole name; bodies are read only after the key was checked; text for agents that is not a known value is marked as written by somebody; the spreadsheet export quotes every cell; a task with a damaged list of files no longer stops the page.
+- Restoring a task from a backup leaves out a file that was deleted for good, instead of bringing back a name with nothing behind it.
+- On a home, somebody who left is not the default owner of a new task.
+- Signing somebody's devices out also ends an emailed code or link that was not used yet; a video plays on Safari (byte ranges); digits of another script are accepted in the sign-in code.
+- `home.py`: a second `--railway` run finishes, a domain is remembered, and a deploy no longer replaces the record of another home.
+
+Known limit: on an Artifact, a restore can overwrite a change made to the same field in that very moment (its database has no conditional write).
+
+Not tried yet: Railway, the container behind a real https address or on arm64, Safari, Cursor, ChatGPT and Claude on the web.
 
 ## 0.1.2 - 2026-12-30
 
@@ -11,6 +55,8 @@ A board that was already built has what follows after it is built and published 
 New:
 
 - A language button, always in sight. The board has a place for 24 languages: English and Hebrew are translated; the other 22 show English until someone translates them, and are offered only when the config names them.
+
+  Later: the 22 languages without a translation left again. 0.1.3 has 10 whole ones.
 
 Gone until 0.2.0:
 

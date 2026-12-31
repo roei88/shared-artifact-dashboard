@@ -40,10 +40,62 @@
     gap: 5px;
   }
 }
+.users-ico {
+  --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M2.5 20c.6-3.600 3.300-5.500 6.500-5.500s5.900 1.900 6.500 5.500M16 4.800a3.500 3.500 0 0 1 0 6.400M17.500 14.800c2.200.700 3.600 2.500 4 5.200'/%3E%3C/svg%3E");
+}
+#lp-users iframe {
+  display: block;
+  width: 100%;
+  height: min(70vh, 720px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.tabs .set-btn[aria-pressed='true'] {
+  box-shadow: inset 0 -3px 0 var(--brand);
+}
+.tabs .set-btn:not(.lang-btn),
 .tabs .lang-btn {
   flex: 0 0 44px;
   height: auto;
   border: 0;
   border-radius: 0;
   border-inline-start: 1px solid var(--line);
+}
+/* where the top row is tight, in any language: the release chips other than the progress stand aside (the release window
+   still has them), and the search is a small field, so the name of the board and every button stay on the screen */
+@media (min-width: 1180px) and (max-width: 1860px) {
+  .verbar .vb-f:not(.vb-prog) {
+    display: none !important;
+  }
+  .set-btn span + span {
+    display: none;
+  }
+  .topacts,
+  .topacts .tasks-actions {
+    gap: 4px;
+  }
+  .topacts .tasks-actions input[type='search'] {
+    flex-basis: 84px !important;
+    width: 84px;
+    min-width: 80px !important;
+    padding-inline: 8px 22px !important;
+    background-position: var(--end) 7px center;
+  }
+  .topacts .tasks-actions input[type='search']:not(:focus)::placeholder {
+    color: transparent !important;
+  }
+  /* text left in it: the frame says that the list is filtered */
+  .topacts .tasks-actions input[type='search']:not(:placeholder-shown) {
+    border-color: var(--brand) !important;
+  }
+  /* while someone types it floats over what stands before it: large enough, and nothing in the row moves */
+  .topacts .tasks-actions input[type='search']:focus {
+    position: relative;
+    z-index: 30;
+    flex-basis: 300px !important;
+    width: 300px;
+    margin-inline-start: -216px;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
+  }
 }

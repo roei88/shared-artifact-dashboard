@@ -40,8 +40,9 @@ function changeText(before, data, field) {
     if (map) {
       return map[value] || value || '-';
     }
-    var text = String(value == null ? '' : value);
-    return text.length > 60 ? text.slice(0, 60) + '...' : text || '-';
+    // by whole letters, as the script and a home cut it: an emoji is not cut in half
+    var all = Array.from(String(value == null ? '' : value));
+    return all.length > 60 ? all.slice(0, 60).join('') + '...' : all.join('') || '-';
   }
   return T('log.change', { field: logged[0], old: show(previous), new: show(after) });
 }
@@ -248,11 +249,12 @@ async function sendUpdate(col, id, data) {
 var stuck = {};
 function saveFailed(col, id, entry) {
   var code = (entry && entry.code) || 'error';
-  var other = /^(inv|quota|tra)/.test(code);
+  var other = /^(inv|quota|tra|per|too)/.test(code);
   if (other) {
     stuck[col + '/' + id] = 1;
   }
-  toast(other ? T('msg.not_saved', { why: code }) : T('msg.save_retry'), other ? 9000 : 5000);
+  var said = { permission_denied: T('net.denied'), too_large: T('net.too_large') }[code];
+  toast(other ? T('msg.not_saved', { why: said || code }) : T('msg.save_retry'), other ? 9000 : 5000);
   return code;
 }
 async function updateDoc(col, id, data, action, opt) {

@@ -1,6 +1,6 @@
 # UI patterns for compact boards
 
-Contents: 1. Principles - 2. Layout skeleton - 3. Uniform controls - 4. Filter row - 5. Version capsule and versions menu - 6. Menus that survive the host - 7. Project picker and form - 8. Archive, restore, delete - 9. Spacing method - 10. Theme and background - 11. RTL and Hebrew - 12. Research sources
+Contents: 1. Principles - 2. Layout skeleton - 3. Uniform controls - 4. Filter row - 5. Version capsule and versions menu - 6. Menus that survive the host - 7. Project picker and form - 7b. Expanded card - 7c. Card window - 7d. Files in a card - 7e. Sync warning - 8. Archive, restore, delete - 9. Spacing method - 10. Two looks, light and dark - 11. Direction and language - 12. Research sources
 
 ## 1. Principles (each one came from user feedback)
 
@@ -146,7 +146,7 @@ Any action that hides data needs a visible way back, and any action that removes
 - A select's chevron sits at the end of the text: `inset-inline-end`, not `left` or `right`.
 - Keys and symbols (`PRJ-17`, `APP`) get `dir="ltr"` inputs.
 - The language button (`63-language-button.js`) is always in sight: beside the settings from 1180 px, at the end of the two tabs below that. It has the sign for translation and no flag, and each language stands in its own script with its own `lang` and `dir`, so a person finds it on a page they cannot read. The ones from left to right stand together, then the ones from right to left in rows of their own (`languagesByDirection()`).
-- Test in both languages with real strings; Hebrew words are shorter in pixels than English but labels get longer.
+- Test in English and Hebrew with real strings; Hebrew words are shorter in pixels than English but labels get longer.
 
 ## 12. Research sources used
 

@@ -1,6 +1,6 @@
 # Working on the code
 
-This repository is a Claude skill that builds one HTML page: a task board that runs as a claude.ai Artifact over the artifact's own database. The page holds code only; tasks, versions and the change log are documents in that database. Python scripts build the page from one config and check or write the data.
+This repository is a Claude skill that builds one HTML page: a task board that runs as a claude.ai Artifact over the artifact's own database, or on a server of one's own (a home). The page holds code only; tasks, versions and the change log are documents in that database. Python scripts build the page from one config and check or write the data.
 
 More detail: [architecture](../plugin/skills/shared-artifact-dashboard/references/architecture.md), [testing](../plugin/skills/shared-artifact-dashboard/references/testing.md), [pitfalls](../plugin/skills/shared-artifact-dashboard/references/pitfalls.md).
 
@@ -17,7 +17,7 @@ Someone changes the status of a task. The files are in `plugin/skills/shared-art
 ## Where things are
 
 - `plugin/` is what people install. `tests/`, `tools/`, `demo/`, `docs/` and the CI stay outside it.
-- `plugin/skills/shared-artifact-dashboard/scripts/`: `build_board.py` (config and source to one page), `board_write.py`, `validate_data.py`, `verify_live.py`, and the tests of a built board (`test_board.js`, `board_tests/`).
+- `plugin/skills/shared-artifact-dashboard/scripts/`: `build_board.py` (config and source to one page), `texts.py` (languages and texts, and what stops a build), `translate.py` (check, hand out and take in translations), `board_write.py`, `validate_data.py`, `verify_live.py`, and the tests of a built board (`test_board.js`, `board_tests/`).
 - `assets/src/`: `page.html`, `css/` and `js/`. The files of `css/` and `js/` are joined in the order of their names into one page:
   - `00`-`19`: the config, language, look, shared variables, element helpers, dates, storage, diagnostics, tour and eggs.
   - `20`-`39`: projects, people, releases, unsaved edits, merging, writes, numbers, text fields, files.
@@ -26,6 +26,7 @@ Someone changes the status of a task. The files are in `plugin/skills/shared-art
   - `70`-`79`: listening to the database, sync warning, resending, the viewer's place, start.
 - A file named `*.off.js` takes the place of a part that the config leaves out.
 - `assets/lang/`: every text that people see, one file for each language.
+- `assets/home/`: a home. `net.js` runs in the page in place of claude.ai; `pages.js`, `changes.js`, `agents.js`, `oauth.js`, `signin.js` and `core.js` are joined, in that order, into one `worker.js` (`scripts/build_home.py`), so their top names must differ. `mailer.gs` is the script that sends the sign-in emails. `changes.js` does what `board_write.py` does; `tests/change_cases.json` holds both to it. The tests of a home (`tests/test_home.js`, `tests/test_home_page.js`, `tests/test_home_scripts.py`) need `workerd`, which `npm ci` brings.
 
 ## The first ten minutes
 

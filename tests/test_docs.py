@@ -55,6 +55,13 @@ MADE = {
     "shots/",
     "js/NN-name.js",
     "css/NN-name.css",
+    "texts/en.json",  # in the folder of a board's own texts
+    "texts/es.json",
+    "texts/languages.json",
+    "texts/ko.json",
+    "texts/same_as_english.json",
+    "en.json",
+    "lang/",
 }  # NN: a number to choose
 PATH = re.compile(
     r"(?<![\w./<>{}*-])((?:\.{0,2}[\w.-]*/)*[\w.-]+\.(?:py|js|json|md|css|html|png|yaml)\b|(?:\.?[\w-]+/)+(?![\w<{*.-]))"
@@ -204,6 +211,17 @@ class Docs(unittest.TestCase):
         for readme in READMES + ["plugin/README.md"]:
             text = (ROOT / readme).read_text("utf-8").lower()
             self.assertEqual(sorted(n for n in need if n.lower() not in text), [], readme)
+
+    def test_the_documents_name_the_languages_there_are(self):
+        skill = ROOT / "plugin" / "skills" / "shared-artifact-dashboard"
+        codes = set(json.loads((skill / "assets" / "languages.json").read_text(encoding="utf-8")))
+        for name in ("SKILL.md", "SKILL_HE.md"):
+            line = next(x for x in (skill / name).read_text(encoding="utf-8").splitlines() if "(`lang`:" in x)
+            self.assertEqual(set(re.findall(r"`([a-z]{2})`", line.split(";")[0])), codes, name)
+        first = (skill / "references" / "languages.md").read_text(encoding="utf-8").splitlines()[2]
+        self.assertEqual(set(re.findall(r"\(`([a-z]{2})`\)", first)), codes)
+        for name in (ROOT / "README.md", skill / "references" / "languages.md"):
+            self.assertIn(f"{len(codes)} ", name.read_text(encoding="utf-8"), name.name)
 
     def test_the_egg_examples_can_fire(self):
         """a rule with a field or a value that no task has never plays, and nothing says why"""

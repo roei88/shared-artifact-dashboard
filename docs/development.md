@@ -17,7 +17,7 @@ Someone changes the status of a task. The files are in `plugin/skills/shared-art
 ## Where things are
 
 - `plugin/` is what people install. `tests/`, `tools/`, `demo/`, `docs/` and the CI stay outside it.
-- `plugin/skills/shared-artifact-dashboard/scripts/`: `build_board.py` (config and source to one page), `board_write.py`, `validate_data.py`, `verify_live.py`, and the tests of a built board (`test_board.js`, `board_tests/`).
+- `plugin/skills/shared-artifact-dashboard/scripts/`: `build_board.py` (config and source to one page), `texts.py` (languages and texts, and what stops a build), `translate.py` (check, hand out and take in translations), `board_write.py`, `validate_data.py`, `verify_live.py`, and the tests of a built board (`test_board.js`, `board_tests/`).
 - `assets/src/`: `page.html`, `css/` and `js/`. The files of `css/` and `js/` are joined in the order of their names into one page:
   - `00`-`19`: the config, language, look, shared variables, element helpers, dates, storage, diagnostics, tour and eggs.
   - `20`-`39`: projects, people, releases, unsaved edits, merging, writes, numbers, text fields, files.

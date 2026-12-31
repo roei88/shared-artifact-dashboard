@@ -1,8 +1,8 @@
 {
   "name": "shared-artifact-dashboard",
-  "description": "Shared claude.ai Artifact boards for tasks, bugs and releases.",
+  "description": "Shared boards for tasks, bugs and releases, as a claude.ai Artifact or in a home of your own.",
   "owner": { "name": "Roy Cohen" },
   "plugins": [
-    { "name": "shared-artifact-dashboard", "source": "./plugin", "description": "Shared, database-backed claude.ai Artifact boards: build one, change it, update its tickets safely." }
+    { "name": "shared-artifact-dashboard", "source": "./plugin", "description": "Shared, database-backed boards, as a claude.ai Artifact or in a home of your own: build one, change it, update its tickets safely." }
   ]
 }

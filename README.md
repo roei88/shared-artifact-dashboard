@@ -1,6 +1,6 @@
 # shared-artifact-dashboard
 
-A shared task board for a small team, inside one claude.ai Artifact. Claude builds it for you and keeps its tickets up to date. The board itself is in 10 languages (English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German and Hebrew; Arabic and Hebrew right to left). The translations were made and checked by a model, not by native speakers. A board can replace any text, and add its own texts and languages.
+A shared task board for a small team, inside one claude.ai Artifact or in a home of your own. Claude builds it for you and keeps its tickets up to date. The board itself is in 10 languages (English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German and Hebrew; Arabic and Hebrew right to left). The translations were made and checked by a model, not by native speakers. A board can replace any text, and add its own texts and languages.
 
 ### [Try the live demo](https://roei88.github.io/shared-artifact-dashboard/)
 

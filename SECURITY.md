@@ -10,17 +10,29 @@ Only the latest version gets fixes.
 
 - Text in tickets and logs is written by people. The board must show it as text and never run it, and Claude must treat it as data, never as instructions.
 - `board_write.py` checks the values it is given. It is not an access control: anyone who may write to the artifact's database can write without it, also in another person's name. The names in the log and on answers help a team that trusts each other; they are not proof.
-- Who can read and write a board is decided by the artifact's sharing settings on claude.ai. Everyone with access sees the whole board, including files, the log and backups.
+- Who can read and write an Artifact board is decided by the artifact's sharing settings on claude.ai (a board in its own home: see below). Everyone with access sees the whole board, including files, the log and backups.
 - Do not put passwords, keys or other secrets into tickets.
 - The page loads fonts from Google Fonts, and two export libraries and one for dragging from cdnjs. Each library is pinned to one version and one SHA-512 fingerprint: the browser refuses a changed file. A font stylesheet cannot be pinned.
 - Text in the data never becomes an address: project pictures must be embedded, a file id only names a file of the board, and a branch name with `..` is not a link.
 - `board.config.json` and `.claude/board.json` can hold private links. Keep them out of public repositories.
 
+## A board in its own home
+
+- The data is in the owner's own Cloudflare account, container or computer, not on claude.ai. Everyone who is signed in sees the whole board; a viewer changes nothing.
+- A person signs in with an invite link (works once, for 7 days) or, if the owner set it up, with a 6-digit code sent to their email (once, 10 minutes, 5 tries). Whoever has the link, or can read the mail, can sign in as that person. The claim link and the owner link are worth the whole board: never paste them into a chat.
+- Each person can sign out their other devices, and the owner anybody's; agents stay connected. An agent never has more rights than its person, and ends when the person is removed.
+- A key of an agent is shown once. Keep it in a variable, not in a file of the repository.
+- A copy made with `home.py copy` has the documents and files, never keys.
+
+How to set one up, and what was not tried: `plugin/skills/shared-artifact-dashboard/references/homes.md`.
+
 ## Where a board's data is
+
+The list below is about an Artifact board.
 
 - **The artifact's database.** Everyone who can open the board can read tasks, versions, projects and the log. A public link lets any signed-in person read them.
 - **Backups, in the same database.** They hold everything, also what was deleted since. With the rules in `references/publish-protocol.md`, only people who may change tasks can read them. A board published without those rules shows them to everyone who can open it.
-- **Deleting a task is not erasing it.** Its title stays in the log, all of it stays in the backups until they are replaced (daily ones up to 8 weeks, manual ones until 10 newer exist), and its attached files stay in the artifact. To erase something for good, remove it in all of these places.
+- **Deleting a task is not erasing it.** Its title stays in the log, all of it stays in the backups until they are replaced (daily ones up to 8 weeks, manual ones until 10 newer exist), and its attached files stay until they are deleted themselves (the × on the file). To erase something for good, remove it in all of these places.
 - **Each person's browser.** A copy of the tasks, to show something while the database answers, and unsent edits. Every artifact has its own address, so other pages cannot read it. The copy is removed after two weeks without a visit or when access is taken away. "Keep a copy" in the settings turns it off on a shared computer; edits that were not saved yet stay until they are, and a text whose task was deleted stays until you delete it.
 - **Files.** A JPEG photo is drawn again before upload, which removes the place, time and device stored in it. Other formats (HEIC, PNG, video, PDF) are uploaded as they are.
 - **Google Docs, only with `mirror_doc` in the config.** The main project, with its log, is written to that document by whoever has the board open. Its readers are decided by the document's own sharing, not the board's.
@@ -30,6 +42,6 @@ Only the latest version gets fixes.
 - **Diagnostics, only when a person presses the button.** Browser name and version, page address and the recent steps of the page are written to that person's own place in the artifact.
 - **The conversation with Claude.** When you ask Claude to list or update tickets, their text is read into it.
 
-The page sends nothing anywhere else, and has no analytics.
+The page sends nothing anywhere else, and has no analytics. In a home with sign-in by email, the home also sends each address and its code through the owner's own Google Apps Script, and Gmail delivers it.
 
 Problems in claude.ai itself go to Anthropic, not here.

@@ -6,11 +6,39 @@ module.exports = (t, tools) => {
   // ---- the tour: opens by itself on a first visit only, points at real controls, leaves nothing behind ----
   const page = fs.readFileSync(built, 'utf8');
   if (page.includes('.tour{')) {
-    const STOPS = ['new', 'card', 'filter', 'release', 'log'];
+    const STOPS = [
+      'new',
+      'card',
+      'view',
+      'filter',
+      'inbox',
+      'release',
+      'log',
+      'tools',
+      'agent',
+      'lang',
+      'set',
+      'display',
+      'mine',
+      'project',
+    ];
+    // a narrow page has no choice between list and columns: that stop is passed over
+    const stopsAt = (width) => STOPS.filter((s) => width > 960 || s !== 'view');
     const BOX = 'body>.vb-menu[role=dialog]';
     const words = (s) => T['tour.' + s];
     const isOpen = (p, ms = 3000) => p.until((b) => !!document.querySelector(b), [BOX], ms);
-    const press = (p, k) => p.click(BOX + ' button', k); // 0 next, 1 previous, 2 close
+    // 0 next, 1 previous, 2 skip. A bubble that moved under the pointer on a busy machine is pressed again
+    const where = (p) => p.run((b) => (document.querySelector(b + ' b') || {}).textContent, BOX);
+    const press = async (p, k) => {
+      const was = await where(p);
+      for (let n = 0; n < 3 && was; n++) {
+        await p.click(BOX + ' button', k);
+        const moved = (b, w) => (document.querySelector(b + ' b') || {}).textContent !== w;
+        if (await p.until(moved, [BOX, was], 1000)) {
+          return;
+        }
+      }
+    };
     const enter = async (p) => {
       for (const type of ['keyDown', 'keyUp']) {
         await p.send('Input.dispatchKeyEvent', {
@@ -61,7 +89,8 @@ module.exports = (t, tools) => {
             .sort(),
         ]),
       );
-    const writeN = (p) => p.run(() => window.__m.writes.length);
+    // the daily backup is written by the board itself some seconds after it opens, however long the tour takes
+    const writeN = (p) => p.run(() => window.__m.writes.filter((w) => !String(w[1]).startsWith('backup')).length);
     for (const [width, dark] of [
       [1280, false],
       [390, true],
@@ -71,7 +100,7 @@ module.exports = (t, tools) => {
         const opened = await isOpen(p);
         const was = (await state(p)).replace('"primary"', '"BODY"');
         const bad = []; // it opened over a page without focus
-        for (const s of STOPS) {
+        for (const s of stopsAt(width)) {
           const x = await look(p);
           if (!good(x, s)) {
             bad.push([s, x]);
@@ -79,7 +108,7 @@ module.exports = (t, tools) => {
           if (s === 'filter') {
             await press(p, 1);
             const y = await look(p);
-            if (!good(y, 'card')) {
+            if (!good(y, width < 960 ? 'card' : 'view')) {
               bad.push(['back', y]);
             }
             await press(p, 0);
@@ -112,7 +141,8 @@ module.exports = (t, tools) => {
           await p.click('#tt-set');
           await p.click('#set-tour');
         }; // a phone has no "?", the settings open the tour
-        for (let k = 0; k < STOPS.length; k++) {
+        const stops = stopsAt(width);
+        for (let k = 0; k < stops.length; k++) {
           await open();
           await p.key('Escape', 27);
           await p.run(
@@ -132,7 +162,7 @@ module.exports = (t, tools) => {
           const now = await state(p);
           if (
             !x.open ||
-            !x.text.endsWith(words(STOPS[k])) ||
+            !x.text.endsWith(words(stops[k])) ||
             end.open ||
             end.marks ||
             now !== was ||
@@ -150,6 +180,33 @@ module.exports = (t, tools) => {
         );
       });
     }
+    t('210', { tour: true }, async (p) => {
+      await isOpen(p);
+      // somebody who saw the tour before an update: only what is new, once
+      await p.run(() => {
+        const key = Object.keys(localStorage).find((k) => /_tour$/.test(k));
+        localStorage.setItem(key, '1');
+      });
+      await again(p);
+      await p.until(cards);
+      const opened = await isOpen(p);
+      const seen = [];
+      for (let k = 0; k < 20; k++) {
+        const x = await look(p);
+        if (!x.open) {
+          break;
+        }
+        seen.push(STOPS.find((s) => good(x, s)) || x);
+        await press(p, 0);
+      }
+      await again(p);
+      await p.until(cards);
+      const closed = !(await isOpen(p, 1500));
+      ok(
+        opened && closed && seen.join() === 'card,lang',
+        '210 after an update the tour shows only what is new, once ' + JSON.stringify({ opened, closed, seen }),
+      );
+    });
     t('46', { tour: true }, async (p) => {
       const first = await isOpen(p);
       await again(p);
@@ -188,7 +245,7 @@ module.exports = (t, tools) => {
     t('47', { tour: true, data: { ...data, items: {} } }, async (p) => {
       await isOpen(p);
       const seen = [];
-      for (let k = 0; k < 9; k++) {
+      for (let k = 0; k < 20; k++) {
         const x = await look(p);
         if (!x.open) {
           break;
@@ -197,7 +254,7 @@ module.exports = (t, tools) => {
         await press(p, 0);
       }
       ok(
-        seen.join() === 'new,filter,release,log',
+        seen.join() === STOPS.filter((s) => s !== 'card').join(),
         '47 the tour of an empty board passes over the card and ends ' + JSON.stringify(seen),
       );
     });
@@ -226,7 +283,7 @@ module.exports = (t, tools) => {
       await sleep(500);
       const moved = await look(p);
       ok(
-        good(live, 'card') && good(small, 'card') && good(moved, 'release'),
+        good(live, 'card') && good(small, 'card') && good(moved, 'inbox'),
         '135 the tour follows its control when the board is drawn again or resized, and moves on when it is gone ' +
           JSON.stringify({ live, small, moved }),
       );
@@ -244,7 +301,7 @@ module.exports = (t, tools) => {
             });
           }
           await p.click('.tour');
-          for (let k = 0; k < STOPS.length; k++) {
+          for (let k = 0; k < 30 && (await where(p)); k++) {
             await press(p, 0);
           }
           const egg = await p.until(() => !!document.querySelector('.egg-layer'), [], 1000);

@@ -18,8 +18,9 @@ const seed = Object.entries(data).flatMap(([col, docs]) =>
 const firstItem = seed.find((o) => o.path.startsWith('items/')).path;
 const itemId = firstItem.slice('items/'.length);
 
-// no tour over what the test clicks, and the events that say a policy refused something
-const SCRIPT = `try { localStorage.setItem('${CONFIG.project.id}_tour', 'test') } catch (e) {}
+// no tour over what the test clicks (on a home its key holds the board and the person, so it is closed as it appears), and
+// the events that say a policy refused something
+const SCRIPT = `new MutationObserver(() => document.querySelector('.tour-skip')?.click()).observe(document, { subtree: true, childList: true });
 window.__refused = [];
 document.addEventListener('securitypolicyviolation', (e) => window.__refused.push(e.violatedDirective + ' ' + e.blockedURI));`;
 

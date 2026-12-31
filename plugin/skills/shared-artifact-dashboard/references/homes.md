@@ -1,6 +1,10 @@
 # A home for the board: for people without a Claude account
 
-A home is the board's own server, instead of a claude.ai Artifact. There are two kinds that others can reach: a Cloudflare account, and a container (Railway or a server of your own); it can also run on one computer only, to try it. It is one small program that serves the same board page and keeps the data itself. People join with a link, without an account. Agents of any tool read and change tasks: they sign in, or use a key of their own. Everything is set up with `scripts/home.py` (`python3` on Mac and Linux).
+**Only for people who do not use the board inside claude.ai.** An Artifact board needs none of this page: no server, no Cloudflare account, no limits of theirs. A home is for people without a Claude account and agents of other tools.
+
+**Correct as of the release of 0.1.3 (31.12.26).** What this page says about other companies (Cloudflare, Railway, Google, and the tools that connect): their prices, free limits, screens and terms. They change these without notice; before relying on one, or paying, check the company's own pages. This is not an offer or a promise on their behalf.
+
+A home is the board's own server, instead of a claude.ai Artifact. On Cloudflare that means: in your own account, with no server to run. A server you look after is only the container way. There are two kinds that others can reach: a Cloudflare account, and a container (Railway or a server of your own); it can also run on one computer only, to try it. It is one small program that serves the same board page and keeps the data itself. People join with a link, without an account. Agents of any tool read and change tasks: they sign in, or use a key of their own. Everything is set up with `scripts/home.py` (`python3` on Mac and Linux).
 
 ## Which home
 
@@ -11,6 +15,22 @@ A home is the board's own server, instead of a claude.ai Artifact. There are two
 - **A static host, Notion, an Artifact of another tool:** they can hold a link to the board, not the board. Nothing there keeps data for people without an account.
 
 **Set a home up from Claude Code on a computer, not from a cloud session** (claude.ai/code, a phone). A cloud session does not reach Cloudflare or Railway by default, the page that claims a home opens in the browser of the machine that runs the command, and the owner's key is kept in `~/.shared-board/` there, which a cloud session loses. In a cloud session: fill in the config, build and show the board, give the person the config and the `texts` folder, and say that the rest is done on a computer.
+
+## What is done by hand, and what is not
+
+- Opening the Cloudflare account: only a person, once.
+- The first deploy: one command, `home.py deploy`, run by you or by Claude on a computer.
+- A new version of the board: never by itself. Run the same command again; data and people stay.
+- Codes by email: optional, one set-up at Google, below.
+
+## A Cloudflare account
+
+Free, and no card was asked for when this was tried. Only the person opens it: the password, the confirmation mail and the check that they are human are theirs. Two ways:
+
+- **Deploy first, then claim** (the shortest): steps 1 and 2 below with `--accept-terms`. The claim page creates the account, or signs in to one, and the home becomes theirs. It has to be done within 60 minutes.
+- **Account first:** dash.cloudflare.com/sign-up, an email and a password, then the link in the mail that Cloudflare sends. Then `npx wrangler login` on the computer, "Allow" in the page that opens, and deploy.
+
+After the first deploy the account may be asked to choose a `workers.dev` name; it becomes part of the board's address. Two-step sign-in in the Cloudflare account is worth turning on: whoever gets into the account gets the board.
 
 ## Cloudflare, three steps
 
@@ -59,10 +79,21 @@ A key is the second way, for Cursor, Codex, Claude Code, another tool and a shel
 
 ## Limits and copies
 
-- Cloudflare free: 100,000 requests, 5 million rows read and 100,000 written a day, 5 GB. Over it, operations fail until 00:00 UTC; nothing is charged.
+- Cloudflare free: 100,000 requests, 5 million rows read and 100,000 written a day, 5 GB stored, 10 ms of processor time a request. Over a daily limit, operations fail until 00:00 UTC; nothing is charged. The board shows no count of its own yet: the Cloudflare dashboard does.
 - A file is up to 7 MB.
 - Cloudflare can take a board back to any moment of the last 30 days. Elsewhere, run `home.py copy --name team --out <folder>` on a schedule of your own. The copy has the documents and files, never keys.
 - A lost owner key: `home.py owner-link --name team` makes a new one.
+
+## Lifting the limits: Cloudflare's paid plan (optional)
+
+Your own account, your own card; Claude never does this step. Read from Cloudflare's documentation on 31.12.26 (the release date of 0.1.3); prices can change: developers.cloudflare.com/workers/platform/pricing and developers.cloudflare.com/durable-objects/platform/pricing.
+
+- Workers Paid costs at least 5 US dollars a month, for the whole account.
+- Requests: no daily limit. Workers includes 10 million a month, then 0.30 dollars a million. Durable Objects, which hold the board, include 1 million a month, then 0.15 dollars a million; the time they run is billed too.
+- The database: 25 billion rows read and 50 million written a month included, then 0.001 and 1 dollar a million. 5 GB stored included, then 0.20 dollars a GB a month.
+- A paid plan has no hard stop: heavy use is billed. Set a budget alert in the Cloudflare dashboard (Billing).
+
+How: in the dashboard, the plans of "Workers & Pages", choose "Workers Paid" and add a card. The board needs no change. The limits of the board itself stay: a file up to 7 MB, and at most 90 sign-in mails a day.
 
 ## Sign in with email (optional)
 

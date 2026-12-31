@@ -439,7 +439,7 @@ class Build(unittest.TestCase):
             c = {**cfg, "tour": tour}
             page = build_board.build(c, board_config.read_source(c))
             with self.subTest(tour):
-                self.assertEqual([x in page for x in ("'_tour'", "#relpanel .vb-pick,#tab-side", ".tour{")], [tour] * 3)
+                self.assertEqual([x in page for x in ("'_tour'", "#relpanel .verbar,#tab-side", ".tour{")], [tour] * 3)
         self.assertIs(cfg["tour"], True)
 
     def test_every_key_of_the_config_reaches_the_page(self):

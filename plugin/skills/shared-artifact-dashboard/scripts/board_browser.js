@@ -239,6 +239,8 @@ function startChrome(chrome, dir) {
     chrome,
     [
       '--headless=new',
+      // in a container that runs as root (a cloud session) Chrome starts only without its sandbox; the pages are our own
+      ...(process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : []),
       '--remote-debugging-port=0',
       '--user-data-dir=' + path.join(dir, 'profile'),
       '--no-first-run',

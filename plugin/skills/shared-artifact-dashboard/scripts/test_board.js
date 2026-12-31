@@ -52,6 +52,7 @@ const SUBJECTS = [
   'limits_and_keyboard',
   'privacy',
   'tour',
+  'special',
 ];
 
 process.exitCode = 1; // until the last line says otherwise: Node ends quietly, with 0, when nothing is left to wait for

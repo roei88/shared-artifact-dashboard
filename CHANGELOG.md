@@ -4,7 +4,7 @@ What is new in each version, with pictures: [0.1.3](docs/releases/0.1.3.md), [0.
 
 ## 0.1.3 - 2026-12-31
 
-A board can run on a server of your own (a "home") instead of an Artifact, for people without a Claude account and agents of any tool. A board that is an Artifact needs nothing.
+A board can run on a server of your own (a "home") instead of an Artifact, for people without a Claude account and agents of any tool. A board that is an Artifact needs nothing. A home on the free Cloudflare plan has daily limits (100,000 requests); `references/homes.md` says what the paid plan changes, and what it costs (as of 31.12.26; prices and limits are Cloudflare's and can change).
 
 New:
 
@@ -20,9 +20,13 @@ New:
 - A file can be deleted for good: the × beside it takes it off the task and deletes it from the storage, after a yes. Editors and the owner.
 - On a home, people and agents open from a button at the top, inside the board (`/users`); settings and language are in the same place.
 
+- The tour of a first visit says that it is a tour: a title, the rest of the page dimmed, an arrow to the control, a "Skip the tour" button in plain sight, and movement (not when the device asks for less motion). It also covers the whole board: list or columns, requests, versions, backup, agents, language, people, and each part of the settings. After an update, who saw it before gets only what is new, once.
+
 Fixed:
 
 - Restoring from a backup no longer drops what you typed in other fields and was not saved yet, also when the restore fails. Before a second try it looks again whether somebody changed the task. A board of 0.1.2 and before gets this only when it is built and published again.
+- An emoji at the place where a long name or log value is cut is kept whole, not cut in half.
+- The page tests start Chrome in a container that runs as root, as a cloud session does.
 - Restoring a task from a backup leaves out a file that was deleted for good, instead of bringing back a name with nothing behind it.
 - On a home, somebody who left is not the default owner of a new task.
 - Signing somebody's devices out also ends an emailed code or link that was not used yet; a video plays on Safari (byte ranges); digits of another script are accepted in the sign-in code.

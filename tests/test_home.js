@@ -648,6 +648,65 @@ test('the steps of sign-in by email are on the page of the owner only', async (h
   assert.ok(!(await page(await h.person('Omer', 'editor'))).includes('id="mail-setup"'));
 });
 
+const special = Object.values(
+  require('../plugin/skills/shared-artifact-dashboard/scripts/board_tests/special_strings.json'),
+).flat();
+
+const firstLetters = (text, n) => Array.from(text).slice(0, n).join('');
+
+test('special texts on a home: written, read, changed and deleted as they are; files and names too', async (h) => {
+  // one write holds up to 50 operations
+  const write = async (ops) => {
+    for (let i = 0; i < ops.length; i += 50) {
+      const r = await h.write(ops.slice(i, i + 50));
+      assert.equal(r.status, 200, r.text);
+    }
+  };
+  const docs = async () => Object.fromEntries((await h.docs()).docs.map((d) => [d.path, d.data]));
+  const task = (s, n) => ({ num: 600 + n, title: s, desc: s + '\nsecond ' + s, type: 'task', status: 'new', sev: 3 });
+  await write(special.map((s, n) => set('items/sp' + n, task(s, n))));
+  let got = await docs();
+  special.forEach((s, n) =>
+    assert.deepEqual([got['items/sp' + n].title, got['items/sp' + n].desc], [s, s + '\nsecond ' + s]),
+  );
+  const changed = special.map((s, n) => ({ op: 'update', path: 'items/sp' + n, data: { title: s + ' ' + s } }));
+  await write(changed);
+  got = await docs();
+  special.forEach((s, n) => assert.equal(got['items/sp' + n].title, s + ' ' + s));
+  await write(special.map((s, n) => ({ op: 'delete', path: 'items/sp' + n })));
+  assert.ok(!Object.keys(await docs()).some((p) => p.startsWith('items/sp')));
+
+  // a file holds its bytes as they are
+  const bytes = special.join('\n');
+  const id = (await h.upload(h.owner, bytes, 'text/plain')).json.id;
+  assert.equal((await h.call(h.owner, '/_blob/' + id)).text, bytes);
+  assert.deepEqual((await h.call(h.owner, '/api/files/' + id, 'DELETE')).json, { deleted: true });
+
+  // a name is refused or kept as it is, and is never markup on the page of the people
+  let kept = 0;
+  for (const s of special) {
+    const made = await h.call(h.owner, '/api/users', 'POST', { name: s });
+    assert.ok([200, 400].includes(made.status), made.status + ' ' + s);
+    if (made.status === 200) {
+      kept++;
+      const list = (await h.call(h.owner, '/api/users')).json;
+      // a name is one line: a control character, as a tab, becomes a space
+      assert.equal(
+        list.find((p) => p.id === made.json.id).name,
+        firstLetters(s.replace(/\p{Cc}/gu, ' ').trim(), 60),
+        s,
+      );
+      const page = await h.call('', new URL(made.json.link).pathname + new URL(made.json.link).search);
+      assert.ok(!page.text.includes('<script>window.__pwned') && !page.text.includes('<img src=x'), s);
+    }
+  }
+  assert.ok(kept > 10, 'names kept: ' + kept);
+  // cut at 60 letters, never through the middle of an emoji
+  const long = (await h.call(h.owner, '/api/users', 'POST', { name: 'y'.repeat(59) + '\u{1F44D}\u{1F44D}' })).json;
+  const all = (await h.call(h.owner, '/api/users')).json;
+  assert.equal(all.find((p) => p.id === long.id).name, 'y'.repeat(59) + '\u{1F44D}');
+});
+
 test('files, for people with a key, and never as a page', async (h) => {
   const text = await h.upload(h.owner, 'hello', 'text/plain');
   const svg = await h.upload(h.owner, '<svg/>', 'image/svg+xml');

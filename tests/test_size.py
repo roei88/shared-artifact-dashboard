@@ -21,7 +21,7 @@ SOURCE, OTHER, PAGE_GOAL, PAGE_LIMIT, PICTURES = (
     512 * KIB,
     256 * KIB,
 )  # PICTURES: what a ready egg may add
-TOUR = 3072  # bytes the tour may add to a built page
+TOUR = 9216  # bytes the tour may add to a built page
 
 
 def limit(name):

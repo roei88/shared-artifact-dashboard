@@ -1258,10 +1258,10 @@ export class Board extends DurableObject {
 function cleanName(name) {
   const clean = String(name || '')
     .replace(/[\p{Cc}]/gu, ' ')
-    .trim()
-    .slice(0, 60);
-  if (!clean) {
+    .trim();
+  const cut = Array.from(clean).slice(0, 60).join(''); // whole letters: an emoji is not cut in half
+  if (!cut) {
     throw new Refusal('invalid_argument', 'a name is needed');
   }
-  return clean;
+  return cut;
 }

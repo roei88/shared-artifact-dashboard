@@ -1,6 +1,6 @@
 # shared-artifact-dashboard
 
-Gives Claude a skill for a small team's shared task board: tasks, bugs, versions and requests, live for everyone who has it open. It is one claude.ai Artifact, or runs on a server of your own (Cloudflare or a container). The board is in 10 languages (English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German and Hebrew); Arabic and Hebrew are laid out from right to left. The translations were made and checked by a model, not by native speakers. A board can replace any text, and add its own texts and languages.
+Gives Claude a skill for a small team's shared task board: tasks, bugs, versions and requests, live for everyone who has it open. It is one claude.ai Artifact, or, for people outside Claude, runs in your own Cloudflare account or container. The board is in 10 languages (English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German and Hebrew); Arabic and Hebrew are laid out from right to left. The translations were made and checked by a model, not by native speakers. A board can replace any text, and add its own texts and languages.
 
 Ask, for example: "Build me a shared task board for project X, with Dana and Omer", or "What is open on the board? Add a bug for the login page". Claude fills in one config file with you, builds the page, tests it and publishes it, and later updates its tickets through one script that checks every change.
 

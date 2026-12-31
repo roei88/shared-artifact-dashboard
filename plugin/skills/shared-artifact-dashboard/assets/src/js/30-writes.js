@@ -40,8 +40,9 @@ function changeText(before, data, field) {
     if (map) {
       return map[value] || value || '-';
     }
-    var text = String(value == null ? '' : value);
-    return text.length > 60 ? text.slice(0, 60) + '...' : text || '-';
+    // by whole letters, as the script and a home cut it: an emoji is not cut in half
+    var all = Array.from(String(value == null ? '' : value));
+    return all.length > 60 ? all.slice(0, 60).join('') + '...' : all.join('') || '-';
   }
   return T('log.change', { field: logged[0], old: show(previous), new: show(after) });
 }

@@ -33,7 +33,7 @@ The plugin has no hooks and no MCP server. A board in a home has its own: see be
 - On Pro, Max and Ultra, whoever may edit tasks may also change the page: [more on sharing](../plugin/skills/shared-artifact-dashboard/references/sharing.md).
 - Claude writes to the main project of the config only. Projects added from the board itself are edited on the board.
 - If two people change the same single-value field, such as status or owner, the later change stays. An unsent change to such a field is dropped, with a message, when someone else changed it meanwhile.
-- If two people change the same line of a note or description within about 5 seconds, both versions of the line stay, one under the other. Delete the one you do not want.
+- If two people change the same line of a note or description within about 5 seconds, both versions of the line stay, one under the other, and the board says that two updates were joined. The same happens to a change that waited for a connection. Lines that only one of you changed are there once. Delete the version you do not want.
 - A save that can never succeed, for example because the database is full, is not sent again by itself. The page says so, and the change stays only in that browser.
 - If a task is deleted while you type in it, you are told that it was not saved. The text waits as a draft in your browser for two weeks and shows again only if the task is restored from a backup.
 - If a task is deleted while a text you already saved is still waiting to be sent, a line above the board lets you copy or delete that text. It stays in your browser until you do, or until the task is back.

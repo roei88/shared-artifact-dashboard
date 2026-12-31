@@ -17,6 +17,7 @@ The tests on GitHub run on Python 3.9, the oldest that is supported (the python3
 npm run lint
 py -m unittest discover -s tests
 node tests/test_queue.js
+node tests/test_merge.js
 node tests/test_writer_on_page.js
 node tests/test_lang_on_page.js
 node tests/test_live_demo.js

@@ -27,6 +27,10 @@ async function startBoard(carried) {
     canWrite = false;
     if (!cacheShown) {
       setStatus(T('load.no_access'), T('load.no_access_hint'));
+      // a visitor who is not signed in gets an empty board: say why, and what to do
+      if (!HOME) {
+        tellBox(T('guest.title'), T('guest.text'));
+      }
     } else {
       showSyncState(T('load.view_copy', { at: cacheAtText() }));
     }

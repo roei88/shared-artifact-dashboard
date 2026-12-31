@@ -31,6 +31,7 @@ Fixed:
 - A file that does not go up is named with the reason: too large, no permission, no connection, a limit reached, or a kind that is not accepted.
 - The owner sees every agent on the page of people, with whose it is, and can remove it; signing a person out also ends a consent that was not finished.
 - Security: programs are not taken from the folder one stands in; a tool's name and return address on the consent page are checked; a flood of tool registrations pushes out the oldest instead of stopping new ones.
+- An Artifact board tells a visitor who is not signed in why it has no tasks; "Share this board" in the settings says who sees what; copying instructions for an agent with no link of the board says so instead of copying an empty one.
 - With the dogs easter egg on, the two dogs stand beside what the tour shows and trot to the next.
 - A file's name is shown without control characters and without the marks that reverse the order of letters, so that a program cannot pass for a picture.
 - A home holds each agent and each person to a pace (`429` with `Retry-After`). What can stop a board, on claude.ai and on Cloudflare: `docs/limits.md`.
@@ -43,7 +44,7 @@ Fixed:
 
 Known limit: on an Artifact, a restore can overwrite a change made to the same field in that very moment (its database has no conditional write).
 
-Not tried yet: Railway, the container behind a real https address or on arm64, the real email script, Safari, Cursor, ChatGPT and Claude on the web.
+Not tried yet: Railway, the container behind a real https address or on arm64, Safari, Cursor, ChatGPT and Claude on the web.
 
 ## 0.1.2 - 2026-12-30
 

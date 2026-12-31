@@ -234,6 +234,11 @@ $('q').addEventListener('input', function () {
 ].forEach(function (copier) {
   onClick($(copier[0]), function () {
     var ok = $(copier[1]);
+    // instructions without the board's own link would send an agent nowhere
+    if (!HOME && !BOARD_URL) {
+      tellBox(T('share.no_url_title'), T('share.no_url_text'));
+      return;
+    }
     function sel() {
       try {
         window.getSelection().selectAllChildren($(copier[2]));

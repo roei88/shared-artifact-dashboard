@@ -19,6 +19,26 @@ module.exports = (t, tools) => {
       await p.run((s) => document.body.innerText.includes(s), T['load.no_access']),
       '12 without database access the page says so',
     );
+    const box = () => p.run(() => [...document.querySelectorAll('.cf-dlg')].map((d) => d.innerText).join('|'));
+    ok((await box()).includes(T['guest.title']), '12 and a message says why and what to do');
+    await p.click('.cf-dlg button');
+    ok(!(await box()) && !p.errors.length, '12 the message closes with its one button');
+  });
+  t('226', {}, async (p) => {
+    await p.until(cards);
+    const box = () => p.run(() => [...document.querySelectorAll('.cf-dlg')].map((d) => d.innerText).join('|'));
+    ok(!(await box()), '226 a board that loads shows no message');
+    await p.click('#tt-set');
+    await p.click('#set-share');
+    ok((await box()).includes(T['share.text']), '226 "Share this board" says who sees what');
+    await p.click('.cf-dlg button');
+    await p.click('#tt-tools');
+    await p.click('#copy-agent');
+    const url = await p.run(() => document.body.innerText);
+    ok(
+      (await box()).includes(T['share.no_url_title']) || /https:/.test(url),
+      '226 copying for an agent with no link of the board says so',
+    );
   });
   // text in the database is written by people: a value of a wrong form must stay text in the PDF too
   const evil = many(600);

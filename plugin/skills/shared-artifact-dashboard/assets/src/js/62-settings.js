@@ -101,6 +101,11 @@
     settingsButton.focus();
     tour.click();
   });
+  // the page cannot make a link: who opens which link and sees what is claude.ai's sharing, and this says so
+  $('set-share').hidden = !!HOME;
+  onClick($('set-share'), function () {
+    tellBox(T('share.title'), T('share.text'));
+  });
   onClick($('set-diag'), function () {
     $('tt-diag').click();
   });

@@ -164,10 +164,16 @@ function confirmDialog(options) {
   var yes = el('button', options.danger ? 'danger solid' : 'primary', options.ok || T('common.confirm'));
   var noButton = el('button', null, options.cancel || T('common.cancel'));
   row.appendChild(yes);
-  row.appendChild(noButton);
+  if (options.cancel !== false) {
+    row.appendChild(noButton); // a message that only tells has one button
+  }
   dialog.appendChild(row);
   back.appendChild(dialog);
   return { back: back, yes: yes, no: noButton };
+}
+// a message that the person closes: what cannot be done here, and what can
+function tellBox(title, text) {
+  return confirmBox({ title: title, text: text, ok: T('common.close'), cancel: false });
 }
 // resolves true for yes; Escape, the no button and a click outside answer no
 function confirmBox(options) {
@@ -190,7 +196,9 @@ function confirmBox(options) {
         event.stopPropagation();
         done(false);
       } else if (event.key === 'Tab') {
-        var buttons = [parts.yes, parts.no];
+        var buttons = [parts.yes, parts.no].filter(function (button) {
+          return button.isConnected;
+        });
         var index = buttons.indexOf(document.activeElement);
         event.preventDefault();
         buttons[(index + (event.shiftKey ? buttons.length - 1 : 1)) % buttons.length].focus();

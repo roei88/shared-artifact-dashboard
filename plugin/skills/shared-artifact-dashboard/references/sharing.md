@@ -19,6 +19,10 @@ The board this skill grew from is shared by two people, each from their own acco
 - Backups are readable only by people who may change tasks, if the board was published with the rules in `publish-protocol.md`. An older board: declare them before sharing it wider.
 - A `mirror_doc` copy is read by whoever that Google document is shared with.
 
+## People without a Claude account
+
+With "Anyone with the link", claude.ai opens the page to them, but the tasks are in the database, which only someone signed in can read: they see a board with no tasks and a message that says why. A free account is enough to read; to change tasks the owner invites them by email as an editor (a Claude account, and in Team or Enterprise the organization's sharing settings). People who should use the board without any account need a home: `references/homes.md`. Say this when someone asks for a link for such people. Source: support.claude.com/en/articles/9547008-share-artifacts (read on 31.12.26).
+
 ## After every publish
 
 It was reported that a shared link can stay on the version from the moment of sharing (https://github.com/anthropics/claude-code/issues/82820). If the board is shared, ask the person to check in the share menu that the shared version is the new one.

@@ -114,4 +114,4 @@ Limits: a free Gmail account sends to 100 addresses a day (1,500 on Workspace); 
 
 ## Not tried yet
 
-Tried so far: a temporary Cloudflare home that was then claimed, a phone on it, and the container built and run with Docker on one computer (Linux, x64). Not tried: Railway, the container behind a real https address or on arm64, the real email script, Safari, Cursor, ChatGPT and Claude on the web.
+Tried so far: a temporary Cloudflare home that was then claimed, a phone on it, and the container built and run with Docker on one computer (Linux, x64), and sign-in by email through a real Google Apps Script. Not tried: Railway, the container behind a real https address or on arm64, Safari, Cursor, ChatGPT and Claude on the web.

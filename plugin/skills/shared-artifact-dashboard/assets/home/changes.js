@@ -53,8 +53,12 @@ function canon(v) {
   );
 }
 
-function fill(t, key, values = {}) {
-  const form = has(t, key + '.one') ? key + (values.n === 1 ? '.one' : '.other') : key;
+function fill(t, key, values = {}, lang = 'en') {
+  let form = key;
+  if (has(t, key + '.other') && 'n' in values) {
+    const of = key + '.' + new Intl.PluralRules([lang, 'en']).select(values.n);
+    form = has(t, of) ? of : key + '.other';
+  }
   return t[form].replace(/\{(\w+)\}/g, (all, name) => String(values[name]));
 }
 
@@ -124,6 +128,7 @@ class Plan {
     this.archive = archive;
     this.lists = about.lists;
     this.t = about.texts;
+    this.lang = about.lang;
     this.project = about.project;
     this.who = about.who;
     this.by = about.by;
@@ -214,7 +219,7 @@ class Plan {
           .filter((i) => has(this.items, i))
           .map((i) => this.key(this.items[i].data))
           .join(', ') || '-',
-      files: () => fill(this.t, 'count.files', { n: (v || []).length }),
+      files: () => fill(this.t, 'count.files', { n: (v || []).length }, this.lang),
     };
     if (has(special, k)) {
       return special[k]();

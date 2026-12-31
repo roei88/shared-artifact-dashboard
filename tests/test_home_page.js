@@ -185,6 +185,23 @@ test('the page asks nothing of another address than an Artifact page does, and n
   assert.deepEqual(await p.run(() => window.__refused), []);
 });
 
+test('a language chosen on a home stays after "Load again"', async (h) => {
+  await fill(h);
+  const p = await open(h, await ownerLink(h));
+  await p.click('#lang-btn');
+  await p.click('#lang-menu [data-v="ar"]');
+  assert.ok(await p.until(() => document.documentElement.lang === 'ar', [], 8000), 'Arabic did not come');
+  await h.invite('Noa');
+  assert.ok(await p.until(() => !!document.querySelector('#home-new button'), [], 8000), 'nothing was offered');
+  await p.run(() => (window.before = true));
+  await p.click('#home-new button');
+  assert.ok(
+    await p.until(() => !window.before && document.documentElement.lang === 'ar', [], 15000),
+    'not Arabic after loading again',
+  );
+  assert.deepEqual(p.errors, []);
+});
+
 test(
   'a board of three years opens, and a change shows',
   async (h) => {

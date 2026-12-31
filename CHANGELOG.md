@@ -9,8 +9,16 @@ A board can have a home of its own, for people without a Claude account and agen
 New:
 
 - A home: the same board page on Cloudflare, in a container or on one computer. People join by a link. Set up with `home.py` (`references/homes.md`).
-- Agents read and change tasks with a key of their own, over MCP or plain HTTP. ChatGPT and other tools with OAuth sign in without a key to copy.
+- Any tool connects. Signing in comes first, without a key to copy: Cursor, Codex, Claude Code, Claude on the web, desktop and phone, and ChatGPT (which connects a server of your own only on the Business, Enterprise and Edu plans, on the web). A key is the second way, over MCP or plain HTTP.
 - An existing board moves in with `home.py import`; `home.py copy` takes it out again.
+- 10 whole languages: English, Chinese, Hindi, Spanish, Arabic, French, Portuguese, Russian, German and Hebrew. A file for each, loaded when a viewer chooses it. They were translated and reviewed by a model, not by native speakers; Portuguese, Russian and German were reviewed by the same model that translated them.
+- Texts of your own: a board can replace any text, add new ones and add a whole language, in a folder that an update does not touch (`"texts"` in the config, `scripts/translate.py`). A missing text stops the build.
+- The 16 places for languages without a translation left; a config that names one stops with the list of those there are. A new board offers all 10.
+- An Artifact board that is built again is published together with its `lang/` files.
+
+Fixed:
+
+- Restoring from a backup no longer drops what you typed in other fields and was not saved yet, also when the restore fails. Before a second try it looks again whether somebody changed the task. A board of 0.1.2 and before gets this only when it is built and published again.
 
 Not tried yet: a real Cloudflare account, Railway, a built container, a real phone, Safari, Cursor and ChatGPT.
 
@@ -23,6 +31,8 @@ A board that was already built has what follows after it is built and published 
 New:
 
 - A language button, always in sight. The board has a place for 24 languages: English and Hebrew are translated; the other 22 show English until someone translates them, and are offered only when the config names them.
+
+  Later: the 22 languages without a translation left again. 0.1.3 has 10 whole ones.
 
 Gone until 0.2.0:
 

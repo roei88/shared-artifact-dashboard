@@ -41,10 +41,10 @@
 
 קודם לשאול איפה הוא יחיה: ב-Artifact (לכולם יש חשבון קלוד) או בבית משלו (מצטרפים בקישור: `references/homes.md`). לבית משלו: צעדים 1 עד 3, ואז `homes.md` במקום 4 עד 7.
 
-1. להעתיק את `assets/board.config.example.json` לתיקייה של האדם ולמלא יחד: שפה (`lang`: `en`, או `he` - ואז להתחיל מ-`board.config.example.he.json`; ל-22 נוספות יש מקום ועדיין אין תרגום, ראו `assets/languages.json`, ו-`languages` קובע במה הצופים יכולים לבחור), שם, קידומת למפתחות (`symbol`), אנשים, חבילות. בכניסה הראשונה של כל אדם, ומכפתור "?", נפתח סיור קצר; `"tour": false` מבטל אותו. `theme` הוא המראה: `fields` (ברירת המחדל), `green`, `editor` או `auto`; `mode` הוא בהיר או כהה: `auto` (כמו בקלוד), `device` (כמו המכשיר), `light` או `dark`; כל צופה יכול לבחור אחר, בהיר או כהה, ואת השפה השנייה, בהגדרות (כפתור גלגל השיניים). `lang` קובע רק באיזו שפה הלוח נפתח. להציע את האיסטר אג המוכן, `"eggs": {"preset": "dogs"}`: שני כלבים רצים כשמשלימים משימה. לשמור את הקובץ מחוץ לכל ריפו ציבורי.
+1. להעתיק את `assets/board.config.example.json` לתיקייה של האדם ולמלא יחד: שפה (`lang`: אחת מ-`en`, `zh`, `hi`, `es`, `ar`, `fr`, `pt`, `ru`, `de`, `he`; ל-`he` להתחיל מ-`board.config.example.he.json`; כל 10 מוצעות, ו-`languages` מצמצם את הרשימה), שם, קידומת למפתחות (`symbol`), אנשים, חבילות. בכניסה הראשונה של כל אדם, ומכפתור "?", נפתח סיור קצר; `"tour": false` מבטל אותו. `theme` הוא המראה: `fields` (ברירת המחדל), `green`, `editor` או `auto`; `mode` הוא בהיר או כהה: `auto` (כמו בקלוד), `device` (כמו המכשיר), `light` או `dark`; כל צופה יכול לבחור אחר, בהיר או כהה, ואת השפה השנייה, בהגדרות (כפתור גלגל השיניים). `lang` קובע רק באיזו שפה הלוח נפתח. להציע את האיסטר אג המוכן, `"eggs": {"preset": "dogs"}`: שני כלבים רצים כשמשלימים משימה. לשמור את הקובץ מחוץ לכל ריפו ציבורי.
 2. `py build_board.py board.config.json board.html`
 3. להסתכל עליו: `node measure_layout.js board.html --shots shots/a --dark`. `test_board.js` נכתב להגדרות הדוגמה: מריצים אותו על בנייה של אחת מהן (בשפת הלוח), לא על הלוח של האדם, ששם חלק מהבדיקות נכשלות רק כי הקידומת או השמות שונים.
-4. לפרסם את `board.html` כ-Artifact עם יכולת מאגר (ו-`downloads`, `assets`, `user`; `mcp` רק בשביל העותק ב-Google Docs; לעולם לא `permissions`, שהוא חלק מסביבת הריצה ונדחה אם מצהירים עליו). כשהפרסום לא מקבל יכולות, לפרסם ואז להצהיר עליהן. המאגר מקבל את הכללים שב-`references/publish-protocol.md`, ששומרים את הגיבויים מפני מי שיכול רק לצפות. לפעול לפי הקובץ הזה.
+4. לפרסם את `board.html` כ-Artifact עם יכולת מאגר (ו-`downloads`, `assets`, `user`; `mcp` רק בשביל העותק ב-Google Docs; לעולם לא `permissions`, שהוא חלק מסביבת הריצה ונדחה אם מצהירים עליו). כשהפרסום לא מקבל יכולות, לפרסם ואז להצהיר עליהן. המאגר מקבל את הכללים שב-`references/publish-protocol.md`, ששומרים את הגיבויים מפני מי שיכול רק לצפות. לפעול לפי הקובץ הזה. מפרסמים אותו כ-`index.html` יחד עם קובצי `lang/` שהבנייה כתבה לידו, בפרסום אחד מקבצים; כשאפשר לפרסם דף אחד בלבד, `languages` יכיל רק את שפת הלוח ו-`en`.
 5. לשים את הקישור ב-`board_url`, לבנות שוב ולפרסם שוב: הלוח מציג אותו בהוראות ובייצוא שלו. את הגרסה הראשונה יוצרים בלוח עצמו. עד שיש אחת, משימה ש-`board_write.py` כותב צריכה `"release": ""`.
 6. לפני שהאדם משתף, לומר לו מי יוכל לשנות משימות: `references/sharing.md`. לבקש מהאדם השני לשנות משימה אחת לפני שהצוות מסתמך על הלוח.
 7. אם הלוח שייך לריפו, להציע לכתוב `.claude/board.json` בשורש שלו, כדי שהסשן הבא ימצא את הלוח. לכתוב רק אחרי שהאדם מסכים:
@@ -67,6 +67,10 @@
 
 לקרוא את `references/pitfalls.md` לפני שנוגעים בקוד נתונים, בתפריטים, בטפסים או בפריסה, ואת `references/architecture.md` לפני שנוגעים בשכבת הנתונים.
 
+## טקסטים ושפות
+
+מוצאים טקסט עם `scripts/translate.py find "<words>"` ומחליפים עם `translate.py set <code> <key> "<text>" --config <board.config.json>`; ההגדרות נותנות את התיקייה של הלוח (`"texts": "texts"`). כשאדם מבקש טקסט חדש או אחר, שואלים פעם אחת: האם הוא נותן את הניסוח לשאר השפות המוצעות, או שקלוד יתרגם? ואז ממלאים כל שפה מוצעת, מראים את הטקסטים, בונים ומפרסמים. תוויות בהגדרות של לוח עם כמה שפות: להציע לתרגם אותן. אף פעם לא לערוך את `assets/lang` של הפלאגין: עדכון מחליף אותו. הכל: `references/languages.md`.
+
 ## כללים שתקפים תמיד
 
 - לעולם לא לשנות אובייקט שהפלטפורמה נתנה; קודם להעתיק אותו (`Object.assign({}, d.data())`). נתוני snapshot קפואים והכתיבה זורקת שגיאה.
@@ -76,9 +80,9 @@
 
 ## קבצים
 
-- `scripts/board_write.py` (plan, verify), `board_config.py` (משותף), `build_board.py`, `validate_data.py` (כל הנתונים של לוח מול הכללים שלו), `verify_live.py` (הדף שפורסם = הבנייה שלך), `import_board.py` (מעתיק את הנתונים של לוח אחד ללוח חדש), `build_home.py` ו-`home.py` (בית ללוח: התקנה, מעבר, העתקה), `patch_util.py`.
+- `scripts/board_write.py` (plan, verify), `board_config.py`, `texts.py`, `translate.py` (משותף), `build_board.py`, `validate_data.py` (כל הנתונים של לוח מול הכללים שלו), `verify_live.py` (הדף שפורסם = הבנייה שלך), `import_board.py` (מעתיק את הנתונים של לוח אחד ללוח חדש), `build_home.py` ו-`home.py` (בית ללוח: התקנה, מעבר, העתקה), `patch_util.py`.
 - `scripts/test_board.js` (הבדיקות עצמן ב-`board_tests/`, קובץ לכל נושא), `run_queue.js` (מריץ את הבדיקות שלו זו לצד זו), `measure_layout.js`, `board_browser.js` (Chrome עם מאגר מדומה).
-- `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `sharing.md`, `moving.md`, `homes.md`, `easter-eggs.md`.
+- `references/`: `architecture.md`, `external-writers.md`, `publish-protocol.md`, `testing.md`, `ui-patterns.md`, `pitfalls.md`, `languages.md`, `sharing.md`, `moving.md`, `homes.md`, `easter-eggs.md`.
 - `assets/`: `src/` (הדף, העיצוב והקוד), `languages.json` (שמות וכיוונים), `lang/` (כל טקסט של הלוח, קובץ לכל שפה), הגדרות הדוגמה, `sample-data/` (מומצא).
 
 ## דוגמאות

@@ -28,6 +28,9 @@ def limit(name):
     return SOURCE if "/assets/src/" in name else OTHER
 
 
+LANGUAGE_FILE = 96 * 1024
+
+
 class Size(unittest.TestCase):
     def test_files(self):
         out = subprocess.run(
@@ -41,6 +44,14 @@ class Size(unittest.TestCase):
         for size, n in sizes[:10]:
             print(f"{size:8} {limit(n) - size:8}  {n}")
         self.assertEqual([(n, size) for size, n in sizes if size > limit(n)], [])
+
+    def test_language_files(self):
+        cfg = board_config.load_config(SKILL / "assets" / "board.config.example.json")
+        files = build_board.language_files(cfg, board_config.read_source(cfg))
+        sizes = {code: len(content.encode()) for code, content in files.items()}
+        print(f"\nlanguage files, limit {LANGUAGE_FILE}: {sizes}")
+        self.assertEqual({c: n for c, n in sizes.items() if n > LANGUAGE_FILE}, {})
+        self.assertEqual(len(sizes), len(board_config.languages()) - 1)
 
     def test_built_page(self):
         def built(c):

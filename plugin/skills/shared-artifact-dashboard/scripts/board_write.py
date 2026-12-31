@@ -192,7 +192,7 @@ class Planner:
         if k == "blockedBy":
             return ", ".join(self.key(self.items[i]["data"]) for i in blocked_ids({k: v}) if i in self.items) or "-"
         if k == "files":
-            return fill(self.t, "count.files", n=len(v or []))
+            return fill(self.t, "count.files", self.cfg["lang"], n=len(v or []))
         if k in self.e:
             return self.e[k].get(str(v)) or str(v or "-")
         t = "" if v is None else str(v)

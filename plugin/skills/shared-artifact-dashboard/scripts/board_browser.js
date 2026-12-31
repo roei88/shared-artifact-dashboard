@@ -466,6 +466,11 @@ async function launch(builtFile, data) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
   const file = path.join(dir, 'page.html');
   fs.writeFileSync(file, wrap(fs.readFileSync(builtFile, 'utf8')));
+  // the files of the other languages stand beside the built page, so they stand beside its copy too
+  const lang = path.join(path.dirname(path.resolve(builtFile)), 'lang');
+  if (fs.existsSync(lang)) {
+    fs.cpSync(lang, path.join(dir, 'lang'), { recursive: true });
+  }
   const started = startChrome(chrome, dir);
   const { send, on } = await connect(await started.url);
   const browser = { send, on, data, url: pathToFileURL(file).href, tourKey: prefix && prefix + '_tour' };

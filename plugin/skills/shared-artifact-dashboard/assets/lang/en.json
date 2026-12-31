@@ -504,6 +504,7 @@
 "settings.display": "Language and display",
 "settings.mine": "Only for you, in this browser.",
 "settings.lang": "Language",
+"settings.lang_failed": "Could not load this language. Check the connection and try again.",
 "settings.browser": "You and this browser",
 "settings.tour": "Show the tour",
 "settings.project": "Project",

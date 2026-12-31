@@ -1,6 +1,6 @@
 // The home of a board: its requests, documents, people and files. scripts/build_home.py joins the modules of this folder
-// into one worker.js, puts in BOARD_PAGE, LISTS, TEXTS and ABOUT, and imports DurableObject.
-/* global DurableObject, BOARD_PAGE, ABOUT, LISTS, TEXTS, planChange, Refused, readTasks, guideText, mcp, needInvitePage, signInFirstPage, removedPage, usedPage, joinPage, peoplePage, oauth, isOauthPath, OAUTH_OPEN */
+// into one worker.js, puts in BOARD_PAGE, LANGUAGE_FILES, LISTS, TEXTS and ABOUT, and imports DurableObject.
+/* global DurableObject, BOARD_PAGE, LANGUAGE_FILES, ABOUT, LISTS, TEXTS, planChange, Refused, readTasks, guideText, mcp, needInvitePage, signInFirstPage, removedPage, usedPage, joinPage, peoplePage, oauth, isOauthPath, OAUTH_OPEN */
 
 const MAX_OPS = 50;
 const MAX_DOC = 256 * 1024;
@@ -457,6 +457,7 @@ export class Board extends DurableObject {
       project: ABOUT.project,
       lists: listsFor(this.all("select key,name from people where kind='person' and not left")),
       texts: TEXTS,
+      lang: ABOUT.lang,
       who: of ? `${of.name} (${me.name})` : me.name,
       by: me.id,
     };
@@ -905,6 +906,21 @@ export class Board extends DurableObject {
     );
   }
 
+  // the texts of one language, beside the page; after the key was checked, since they hold the board's own names
+  language(path) {
+    const code = path.slice(6, -3);
+    if (!path.endsWith('.js') || !Object.hasOwn(LANGUAGE_FILES, code)) {
+      throw new Refusal('invalid_argument', 'there is no such address', undefined, 404);
+    }
+    return new Response(LANGUAGE_FILES[code], {
+      headers: {
+        'Content-Type': 'text/javascript; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
   async route(request) {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -933,6 +949,9 @@ export class Board extends DurableObject {
     }
     if (path === '/people' && method === 'GET') {
       return peoplePage(me);
+    }
+    if (path.startsWith('/lang/') && method === 'GET') {
+      return this.language(path);
     }
     if (['/mcp', '/api/tasks', '/api/guide'].includes(path)) {
       return this.agentRoute(request, url, me);

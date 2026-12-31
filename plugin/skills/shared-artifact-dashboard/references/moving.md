@@ -27,3 +27,5 @@ The home is set up first. Then, with the dumps of step 1 and a folder with the a
 2. `py home.py check --name team --from <dumps>` compares every document.
 
 Nothing is written to the board you come from. `py home.py copy --name team --out <folder>` makes a folder that `import` reads again.
+
+The `lang/` files of the build are published with the page, at every publish. A board with its own texts: the folder `texts` moves together with `board.config.json`.

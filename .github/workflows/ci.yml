@@ -93,10 +93,10 @@ jobs:
         timeout-minutes: 8
         run: |
           S=plugin/skills/shared-artifact-dashboard
-          python $S/scripts/build_board.py $S/assets/board.config.example.json board.html
-          python $S/scripts/build_board.py $S/assets/board.config.example.he.json board-he.html
-          node $S/scripts/test_board.js board.html > board-en.log 2>&1 & en=$!
-          node $S/scripts/test_board.js board-he.html > board-he.log 2>&1 & he=$!
+          python $S/scripts/build_board.py $S/assets/board.config.example.json en/board.html
+          python $S/scripts/build_board.py $S/assets/board.config.example.he.json he/board.html
+          node $S/scripts/test_board.js en/board.html > board-en.log 2>&1 & en=$!
+          node $S/scripts/test_board.js he/board.html > board-he.log 2>&1 & he=$!
           wait $en && a=0 || a=$?
           wait $he && b=0 || b=$?
           for l in en he; do echo "::group::board tests, $l"; cat board-$l.log; echo "::endgroup::"; done

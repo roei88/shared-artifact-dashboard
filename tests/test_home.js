@@ -467,6 +467,18 @@ test('no key and no code is kept or printed', async (h) => {
   }
 });
 
+test('a language comes as a file, after the key was checked', async (h) => {
+  const r = await h.call(h.owner, '/lang/fr.js');
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('content-type'), 'text/javascript; charset=utf-8');
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  assert.match(r.text, /^BOARD_LANGUAGE\(\["fr",/);
+  assert.equal((await h.call('', '/lang/fr.js')).status, 401);
+  for (const p of ['/lang/xx.js', '/lang/en.js', '/lang/fr', '/lang/__proto__.js']) {
+    assert.equal((await h.call(h.owner, p)).status, 404, p);
+  }
+});
+
 test('the pages are in the language of the board and name nobody to a stranger', async (h) => {
   for (const p of ['/', '/people']) {
     const r = await h.call('', p);

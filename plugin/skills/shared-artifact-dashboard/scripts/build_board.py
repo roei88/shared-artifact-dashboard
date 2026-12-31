@@ -7,16 +7,17 @@ The page is code only: tasks live in the artifact's shared database and never en
 
 import argparse
 import base64
+import hashlib
 import html
 import json
 import os
 import re
 import sys
 
+import texts as text_files
 from board_config import (
     EGGS,
     check_calls,
-    is_count,
     languages,
     load_config,
     load_lang,
@@ -65,6 +66,7 @@ def page_texts(cfg, code):
     put("hint.", cfg["hints"])
     eggs = cfg["eggs"]
     t["egg.label"] = eggs.get("label") or t["egg.dogs" if eggs.get("preset") == "dogs" else "egg.label"]
+    t.update(text_files.board_texts(code))  # the board's own folder stands over the words of the config
     t["page.search_tip"] = t["page.search_tip"].replace("{sym}", cfg["project"]["symbol"])
     t["backup.intro"] = t["backup.intro"].replace("{note}", t["backup.mirror_note"] if cfg["mirror_doc"] else "")
     return t
@@ -77,7 +79,52 @@ def used_texts(src, t, cfg):
     return {k: v for k, v in sorted(t.items()) if k in keys or re.sub(r"\.\w+$", "", k) in keys}
 
 
-def values(cfg, codes, texts, base):
+def board_texts(cfg, template):
+    """(codes, base, texts): the languages of this board, its own first. The base is there in full; the others hold what
+    differs from it"""
+    codes = offered(cfg)
+    stops = text_files.board_stops(codes, bool(cfg["texts"]))
+    if stops:
+        sys.exit("nothing was built:\n  " + "\n  ".join(stops))
+    full = [used_texts(template, page_texts(cfg, c), cfg) for c in codes]
+    check_calls(template, full[0])
+    base = codes.index("en") if "en" in codes else 0
+    return (
+        codes,
+        base,
+        [t if i == base else {k: v for k, v in t.items() if v != full[base].get(k)} for i, t in enumerate(full)],
+    )
+
+
+def in_page(i, base):
+    """the board's own language and the base stand in the page, every other one in a file of its own"""
+    return i in (0, base)
+
+
+def texts_version(texts):
+    return hashlib.sha256(json.dumps(texts, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def language_files(cfg, template):
+    """{"fr": the content of lang/fr.js}, for the ones that are not in the page"""
+    codes, base, texts = board_texts(cfg, template)
+    version = texts_version(texts)
+    return {
+        c: f"BOARD_LANGUAGE({to_js([c, version, texts[i]])});\n" for i, c in enumerate(codes) if not in_page(i, base)
+    }
+
+
+def write_language_files(cfg, template, folder):
+    """<folder>/lang/<code>.js beside the page"""
+    files = language_files(cfg, template)
+    for code, content in files.items():
+        os.makedirs(os.path.join(folder, "lang"), exist_ok=True)
+        with open(os.path.join(folder, "lang", code + ".js"), "w", encoding="utf-8", newline="") as f:
+            f.write(content)
+    return files
+
+
+def values(cfg, codes, texts, base, version):
     """what the placeholders of the page source stand for"""
     p, by, ms, known = cfg["project"], cfg["byline"], cfg["members"], languages()
     byline = ""
@@ -90,6 +137,7 @@ def values(cfg, codes, texts, base):
         "boardUrl": cfg["board_url"],
         "repoUrl": cfg["repo_url"].rstrip("/"),
         "mirrorDoc": cfg["mirror_doc"],
+        "languageVersion": version,
         "theme": cfg["theme"],
         "mode": cfg["mode"],
         "project": {k: p[k] for k in ("id", "name", "symbol")},
@@ -129,24 +177,17 @@ The code of this page: PolyForm Noncommercial License 1.0.0, https://polyformpro
 -->"""
 
 
+def offered(cfg):
+    """the languages of this board, its own first"""
+    return [cfg["lang"]] + [c for c in languages() if c in cfg["languages"] and c != cfg["lang"]]
+
+
 def build(cfg, template):
     """The page in the language of the config, with the texts of every language that the config offers: each viewer
     chooses in the settings."""
-    codes = [cfg["lang"]] + [c for c in languages() if c in cfg["languages"] and c != cfg["lang"]]
-    texts = [used_texts(template, page_texts(cfg, c), cfg) for c in codes]
-    check_calls(template, texts[0])
-    # its texts are there in full; the others hold what differs from it, so a language that waits for its translation
-    # weighs nothing
-    base = codes.index("en") if "en" in codes else 0
-    vs, used = (
-        values(
-            cfg,
-            codes,
-            [t if i == base else {k: v for k, v in t.items() if v != texts[base].get(k)} for i, t in enumerate(texts)],
-            base,
-        ),
-        set(),
-    )
+    codes, base, texts = board_texts(cfg, template)
+    shipped = [t if in_page(i, base) else None for i, t in enumerate(texts)]
+    vs, used = values(cfg, codes, shipped, base, texts_version(texts)), set()
 
     def put(m):
         used.add(m.group(1))
@@ -161,17 +202,28 @@ def build(cfg, template):
     # the markup once more, with its {{t:key}}: 10-language.js puts the viewer's texts in. A page in one language needs
     # none
     vs["js:PAGE_MARKUP"] = to_js(fill_in(MARKUP.search(template).group())) if len(codes) > 1 else "''"
-    out = translate(fill_in(head), texts[0]) + '<script id="app">' + fill_in(code)
+    out = translate(fill_in(head), {**texts[base], **texts[0]}) + '<script id="app">' + fill_in(code)
     if set(vs) - used:
         sys.exit(f"the page source no longer uses {sorted(set(vs) - used)}")
     return out.replace("</title>", "</title>\n" + NOTICE, 1)
 
 
-def progress(code):
-    """'he: 579 of 579 texts'; the forms of a count are one text"""
-    en, t = own_texts("en"), own_texts(code)
-    keys = [k for k in en if not (is_count(k, en) and not k.endswith(".other"))]
-    return f"{code}: {sum(k in t for k in keys)} of {len(keys)} texts"
+def notes(cfg, template):
+    """said once, stops nothing"""
+    others = [c for c in cfg["languages"] if c != cfg["lang"]]
+    first = text_files.plugin_texts(cfg["lang"])
+    given = [
+        f"default.{group}.{k}"
+        for group, field in (("pkg", "packages"), ("source", "sources"))
+        for k, v in cfg[field].items()
+        if v != first.get(f"default.{group}.{k}")
+    ]
+    plain = [c for c in others if any(k not in text_files.board_texts(c) for k in given)]
+    if given and plain:
+        yield "labels of the config are shown as written in: " + ", ".join(plain)
+    unused = [k for k in text_files.own_keys() if k not in template]
+    if unused:
+        yield "no source uses " + ", ".join(unused)
 
 
 if __name__ == "__main__":
@@ -184,11 +236,12 @@ if __name__ == "__main__":
     use_source(a.src)
     cfg = load_config(a.config)
     page = build(cfg, read_source(cfg))
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8", newline="") as f:
         f.write(page)
     print("built", a.out, len(page.encode()), "bytes")
-    half = [
-        p for p in map(progress, dict.fromkeys([cfg["lang"], *cfg["languages"]])) if len({*re.findall(r"\d+", p)}) > 1
-    ]
-    if half:
-        print("NOTE: not fully translated, the rest is in English: " + ", ".join(half), file=sys.stderr)
+    files = write_language_files(cfg, read_source(cfg), os.path.dirname(os.path.abspath(a.out)))
+    for code, content in files.items():
+        print(f"built lang/{code}.js {len(content.encode())} bytes")
+    for note in notes(cfg, read_source(cfg)):
+        print("NOTE: " + note, file=sys.stderr)

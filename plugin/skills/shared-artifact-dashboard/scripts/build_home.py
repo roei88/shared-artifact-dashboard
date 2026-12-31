@@ -1,6 +1,6 @@
 """Build the home of a board: one worker.js with the board's page in it, and its wrangler.jsonc.
 
-    py build_home.py <board.config.json> <folder> [--page <built page>]        (python3 on Mac/Linux)
+    py build_home.py <board.config.json> <folder> [--page <built page>] [--src <assets/src copy>]
 
 The same file runs on Cloudflare, in a container and on one computer (workerd).
 """
@@ -12,7 +12,7 @@ import re
 import sys
 
 import build_board
-from board_config import enums, languages, load_config, load_lang, read_source
+from board_config import enums, languages, load_config, load_lang, read_source, use_source
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.join(SKILL, "assets", "home")
@@ -55,7 +55,13 @@ def constants(cfg, page):
         "packages": cfg["packages"],
         "sources": cfg["sources"],
     }
-    values = {"BOARD_PAGE": wrap(cfg, page), "LISTS": enums(cfg), "TEXTS": load_lang(cfg["lang"]), "ABOUT": about}
+    values = {
+        "BOARD_PAGE": wrap(cfg, page),
+        "LANGUAGE_FILES": build_board.language_files(cfg, read_source(cfg)),
+        "LISTS": enums(cfg),
+        "TEXTS": load_lang(cfg["lang"]),
+        "ABOUT": about,
+    }
     return "".join(f"const {k} = {json.dumps(v, ensure_ascii=False)};\n" for k, v in values.items())
 
 
@@ -95,6 +101,8 @@ if __name__ == "__main__":
     ap.add_argument("config")
     ap.add_argument("out")
     ap.add_argument("--page", help="a built page to use in place of building it")
+    ap.add_argument("--src", help="your own copy of assets/src")
     a = ap.parse_args()
+    use_source(a.src)
     build_home(load_config(a.config), a.out, read(a.page) if a.page else None)
     print("built", os.path.join(a.out, "worker.js"), os.path.getsize(os.path.join(a.out, "worker.js")), "bytes")

@@ -55,6 +55,13 @@ MADE = {
     "shots/",
     "js/NN-name.js",
     "css/NN-name.css",
+    "texts/en.json",  # in the folder of a board's own texts
+    "texts/es.json",
+    "texts/languages.json",
+    "texts/ko.json",
+    "texts/same_as_english.json",
+    "en.json",
+    "lang/",
 }  # NN: a number to choose
 PATH = re.compile(
     r"(?<![\w./<>{}*-])((?:\.{0,2}[\w.-]*/)*[\w.-]+\.(?:py|js|json|md|css|html|png|yaml)\b|(?:\.?[\w-]+/)+(?![\w<{*.-]))"

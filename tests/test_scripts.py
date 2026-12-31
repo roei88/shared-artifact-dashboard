@@ -468,7 +468,8 @@ class Build(unittest.TestCase):
                 "mode": "device",
             },
         )
-        self.assertEqual(set(board_config.DEFAULTS) | {"project", "members"}, set(seen) | {"hints"})
+        # "texts" names a folder: tests/test_translate.py
+        self.assertEqual(set(board_config.DEFAULTS) | {"project", "members"}, set(seen) | {"hints", "texts"})
         for key, value in [*seen.items(), *(("hints", {**cfg["hints"], h: "zz hint"}) for h in board_config.HINTS)]:
             with self.subTest(key):
                 c = {**cfg, key: value}
@@ -962,6 +963,23 @@ class Live(unittest.TestCase):
                 env={**os.environ, "PYTHONIOENCODING": "ascii"},
             )
             self.assertTrue(r.stdout.startswith(b"MISMATCH"), r.stderr[-300:])
+
+    def test_the_language_files_are_compared_too(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = [os.path.join(tmp, n) for n in ("build.html", "live.html")]
+            for p in paths:
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write("<title>Board</title>\n<p>one</p>\n")
+            for folder, text in (("lang", "new"), ("published", "old")):
+                os.mkdir(os.path.join(tmp, folder))
+                with open(os.path.join(tmp, folder, "fr.js"), "w", encoding="utf-8") as f:
+                    f.write(text)
+            r = subprocess.run(
+                [sys.executable, os.path.join(SCRIPTS, "verify_live.py"), *paths, os.path.join(tmp, "published")],
+                capture_output=True,
+            )
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(b"fr.js differs", r.stdout)
 
     def test_renamed_artifact_is_still_the_build(self):
         self.assertEqual(self.check("<!doctype html><body>\n<title>My name for it</title>\n<p>one</p></body>"), 0)

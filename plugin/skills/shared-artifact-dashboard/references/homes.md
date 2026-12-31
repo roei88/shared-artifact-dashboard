@@ -74,7 +74,7 @@ Signing in is the first way: the tool gets the address `<home>/mcp`, the browser
 - ChatGPT on the web: Plugins, Add custom MCP server. OpenAI names only Business, Enterprise and Edu for this; with another plan, use Codex. Needs a home on the internet. Not tried.
 - Another tool with MCP: the address. Not tried.
 
-A key is the second way, for Cursor, Codex, Claude Code, another tool and a shell. It is shown once and belongs in a variable such as `BOARD_PRJ_CURSOR`; the page gives the name and the commands that set it. The shell lines were tried in bash and in PowerShell, not in zsh.
+A key is the second way, for Cursor, Codex, Claude Code, another tool and a shell. It is shown once and belongs in a variable such as `BOARD_PRJ_CURSOR`; the page gives the name and the commands that set it. The shell lines were tried in bash and in PowerShell, not in zsh. A key made from 0.1.6 on ends after 90 days, unless its person chose 30 days or no end date; the page shows the day beside the agent, marked in the last week. To go on, make a new key on the same page: its variable has a new name, so set it and use it in the tool's lines. Keys made before do not end: make them again to give them an end.
 
 - A firewall or bot protection in front of a domain of your own must let `/mcp`, `/oauth/` and `/.well-known/` through.
 - A connection ends after 90 days. Allow it again then.

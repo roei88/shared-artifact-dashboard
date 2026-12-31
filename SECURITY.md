@@ -22,7 +22,7 @@ Only the latest version gets fixes.
 - A person signs in with an invite link (works once, for 7 days) or, if the owner set it up, with a 6-digit code or the link beside it, sent to their email (once, 10 minutes; 5 tries for a code, and after 15 wrong codes in a day only the link works). Whoever has the link, or can read the mail, can sign in as that person. The claim link and the owner link are worth the whole board: never paste them into a chat.
 - Each person can sign out their other devices, and the owner anybody's; agents stay connected. Signing out also ends invite links and emailed codes that were not used yet. An agent never has more rights than its person, and ends when the person is removed.
 - One member cannot stop the board for the others: documents have a depth and the board a size, and agents and people a pace (`docs/limits.md`).
-- A key of an agent is shown once. Keep it in a variable, not in a file of the repository.
+- A key of an agent is shown once. Keep it in a variable, not in a file of the repository. A key made from 0.1.6 on ends after 90 days unless its person chose otherwise (30 days, or no end date); a new one has a variable with a new name. Keys made before do not end: make them again to give them an end.
 - A copy made with `home.py copy` has the documents, the files and the people (name, role, email address), never keys. Keep it like the board itself.
 
 How to set one up, and what was not tried: `plugin/skills/shared-artifact-dashboard/references/homes.md`.

@@ -439,10 +439,14 @@ export class Board extends DurableObject {
 
   async authenticate(keys) {
     let gone = false;
+    let ended = false;
     for (const key of keys) {
       const row = this.get('select person,used,ends from keys where hash=?', await sha256(key));
       if (row && row.ends && row.ends < Date.now()) {
-        continue; // a token of OAuth that ran out
+        // a token of OAuth that ran out, or the key of an agent past its end. The row stays, to say which
+        const agent = this.who(row.person);
+        ended = ended || (!!agent && agent.kind === 'agent' && agent.tool !== 'oauth');
+        continue;
       }
       const me = row && this.who(row.person);
       if (me) {
@@ -461,7 +465,10 @@ export class Board extends DurableObject {
       refusal.person = gone;
       throw refusal;
     }
-    throw new Refusal('signed_out', 'ask the owner of the board for a link');
+    const why = ended
+      ? 'this key ended: its person makes a new one on the page of people and agents'
+      : 'ask the owner of the board for a link';
+    throw new Refusal('signed_out', why);
   }
 
   top() {
@@ -807,7 +814,7 @@ export class Board extends DurableObject {
         socket.close(4401, 'removed');
         return;
       }
-      if (!this.hasKey(seen.key)) {
+      if (!this.hasKey(seen.key, me)) {
         socket.close(4402, 'signed out'); // not removed: what this browser kept stays, and the next request says so
         return;
       }
@@ -855,7 +862,7 @@ export class Board extends DurableObject {
       await change;
       clearTimeout(timer);
       this.waiting.delete(wake);
-      if (!this.hasKey(me.hash)) {
+      if (!this.hasKey(me.hash, me)) {
         throw new Refusal('signed_out', 'you were signed out on this device');
       }
       const still = this.who(me.id);
@@ -905,10 +912,12 @@ export class Board extends DurableObject {
     };
   }
 
-  async newKey(person) {
+  // `days`: after how many days the key ends; 0 for one that does not
+  async newKey(person, days = 0) {
     const key = 'brd_' + random(32);
     const now = new Date().toISOString();
-    this.sql.exec('insert into keys values(?,?,?,?,null)', await sha256(key), person, now, '');
+    const ends = days ? Date.now() + days * 864e5 : null;
+    this.sql.exec('insert into keys values(?,?,?,?,?)', await sha256(key), person, now, '', ends);
     return key;
   }
 
@@ -1083,8 +1092,10 @@ export class Board extends DurableObject {
     return { ok: true };
   }
 
-  hasKey(hash) {
-    return !!this.get('select 1 from keys where hash=?', hash || '');
+  // a key that stands: still there, and not past its end. A token of OAuth is refused only where it is shown
+  hasKey(hash, me) {
+    const row = this.get('select ends from keys where hash=?', hash || '');
+    return !!row && !(me.tool !== 'oauth' && row.ends && row.ends < Date.now());
   }
 
   // every key of a person ends, and every link not used yet; the device that asks stays. Their agents are their own
@@ -1119,10 +1130,13 @@ export class Board extends DurableObject {
     return { link: await this.newLink(target.id, address) };
   }
 
-  async addRequest({ name, key, role, kind, tool, email }, me, address) {
+  async addRequest({ name, key, role, kind, tool, email, days = 90 }, me, address) {
     const agent = kind === 'agent';
     if (me.kind !== 'person' || me.role === 'viewer' || (!agent && me.role !== 'owner')) {
       throw new Refusal('permission_denied', 'only the owner adds people');
+    }
+    if (agent && ![30, 90, 0].includes(days)) {
+      throw new Refusal('invalid_argument', '"days" is 30, 90 or 0 (no end)');
     }
     const fallback = agent ? me.role : 'editor';
     const clean = cleanName(name);
@@ -1146,7 +1160,8 @@ export class Board extends DurableObject {
       of: agent ? me.id : '',
     });
     if (agent) {
-      return { id, key: await this.newKey(id), variable: this.variableOf(id) };
+      const secret = await this.newKey(id, days);
+      return { id, key: secret, variable: this.variableOf(id), ends: this.endsOf().get(id) || null };
     }
     if (email) {
       this.setEmail(id, email);
@@ -1156,6 +1171,12 @@ export class Board extends DurableObject {
     const link = await this.newLink(id, address);
     this.news();
     return { id, member, link };
+  }
+
+  // person -> when their key ends; who is not here has no end
+  endsOf() {
+    const rows = this.all('select person,max(ends) ends from keys where ends is not null group by person');
+    return new Map(rows.map((r) => [r.person, new Date(r.ends).toISOString()]));
   }
 
   // the variable of the environment that holds the key of an agent: for each tool of a person its own, also after one was
@@ -1516,7 +1537,15 @@ export class Board extends DurableObject {
       rows = rows.filter((p) => p.kind === 'agent' && p.of === me.id && !p.left);
     }
     const emails = new Map(this.all('select person,email from emails').map((r) => [r.person, r.email]));
-    return json(rows.map((p) => ({ ...p, left: !!p.left, ...(emails.has(p.id) && { email: emails.get(p.id) }) })));
+    const ends = this.endsOf();
+    const shown = (p) => ({
+      ...p,
+      left: !!p.left,
+      ...(emails.has(p.id) && { email: emails.get(p.id) }),
+      // an agent with a key of its own; the tokens of a tool that signed in renew themselves
+      ...(p.kind === 'agent' && p.tool !== 'oauth' && { ends: ends.get(p.id) || null }),
+    });
+    return json(rows.map(shown));
   }
 
   async copies(request, path, me) {

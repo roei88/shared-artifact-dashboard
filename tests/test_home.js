@@ -1089,6 +1089,37 @@ test('a join link stops after 7 days, and after the person was removed', async (
   assert.equal((await h.join(fresh.json.link)).status, 303);
 });
 
+test('a key of an agent ends, unless its person chose no end', async (h) => {
+  const add = (body) => h.call(h.owner, '/api/users', 'POST', { kind: 'agent', tool: 'codex', ...body });
+  const near = (iso, days) => Math.abs(Date.parse(iso) - Date.now() - days * 864e5) < 60000;
+  const usual = await add({ name: 'usual' });
+  assert.ok(near(usual.json.ends, 90), usual.text);
+  const month = await add({ name: 'month', days: 30 });
+  assert.ok(near(month.json.ends, 30), month.text);
+  const always = await add({ name: 'always', days: 0 });
+  assert.equal(always.json.ends, null, always.text);
+  for (const days of [5, '90', -30, 91]) {
+    assert.equal((await add({ name: 'no', days })).status, 400, JSON.stringify(days));
+  }
+  const list = async (q = '') => (await h.call(h.owner, '/api/users' + q)).json;
+  for (const q of ['', '?mine=1']) {
+    const of = (name) => list(q).then((rows) => rows.find((p) => p.name === name));
+    assert.equal((await of('usual')).ends, usual.json.ends, q);
+    assert.equal((await of('always')).ends, null, q);
+  }
+  assert.equal((await h.call(usual.json.key, '/api/docs')).status, 200);
+  await h.kill();
+  const past = "d=sqlite3.connect(sys.argv[1]);d.execute('update keys set ends=1000 where ends is not null');d.commit()";
+  sqlite(h, past);
+  await h.start();
+  const ended = await h.call(usual.json.key, '/api/docs');
+  assert.equal(ended.status, 401);
+  assert.equal(ended.json.code, 'signed_out');
+  assert.equal(ended.json.message, 'this key ended: its person makes a new one on the page of people and agents');
+  assert.equal((await h.call(always.json.key, '/api/docs')).status, 200);
+  assert.equal((await h.call(h.owner, '/api/docs')).status, 200);
+});
+
 test('a new link and the list of people are for the owner', async (h) => {
   const editor = await h.person('Omer', 'editor');
   const { id } = await h.invite('Lee', 'viewer');

@@ -15,7 +15,7 @@ button,input,select{font:inherit;padding:.4rem .8rem;border:1px solid var(--line
 button{cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:#fff}
 form,.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 ul{list-style:none;padding:0}li{padding:.6rem 0;border-block-end:1px solid var(--line)}
-li .name{flex:1 1 10rem}.left{opacity:.55}.note{opacity:.75}
+li .name{flex:1 1 10rem}.left{opacity:.55}.note{opacity:.75}.soon{font-weight:700}.ended{font-weight:700;color:light-dark(#a3241c,#ff9b93)}
 code{display:block;word-break:break-all;background:#8882;padding:.6rem;border-radius:8px;margin-block:.5rem}
 summary{cursor:pointer;margin-block-start:2rem}ol{padding-inline-start:1.4rem}
 @media(prefers-color-scheme:dark){:root{--accent:#2e7d52}}`;
@@ -173,6 +173,21 @@ function copyText(text) {
   return (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(old);
 }
 
+// runs in the browser, sent once beside the two scripts: the day the key of an agent ends, in the language of the
+// page. Marked from 7 days before; null for an agent without an end
+function keyEnd(a, T) {
+  if (!a.ends) {
+    return null;
+  }
+  const at = new Date(a.ends);
+  const left = at - Date.now();
+  const date = `\u2068${at.toLocaleDateString(document.documentElement.lang)}\u2069`;
+  return Object.assign(document.createElement('span'), {
+    className: left <= 0 ? 'ended' : left < 7 * 864e5 ? 'soon' : 'note',
+    textContent: left <= 0 ? T('home.agent_ended') : T('home.agent_ends', { date }),
+  });
+}
+
 // runs in the browser: my own agents. First the tool, then the way: sign in, or a key that is shown once
 // eslint-disable-next-line max-lines-per-function -- one script of one page, sent to the browser as it is
 function agentsScript(texts, symbol, linesOf) {
@@ -224,7 +239,8 @@ function agentsScript(texts, symbol, linesOf) {
         api('/api/users', 'DELETE', { id: a.id }).then(load, failed);
       }
     };
-    li.append(name, remove);
+    const end = keyEnd(a, T);
+    li.append(name, ...(end ? [end] : []), remove);
     return li;
   }
   const load = () =>
@@ -277,7 +293,8 @@ function agentsScript(texts, symbol, linesOf) {
   form.onsubmit = (e) => {
     e.preventDefault();
     const tool = select.value;
-    api('/api/users', 'POST', { name: form.elements.name.value, kind: 'agent', tool }).then((a) => {
+    const days = Number(form.elements.days.value);
+    api('/api/users', 'POST', { name: form.elements.name.value, kind: 'agent', tool, days }).then((a) => {
       form.reset();
       made(tool, a);
       load();
@@ -448,6 +465,10 @@ function agentForm() {
 <section id="agent-sign-in"></section>
 <section id="agent-key"><h3>${escapeHtml(T('home.agent_with_key'))}</h3><p>${escapeHtml(T('home.agent_key_text'))}</p>
 <form id="agent"><label>${escapeHtml(T('home.users_name'))} <input name="name" required maxlength="60" autocomplete="off"></label>
+<label>${escapeHtml(T('home.agent_ends_label'))} <select name="days">
+<option value="30">${escapeHtml(T('home.agent_days', { n: 30 }))}</option>
+<option value="90" selected>${escapeHtml(T('home.agent_days', { n: 90 }))}</option>
+<option value="0">${escapeHtml(T('home.agent_no_end'))}</option></select></label>
 <button>${escapeHtml(T('home.agent_add'))}</button></form><div id="agent-out" role="status"></div></section>
 <section id="agent-rules"></section>`;
 }
@@ -473,6 +494,6 @@ function usersPage(me, framed, mail, mailFailed) {
   const failed = mailFailed && me.role === 'owner' ? paragraph(T('home.mail_failed')) : '';
   const body = `${back}${failed}
 ${me.role === 'owner' ? inviteForm(mail) : ''}<div id="out" role="status"></div>
-${agents ? agentForm() : ''}${me.role === 'owner' ? mailSetup() : ''}<script>${copyText}(${usersScript})(${data.join(',')});${agents ? mine : ''}</script>`;
+${agents ? agentForm() : ''}${me.role === 'owner' ? mailSetup() : ''}<script>${copyText}${keyEnd}(${usersScript})(${data.join(',')});${agents ? mine : ''}</script>`;
   return htmlPage(T('home.users_title'), body, { policy: "; script-src 'unsafe-inline'; connect-src 'self'", framed });
 }

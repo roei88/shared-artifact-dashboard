@@ -17,6 +17,7 @@ form,.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 ul{list-style:none;padding:0}li{padding:.6rem 0;border-block-end:1px solid var(--line)}
 li .name{flex:1 1 10rem}.left{opacity:.55}.note{opacity:.75}
 code{display:block;word-break:break-all;background:#8882;padding:.6rem;border-radius:8px;margin-block:.5rem}
+summary{cursor:pointer;margin-block-start:2rem}ol{padding-inline-start:1.4rem}
 @media(prefers-color-scheme:dark){:root{--accent:#2e7d52}}`;
 
 function htmlPage(title, body, { status = 200, policy = '', sendsTo = '', framed = false } = {}) {
@@ -418,6 +419,17 @@ function agentForm() {
 <section id="agent-rules"></section>`;
 }
 
+// for the owner: what only a person can do at Google, step by step; homes.md says the same
+function mailSetup() {
+  const step = (text, command) =>
+    `<li>${escapeHtml(text)}${command ? `<code dir="ltr">${escapeHtml(command)}</code>` : ''}</li>`;
+  const command = 'home.py mailer --name NAME';
+  return `<details id="mail-setup"><summary>${escapeHtml(T('home.mail_title'))}</summary>${paragraph(T('home.mail_intro'))}<ol>
+${step(T('home.mail_run'), command)}${step(T('home.mail_new'))}${step(T('home.mail_paste'))}${step(T('home.mail_deploy'))}
+${step(T('home.mail_allow'))}${step(T('home.mail_url'), command + ' --url https://script.google.com/macros/s/.../exec')}
+${step(T('home.mail_check'))}</ol>${paragraph(T('home.mail_limits'))}</details>`;
+}
+
 function usersPage(me, framed, mail, mailFailed) {
   const texts = Object.fromEntries(Object.entries(TEXTS).filter(([k]) => k.startsWith('home.')));
   const quoted = (v) => JSON.stringify(v).replaceAll('<', '\\u003c');
@@ -428,6 +440,6 @@ function usersPage(me, framed, mail, mailFailed) {
   const failed = mailFailed && me.role === 'owner' ? paragraph(T('home.mail_failed')) : '';
   const body = `${back}${failed}
 ${me.role === 'owner' ? inviteForm(mail) : ''}<div id="out" role="status"></div>
-${agents ? agentForm() : ''}<script>(${usersScript})(${data.join(',')});${agents ? mine : ''}</script>`;
+${agents ? agentForm() : ''}${me.role === 'owner' ? mailSetup() : ''}<script>(${usersScript})(${data.join(',')});${agents ? mine : ''}</script>`;
   return htmlPage(T('home.users_title'), body, { policy: "; script-src 'unsafe-inline'; connect-src 'self'", framed });
 }

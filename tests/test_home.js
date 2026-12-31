@@ -640,6 +640,14 @@ test(
   { bare: true },
 );
 
+test('the steps of sign-in by email are on the page of the owner only', async (h) => {
+  const page = async (key) => (await h.call('', '/users', 'GET', undefined, { Cookie: 'board_x=' + key })).text;
+  const mine = await page(h.owner);
+  assert.ok(mine.includes('id="mail-setup"') && mine.includes('home.py mailer --name NAME --url'));
+  assert.equal(mine.match(/<li>/g).length, 7);
+  assert.ok(!(await page(await h.person('Omer', 'editor'))).includes('id="mail-setup"'));
+});
+
 test('files, for people with a key, and never as a page', async (h) => {
   const text = await h.upload(h.owner, 'hello', 'text/plain');
   const svg = await h.upload(h.owner, '<svg/>', 'image/svg+xml');

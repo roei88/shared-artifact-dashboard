@@ -68,10 +68,15 @@ A key is the second way, for Cursor, Codex, Claude Code, another tool and a shel
 
 Without it, people get one-time links. With it, the owner writes down each person's email, and the person signs in with a 6-digit code sent to it, from any device. No link, no password. The mail goes out of your own Gmail account through a small Google Apps Script; no card and no domain.
 
-1. `home.py mailer --name team` writes the script, with a secret of its own.
-2. Paste it into a new project at script.google.com, then Deploy, New deployment, Web app, "Execute as: Me", "Who has access: Anyone", and allow it to send mail.
-3. `home.py mailer --name team --url <the web app's address>`, then deploy or run the home again. On Railway the same `home.py container --railway`; on a server of your own set `MAILER` and `MAILER_SECRET` in `.env` (in `~/.shared-board/team.mailer`: `MAILER` is its `url` and `MAILER_SECRET` its `secret`).
-4. On `/users`, invite with an email. A person who already has a link can be given one with "Set email".
+The owner finds the same steps, in the board's language, at the bottom of `/users`. The names of Google's buttons are as on its English screens.
+
+1. On the computer where the home was set up: `home.py mailer --name team`. It writes `~/.shared-board/mailer/team.gs`, the script with a secret of its own. Copy all of it; never paste it into a chat.
+2. Open script.google.com with the Gmail that will send the codes, and press "New project".
+3. Replace everything in `Code.gs` with what you copied, and save.
+4. "Deploy", "New deployment", type "Web app". "Execute as": "Me". "Who has access": "Anyone" (not "Anyone with Google account"). "Deploy". "Description" may stay empty.
+5. "Authorize access", the same account. A warning follows, "Google hasn't verified this app": it is your own script. If there is no red box, press "Advanced". In the red box press the underlined line at its bottom, "Go to Untitled project (unsafe)" (the project's name), not the email address. On the next screen press "Continue" (on some screens "Allow"). The permission is "Send email as you".
+6. Copy the web app's address (it ends with `/exec`): `home.py mailer --name team --url <that address>`, then deploy or run the home again. On Railway the same `home.py container --railway`; on a server of your own set `MAILER` and `MAILER_SECRET` in `.env` (in `~/.shared-board/team.mailer`: `MAILER` is its `url` and `MAILER_SECRET` its `secret`).
+7. Check: on `/users` give yourself an email ("Set email"), then sign in from a private window with the code that arrives. With no code, the owner sees on `/users` that the sender refused.
 
 Limits: a free Gmail account sends to 100 addresses a day (1,500 on Workspace); the home sends at most 90 a day, and for one address one a minute, 5 an hour and 10 a day (on Cloudflare also 20 a day for one asker, 4 of them for one address). A code works once, for 10 minutes, with 5 tries, and after 15 wrong codes in a day only the link of a mail signs that address in. Somebody who knows an address and asks from several places can still use up its mails for a day; a link from the owner works then. Whoever can read the person's mail can sign in as them.
 

@@ -19,39 +19,39 @@ module.exports = (tools) => {
         [],
         10000,
       );
-    const had = await p.run(() => {
+    // A runner's browser sometimes comes back from a reload with its storage empty, or with values gone back to older
+    // ones. What it holds at the very moment of leaving is noted in history.state (only this page can write it), and the
+    // next load puts back whatever differs, before the page's own code runs
+    await p.run(() => {
       window.__old = 1;
-      try {
-        localStorage.setItem('test_mark', '1');
-        return { ...localStorage };
-      } catch (e) {
-        return {};
-      }
+      window.addEventListener('pagehide', () => {
+        try {
+          history.replaceState({ ...history.state, test_storage: { ...localStorage } }, '');
+        } catch (e) {}
+      });
     });
-    // A runner's browser sometimes comes back from a reload with its storage empty, or with the last values gone back to
-    // older ones. The page writes nothing on leaving, so what stood here now is what the next load has to find: it is put
-    // back before the page's own code runs
-    const keep = had.test_mark
-      ? await p.send('Page.addScriptToEvaluateOnNewDocument', {
-          source: `(${(was) => {
-            try {
-              const mine = (key) => key === 'test_mark' || key.endsWith('_local3');
-              const lost = Object.keys(was).filter((key) => mine(key) && localStorage.getItem(key) !== was[key]);
-              const back = Object.keys(localStorage).filter((key) => mine(key) && !(key in was));
-              lost.forEach((key) => localStorage.setItem(key, was[key]));
-              back.forEach((key) => localStorage.removeItem(key));
-              if (lost.length || back.length) {
-                console.log('NOTE the browser lost storage at a reload: put back before the page ran');
-              }
-            } catch (e) {}
-          }})(${JSON.stringify(had)})`,
-        })
-      : null;
+    const keep = await p.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(${() => {
+        try {
+          const state = history.state;
+          const was = state && state.test_storage;
+          if (!was) {
+            return;
+          }
+          const rest = { ...state };
+          delete rest.test_storage;
+          history.replaceState(Object.keys(rest).length ? rest : null, '');
+          const lost = Object.keys(was).filter((key) => localStorage.getItem(key) !== was[key]);
+          lost.forEach((key) => localStorage.setItem(key, was[key]));
+          if (lost.length) {
+            console.log('NOTE the browser lost storage at a reload: put back before the page ran');
+          }
+        } catch (e) {}
+      }})()`,
+    });
     await p.send('Page.reload');
     await loaded();
-    if (keep) {
-      await p.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: keep.identifier });
-    }
+    await p.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: keep.identifier });
     await sleep(300);
   };
   // hook(): fn(real, op, data) stands in for every write to one collection; real() does the write

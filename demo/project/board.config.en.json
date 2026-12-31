@@ -1,4 +1,6 @@
 {
+  "theme": "green",
+  "mode": "dark",
   "lang": "en",
   "project": { "id": "demo", "name": "Paper Kite (demo)", "symbol": "KITE" },
   "board_url": "",

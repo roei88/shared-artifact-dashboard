@@ -13,6 +13,8 @@ Changed:
 - On a narrow screen the page of versions lists every version of the project, and under them every project, also one with no version yet. A wide screen has the same in a tab "Versions".
 - The script that writes to an Artifact board (`board_write.py`) works on every project, not only the main one: read `projects` and pass `--projects`.
 
+- The live demo opens in the dark green look, and the pictures of the README and of 0.1.5 and 0.1.6 are taken in it. A board of your own keeps the look its config names.
+
 Fixed:
 
 - In a home, the page of people and agents inside the board was white with white text in the dark. It can be read now, and follows the light or dark of the board.

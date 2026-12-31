@@ -244,10 +244,11 @@ module.exports = (t, tools) => {
         versions: shown('#lp-vers .vpage:not(.pp-menu) .rel'),
         projects: shown('#lp-vers .pp-it'),
         bar: shown('#relpanel .vpage'),
+        selected: document.querySelector('#tt-vers').getAttribute('aria-selected'),
       };
     });
     ok(
-      r.versions >= 2 && r.projects >= 1 && !r.bar,
+      r.versions >= 2 && r.projects >= 1 && !r.bar && r.selected === 'true',
       '238 a wide screen has the versions and the projects in a tab of their own, and not twice ' + JSON.stringify(r),
     );
   });

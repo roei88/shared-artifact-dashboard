@@ -389,6 +389,10 @@ async function saveProject(form, project, close) {
   var action = isNew ? T('action.project_created') : T('action.project_updated');
   logEvent(action, 'projects', { id: id }, name + ' (' + symbol + ')');
   refresh();
+  if (isNew) {
+    // a task form that is open goes on in the new project, with the versions of that one
+    fillSelect($('f-rel'), releaseChoices(), releaseForNewTask());
+  }
   scheduleMirror();
   toast(isNew ? T('project.created', { name: name, symbol: symbol }) : T('project.updated'));
 }

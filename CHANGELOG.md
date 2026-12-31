@@ -16,6 +16,7 @@ Changed:
 
 Fixed:
 
+- A new project that is made while the form of a new task is open: the form offers the versions of the new project, not of the one before.
 - In a home, the page of people and agents inside the board was white with white text in the dark. It can be read now, and follows the light or dark of the board.
 - The script of the sender of email, which holds a secret, is written for its owner only.
 - `npm run lint` no longer reads the local folder of notes.

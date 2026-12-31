@@ -389,6 +389,26 @@ module.exports = (t, tools) => {
       '241 a backup brings an earlier symbol back, and the later one still finds its tasks ' + JSON.stringify(r),
     );
   });
+  t('242', {}, async (p) => {
+    await p.until(cards);
+    await p.click('#btn-create');
+    await p.type('#f-title', 'half written');
+    await p.click('#pp-btn');
+    await p.click('#pp-menu .add');
+    await p.type('#pp-name', 'Two');
+    await p.type('#pp-sym', 'TWO');
+    await p.click('#pp-form .primary');
+    await sleep(500);
+    const r = await p.run(() => ({
+      title: document.getElementById('f-title').value,
+      releases: [...document.getElementById('f-rel').options].map((o) => o.value),
+    }));
+    ok(
+      r.title === 'half written' && r.releases.join() === 'none',
+      '242 a new project while the form is open: the text stays, the versions are those of the new project ' +
+        JSON.stringify(r),
+    );
+  });
   t('235', {}, async (p) => {
     await p.until(cards);
     await p.click('#pp-btn');

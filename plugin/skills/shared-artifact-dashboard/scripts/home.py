@@ -303,12 +303,13 @@ def run(a):
     cfg = load_config(a.config)
     state = of_kind(a.name, "computer", cfg)
     store = os.path.join(os.path.abspath(a.data), "store")
-    if state.get("key") and not os.path.isdir(store):
-        had = f", in {state['data']}" if state.get("data") else ""
-        raise Stop(
-            f'"{a.name}" has a board already{had}; there is none in {a.data}. '
-            "Give the right --data, or another --name for a new board"
-        )
+    had = state.get("data")
+    refused = Stop(
+        f'"{a.name}" has a board already{f", in {had}" if had else ""}; there is none in {a.data}. '
+        "Give the right --data, or another --name for a new board"
+    )
+    if state.get("key") and not (os.path.isdir(store) and os.listdir(store)):
+        raise refused
     exe = program(a.program, a.yes)
     if answers(a.port):
         raise Stop(f"port {a.port} is in use; is the board's server running already?")
@@ -337,6 +338,9 @@ def run(a):
             del state["code"]
             save(a.name, state)
         except Stop:
+            # a folder that was moved opens with the kept key; another folder that does not know it holds another board
+            if state.get("key") and had and had != os.path.abspath(a.data):
+                raise refused from None
             state.pop("key", None)
             set_up(a.name, state)
         say(f"The board runs at {state['address']} (this computer only). Stop with Ctrl+C.")

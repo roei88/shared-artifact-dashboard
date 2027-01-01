@@ -152,6 +152,39 @@ class Computer(Base):
             child.wait(20)
         child.stdout.close()
 
+    def test_run_refuses_a_folder_that_holds_another_board(self):
+        self.start("one")
+        self.start("two")
+        os.makedirs(self.path("bare", "store"))
+        kept = home.load("one")
+        for folder in ("bare", "two"):
+            with self.subTest(folder):
+                with socket.socket() as s:
+                    s.bind(("127.0.0.1", 0))
+                    port = s.getsockname()[1]
+                args = ["run", "--config", CONFIG, "--name", "one", "--data", self.path(folder), "--port", str(port)]
+                child = subprocess.Popen(
+                    [sys.executable, os.path.join(SKILL, "scripts", "home.py"), *args, "--program", workerd()],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    encoding="utf-8",
+                )
+                self.addCleanup(self.stop, child)
+                timer = threading.Timer(60, self.stop, [child])
+                timer.start()
+                self.addCleanup(timer.cancel)
+                said = ""
+                for line in child.stdout:
+                    said += line
+                    if "/join?code=" in line:
+                        break
+                timer.cancel()
+                self.assertNotIn("/join?code=", said)
+                self.assertIn('"one" has a board already', said)
+                self.assertEqual(home.load("one")["key"], kept["key"])
+                self.assertEqual(home.load("one")["data"], kept["data"])
+
     def test_run_import_check_copy_and_the_owner_link(self):
         said = self.start("one")
         state = home.load("one")

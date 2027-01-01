@@ -208,7 +208,9 @@ class Planner:
             raise RequestError(f"{where}: labels must be a list of texts")
         if k == "files" and not (
             isinstance(v, list)
-            and all(isinstance(x, dict) and re.match(r"^[0-9a-f]{32}$", str(x.get("id"))) for x in v)
+            and all(
+                isinstance(x, dict) and isinstance(x.get("id"), str) and re.match(r"^[0-9a-f]{32}$", x["id"]) for x in v
+            )
         ):
             raise RequestError(f"{where}: files must be a list of {{id, name, type}} with the 32-character asset id")
 

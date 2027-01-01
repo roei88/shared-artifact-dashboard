@@ -62,7 +62,7 @@ Everything is stored in your own artifact, or on your own server if you set one 
 
 ## More
 
-[Details, limits and troubleshooting](docs/details.md) · [Working on the code](docs/development.md) · [Contributing](CONTRIBUTING.md) · [What is new, with pictures](docs/releases/0.1.3.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
+[Details, limits and troubleshooting](docs/details.md) · [Working on the code](docs/development.md) · [Contributing](CONTRIBUTING.md) · [What is new, with pictures](docs/releases/0.1.6.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
 
 ## License
 

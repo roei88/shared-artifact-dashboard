@@ -591,6 +591,7 @@
 "tour.display": "Pantalla: idioma, claro u oscuro, y aspecto.",
 "tour.mine": "Este navegador: quién eres, guardar copia, animación y este recorrido otra vez.",
 "tour.project": "El proyecto, para todos: edítalo o añade uno.",
+"tour.hosting": "Para personas sin cuenta de Claude hay un tablero autoalojado: apagado hasta que lo pidas a Claude.",
 "tour.whatsnew": "Novedades del tablero",
 "tour.end": "Finalizar",
 "egg.run": "Ejecutar ahora",

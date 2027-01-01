@@ -591,6 +591,7 @@
 "tour.display": "Affichage : langue, clair ou sombre, apparence.",
 "tour.mine": "Ce navigateur : qui vous êtes, garder une copie, l'animation, cette visite à nouveau.",
 "tour.project": "Le projet, pour tous : modifiez-le ou ajoutez-en un.",
+"tour.hosting": "Pour les personnes sans compte Claude, un tableau auto-hébergé : désactivé tant que vous ne le demandez pas à Claude.",
 "tour.whatsnew": "Nouveautés du tableau",
 "tour.end": "Terminer",
 "egg.run": "Lancer",

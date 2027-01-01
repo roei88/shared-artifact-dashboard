@@ -591,6 +591,7 @@
 "tour.display": "Tela: idioma, claro ou escuro, e aparência.",
 "tour.mine": "Este navegador: quem você é, guardar cópia, a animação, este passeio de novo.",
 "tour.project": "O projeto, para todos: edite ou adicione um.",
+"tour.hosting": "Para pessoas sem conta do Claude há um quadro auto-hospedado: desligado até você pedir ao Claude.",
 "tour.whatsnew": "Novidades do quadro",
 "tour.end": "Concluir",
 "egg.run": "Rodar agora",

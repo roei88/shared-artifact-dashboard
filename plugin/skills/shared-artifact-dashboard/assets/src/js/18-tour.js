@@ -10,10 +10,10 @@
      the names are short: b bubble, h its title, p its text, m the dimming around the control, n the next button, v the previous
      one, c the control pointed at, k its place in V, t timer (set while the tour is open), f focus, y scroll and w0 tab of before. */
   (function(){
-    var D=document,LEVEL=2,S=[
+    var D=document,LEVEL=3,S=[
       ['#btn-create',T('tour.new')],['#items summary',T('tour.card'),2],['#view',T('tour.view')],['#fbar,#flt-btn',T('tour.filter')],['#tt-inbox',T('tour.inbox')],
       ['#relpanel .verbar,#tab-side',T('tour.release')],['#tt-log',T('tour.log')],['#tt-tools',T('tour.tools')],['#agent-text',T('tour.agent'),1,'tools'],
-      ['#lang-btn',T('tour.lang'),2],['#users-btn',T('tour.people'),2],['#tt-set',T('tour.set')],['#set-lang',T('tour.display'),1,'set'],['#me',T('tour.mine'),1,'set'],['#set-proj',T('tour.project'),1,'set']];
+      ['#lang-btn',T('tour.lang'),2],['#users-btn',T('tour.people'),2],['#tt-set',T('tour.set')],['#set-lang',T('tour.display'),1,'set'],['#me',T('tour.mine'),1,'set'],['#set-proj',T('tour.project'),1,'set'],['#set-share',T('tour.hosting'),3,'set']];
     var pane=$('pane-tasks'),b=el('div','vb-menu tour-b'),h=el('b'),p=el('p'),row=el('div','row'),m=el('div','tour-dim'),c=b,dogs=[],V,k,f,y,t,w0,old;
     function add(to,text,fn,cls){var x=el('button',cls,text);x.onclick=fn;to.append(x);return x}
     var v,n=add(row,'',function(){go(1)},'primary'),o=add(pane,'?',function(){open(0)},'tour');v=add(row,T('viewer.prev'),function(){go(-1)});add(row,T('tour.skip'),end,'tour-skip');

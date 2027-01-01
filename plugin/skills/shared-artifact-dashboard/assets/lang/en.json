@@ -591,6 +591,7 @@
 "tour.display": "Display: language, light or dark, and the look.",
 "tour.mine": "This browser: who you are, keeping a copy, the animation, this tour again.",
 "tour.project": "The project, for everyone: edit it or add one.",
+"tour.hosting": "People without a Claude account need a self-hosted board: off until you ask Claude for one.",
 "tour.whatsnew": "What's new on the board",
 "tour.end": "Finish",
 "egg.run": "Run now",

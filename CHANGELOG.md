@@ -8,6 +8,7 @@ A board gets these when it is built and published again, a self-hosted board whe
 
 Changed:
 
+- Before it builds, the skill asks for approval to install the board as an Artifact, and names the other ways to host it, what each needs and what is worse with it. The tour has a new stop that says a self-hosted board exists.
 - What was called a home is now called a self-hosted board. The command and the files keep their names.
 - A new look, sky blue, light and dark, is the default. Green and the others can still be chosen. A board whose config names no look gets it when it is built again; to keep the earlier one write `"theme": "fields"`.
 - A board that is filling up says so: from 80% of the documents it takes, the log's tab shows the numbers and offers to delete the oldest log entries. Nothing is deleted by itself.

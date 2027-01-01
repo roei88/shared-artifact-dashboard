@@ -591,6 +591,7 @@
 "tour.display": "Anzeige: Sprache, hell oder dunkel, Aussehen.",
 "tour.mine": "Dieser Browser: wer Sie sind, Kopie behalten, Animation, Tour erneut.",
 "tour.project": "Das Projekt, für alle: bearbeiten oder eines hinzufügen.",
+"tour.hosting": "Für Menschen ohne Claude-Konto gibt es ein selbst gehostetes Board: aus, bis Sie Claude darum bitten.",
 "tour.whatsnew": "Neu im Board",
 "tour.end": "Fertig",
 "egg.run": "Jetzt starten",

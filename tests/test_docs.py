@@ -109,6 +109,13 @@ def people_words(text):
 
 
 class Docs(unittest.TestCase):
+    def test_the_instructions_of_the_skill_are_in_english(self):
+        """another language stands beside the English only as a whole translation (SKILL_HE.md, the language files):
+        no part of SKILL.md, its description included, and no reference is in it"""
+        skill = (SKILL / "SKILL.md").read_text("utf-8")
+        texts = [skill, *(p.read_text("utf-8") for p in sorted((SKILL / "references").glob("*.md")))]
+        self.assertEqual([t[:60] for t in texts if re.search("[\u0590-\u05ff]", t)], [])
+
     def test_the_old_word_for_a_self_hosted_board_is_gone(self):
         changelog = (ROOT / "CHANGELOG.md").read_text("utf-8")
         texts = {"CHANGELOG.md": changelog[changelog.index("## 0.1.6") : changelog.index("## 0.1.5")]}

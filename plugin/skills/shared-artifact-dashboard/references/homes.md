@@ -104,7 +104,7 @@ How: in the dashboard, the plans of "Workers & Pages", choose "Workers Paid" and
 
 ## Sign in with email (optional)
 
-Without it, people get one-time links. With it, the owner writes down each person's email, and the person signs in with a 6-digit code sent to it, from any device. No link, no password. The mail goes out of your own Gmail account through a small Google Apps Script; no card and no domain.
+Without it, people get one-time links. With it, the owner writes down each person's email, and the person signs in with a 6-digit code sent to it, from any device. No link, no password. The mail goes out of your own Gmail account through a small Google Apps Script; no card and no domain. The sender does not change by itself: after another person became the owner, codes still leave from the Gmail that holds the script, until that person sets it up again with their own account (the steps below) and the board is deployed.
 
 The owner finds the same steps, in the board's language, at the bottom of `/users`. The names of Google's buttons are as on its English screens.
 

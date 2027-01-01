@@ -1,18 +1,23 @@
 /* the look "sky", the default: everything in shades of sky blue, no white surface, and words and controls that stand out.
    The forms are those of "green" (87-green.css); here only the colours, those of the drawn shapes, and what stands out */
-/* bold words are wider: where the tabs and the filters share a line, the space between them is smaller, not the words
-   lighter */
-@media (min-width: 1180px) and (max-width: 1500px) {
+/* bold words are wider, and a font of another system wider still: where the tabs and the filters share a line, the
+   space between them is smaller */
+@media (min-width: 1180px) and (max-width: 1600px) {
   :root.sk .thead .ltab {
     padding-inline: 2px;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
+  }
+  :root.sk .fbar .fdd *,
+  :root.sk .fbar .glbl,
+  :root.sk .fbar #flt-clear {
+    font-size: 0.76rem;
   }
   :root.sk .fbar {
     gap: 3px !important;
     padding-inline-start: 4px;
   }
   :root.sk .fbar .fdd {
-    padding-inline: 5px;
+    padding-inline: 3px;
     gap: 3px;
   }
 }

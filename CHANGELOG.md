@@ -2,7 +2,7 @@
 
 What is new in each version, with pictures: [0.1.6](docs/releases/0.1.6.md), [0.1.5](docs/releases/0.1.5.md), [0.1.4](docs/releases/0.1.4.md), [0.1.3](docs/releases/0.1.3.md), [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
 
-## 0.1.6 - not released yet
+## 0.1.6 - 2027-01-01
 
 A board gets these when it is built and published again, a self-hosted board when it is deployed again. A self-hosted board runs at its own web address, in your Cloudflare account or on your server, and opens in any browser without a Claude account.
 

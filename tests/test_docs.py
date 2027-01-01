@@ -97,6 +97,7 @@ def named_paths(doc):
 OLD_WORD = re.compile(r"\bhomes?\b(?!-|\.py\b)|(?<![א-ת])[הבלו]{0,2}בית(?![א-ת])", re.I)
 KEPT = {
     "CHANGELOG.md": ["What was called a home"],  # the line that says the word changed
+    "docs/releases/0.1.6.md": ["What was called a home"],  # the same line
     "plugin/skills/shared-artifact-dashboard/SKILL.md": ["(home)"],  # people search by the old word
     "plugin/skills/shared-artifact-dashboard/SKILL_HE.md": ["(home)"],  # the same, in the Hebrew guide
 }

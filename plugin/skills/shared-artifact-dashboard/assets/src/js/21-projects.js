@@ -42,6 +42,10 @@ function currentProject() {
 function symbolOf(pid) {
   return projectById(pid).symbol || MAIN_PROJECT.symbol;
 }
+// the letters a project has now, and those it had: a key written before a change still finds its task
+function symbolsOf(pid) {
+  return [symbolOf(pid)].concat(projectById(pid).aliases || []);
+}
 function genIcon(project) {
   var cols = ['#1c37b0', '#1f6f86', '#b3203a', '#8a6100', '#47632f', '#211d1b'];
   var label = String(project.symbol || project.id || '?');

@@ -16,13 +16,15 @@ Only the latest version gets fixes.
 - Text in the data never becomes an address: project pictures must be embedded, a file id only names a file of the board, and a branch name with `..` is not a link.
 - `board.config.json` and `.claude/board.json` can hold private links. Keep them out of public repositories.
 
-## A board on its own server (a "home")
+## A self-hosted board (on its own server)
+
+A self-hosted board runs at its own web address, in your Cloudflare account or on your server, and opens in any browser without a Claude account.
 
 - The data is on the owner's server: their Cloudflare account or their container (or their computer, for a board only that computer reaches), not on claude.ai. Everyone who is signed in sees the whole board; a viewer changes nothing.
 - A person signs in with an invite link (works once, for 7 days) or, if the owner set it up, with a 6-digit code or the link beside it, sent to their email (once, 10 minutes; 5 tries for a code, and after 15 wrong codes in a day only the link works). Whoever has the link, or can read the mail, can sign in as that person. The claim link and the owner link are worth the whole board: never paste them into a chat.
 - Each person can sign out their other devices, and the owner anybody's; agents stay connected. Signing out also ends invite links and emailed codes that were not used yet. An agent never has more rights than its person, and ends when the person is removed.
 - One member cannot stop the board for the others: documents have a depth and the board a size, and agents and people a pace (`docs/limits.md`).
-- A key of an agent is shown once. Keep it in a variable, not in a file of the repository.
+- A key of an agent is shown once. Keep it in a variable, not in a file of the repository. A key made from 0.1.6 on ends after 90 days unless its person chose otherwise (30 days, or no end date); a new one has a variable with a new name. Keys made before do not end: make them again to give them an end.
 - A copy made with `home.py copy` has the documents, the files and the people (name, role, email address), never keys. Keep it like the board itself.
 
 How to set one up, and what was not tried: `plugin/skills/shared-artifact-dashboard/references/homes.md`.
@@ -52,6 +54,6 @@ The list below is about an Artifact board.
 - **Diagnostics, only when a person presses the button.** Browser name and version, page address and the recent steps of the page are written to that person's own place in the artifact.
 - **The conversation with Claude.** When you ask Claude to list or update tickets, their text is read into it.
 
-The page sends nothing anywhere else, and has no analytics. In a home with sign-in by email, the home also sends each address and its code through the owner's own Google Apps Script, and Gmail delivers it.
+The page sends nothing anywhere else, and has no analytics. In a self-hosted board with sign-in by email, its server also sends each address and its code through the owner's own Google Apps Script, and Gmail delivers it.
 
 Problems in claude.ai itself go to Anthropic, not here.

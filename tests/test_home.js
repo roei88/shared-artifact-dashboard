@@ -32,6 +32,12 @@ test('says what it is, and who asks', async (h) => {
   assert.equal(j.address, h.base);
 });
 
+test('the page without a key says that signing in is kept in one browser', async (h) => {
+  const r = await h.call('', '/');
+  assert.equal(r.status, 401);
+  assert.ok(r.text.includes('Signing in is kept in one browser.'), r.text.slice(0, 600));
+});
+
 test(
   'nothing without a key, and without a call to the object',
   async (h) => {
@@ -253,6 +259,112 @@ test('the owner changes the role of a person; an agent follows; the last owner s
   assert.equal((await role(h.owner, id, 'owner')).status, 200);
   assert.equal((await h.call(editor, '/api/copy')).status, 200);
   assert.equal((await h.call(h.owner, '/api/users', 'PUT', { id, role: 'viewer' })).status, 405);
+});
+
+test('an agent reads and changes a second project, by the letters of its keys or by "project"', async (h) => {
+  const agent = await h.agent(h.owner, 'Codex');
+  await h.write([{ op: 'set', path: 'projects/abc', data: { name: 'Second', symbol: 'ABC' } }]);
+  const change = (changes, more) => h.call(agent, '/api/change', 'POST', { changes, ...more });
+  const made = await change([{ create: { title: 'there', release: '' } }], { project: 'ABC' });
+  assert.deepEqual(made.json.keys, ['ABC-1'], made.text);
+  assert.equal((await change([{ key: 'ABC-1', set: { status: 'doing' } }])).status, 200);
+  assert.equal((await h.call(agent, '/api/tasks?key=ABC-1')).json.task.status, 'doing');
+  assert.equal((await h.call(agent, '/api/tasks?project=ABC')).json.tasks.length, 1);
+  assert.equal((await h.call(agent, '/api/tasks')).json.tasks.length, 0, 'without one, the main project');
+  assert.equal((await h.call(agent, '/api/tasks?project=NOPE')).status, 400);
+  // a task that names no project is of the main one, never of the one asked for
+  await h.write([{ op: 'set', path: 'items/m9', data: { num: 9, title: 'old', type: 'task', status: 'new' } }]);
+  assert.equal((await h.call(agent, '/api/tasks?project=ABC')).json.tasks.length, 1);
+  const main = (await change([{ create: { title: 'here', release: '' } }])).json.keys[0];
+  const mixed = await change([
+    { key: main, set: { status: 'doing' } },
+    { key: 'ABC-1', set: { sev: 2 } },
+  ]);
+  assert.equal(mixed.status, 400, mixed.text);
+});
+
+test('a project whose symbol changed still answers to the old keys, and numbers go on', async (h) => {
+  const agent = await h.agent(h.owner, 'Codex');
+  const project = { name: 'Second', symbol: 'NEW', aliases: ['OLD'] };
+  await h.write([
+    { op: 'set', path: 'projects/old', data: project },
+    { op: 'set', path: 'items/o1', data: { num: 1, title: 'x', type: 'task', status: 'new', project: 'old' } },
+    { op: 'set', path: 'log/l1', data: { key: 'OLD-7', action: 'deleted', project: 'old' } },
+  ]);
+  assert.equal((await h.call(agent, '/api/tasks?key=OLD-1')).json.task.key, 'NEW-1');
+  const change = (changes, more) => h.call(agent, '/api/change', 'POST', { changes, ...more });
+  assert.equal((await change([{ key: 'OLD-1', set: { status: 'doing' } }])).status, 200);
+  const made = await change([{ create: { title: 'next', release: '' } }], { project: 'OLD' });
+  assert.deepEqual(made.json.keys, ['NEW-8'], made.text);
+});
+
+test('a copy with a document that is too large is refused whole, and what is there stays', async (h) => {
+  await h.write([{ op: 'set', path: 'releases/r1', data: { name: '1.0' } }]);
+  const docs = [
+    { path: 'releases/r2', data: { name: '2.0' } },
+    { path: 'releases/big', data: { name: 'x'.repeat(300 * 1024) } },
+  ];
+  const r = await h.call(h.owner, '/api/copy', 'POST', { docs, replace: true });
+  assert.equal(r.json.code, 'too_large', r.text.slice(0, 200));
+  assert.deepEqual(
+    (await h.docs()).docs.map((d) => d.path),
+    ['releases/r1'],
+  );
+});
+
+test('a copy whose projects share letters is refused whole, and what is there stays', async (h) => {
+  await h.write([{ op: 'set', path: 'releases/r1', data: { name: '1.0' } }]);
+  const put = (projects) => {
+    const docs = Object.entries(projects).map(([id, data]) => ({ path: 'projects/' + id, data }));
+    return h.call(h.owner, '/api/copy', 'POST', { docs, replace: true });
+  };
+  for (const projects of [
+    { a: { name: 'A', symbol: 'NEW' }, b: { name: 'B', symbol: 'NEW' } },
+    { a: { name: 'A', symbol: 'NEW', aliases: ['OLD'] }, b: { name: 'B', symbol: 'OLD' } },
+    { a: { name: 'A', symbol: 'NEW', aliases: ['OLD'] }, b: { name: 'B', symbol: 'BBB', aliases: ['OLD'] } },
+    { b: { name: 'B', symbol: 'PRJ' } },
+  ]) {
+    const r = await put(projects);
+    assert.equal(r.status, 400, JSON.stringify(projects) + ' ' + r.text);
+    assert.deepEqual(
+      (await h.docs()).docs.map((d) => d.path),
+      ['releases/r1'],
+    );
+  }
+  const good = await put({
+    main: { name: 'Main', symbol: 'PRJ' },
+    a: { name: 'A', symbol: 'NEW', aliases: ['OLD', 'NEW'] },
+    b: { name: 'B', symbol: 'BBB' },
+  });
+  assert.equal(good.status, 200, good.text);
+});
+
+test('letters that another project has or had cannot be taken, also not by a write of its own', async (h) => {
+  const put = (id, data, op = 'set') => h.write([{ op, path: 'projects/' + id, data }]);
+  assert.equal((await put('a', { name: 'A', symbol: 'NEW', aliases: ['OLD'] })).status, 200);
+  for (const data of [{ symbol: 'OLD' }, { symbol: 'NEW' }, { symbol: 'BBB', aliases: ['OLD'] }, { symbol: 'PRJ' }]) {
+    const r = await put('b', { name: 'B', ...data });
+    assert.equal(r.status, 400, JSON.stringify(data) + ' ' + r.text);
+  }
+  assert.equal((await put('b', { name: 'B', symbol: 'BBB' })).status, 200);
+  assert.equal((await put('b', { symbol: 'OLD' }, 'update')).status, 400);
+  assert.equal((await put('a', { name: 'renamed' }, 'update')).status, 200);
+});
+
+test('one request id on two projects is two requests', async (h) => {
+  const agent = await h.agent(h.owner, 'Codex');
+  await h.write([{ op: 'set', path: 'projects/abc', data: { name: 'Second', symbol: 'ABC' } }]);
+  const make = async (project) =>
+    (
+      await h.call(agent, '/api/change', 'POST', {
+        requestId: 'same',
+        project,
+        changes: [{ create: { title: 't', release: '' } }],
+      })
+    ).json.keys;
+  assert.deepEqual(await make('ABC'), ['ABC-1']);
+  assert.deepEqual(await make(undefined), ['PRJ-1']);
+  assert.deepEqual(await make('ABC'), ['ABC-1'], 'sent twice, written once');
 });
 
 test('a removed person is out, with their agents, and their socket closes', async (h) => {
@@ -977,6 +1089,50 @@ test('a join link stops after 7 days, and after the person was removed', async (
   assert.equal((await h.join(fresh.json.link)).status, 303);
 });
 
+test('a key of an agent ends, unless its person chose no end', async (h) => {
+  const add = (body) => h.call(h.owner, '/api/users', 'POST', { kind: 'agent', tool: 'codex', ...body });
+  const near = (iso, days) => Math.abs(Date.parse(iso) - Date.now() - days * 864e5) < 60000;
+  const usual = await add({ name: 'usual' });
+  assert.ok(near(usual.json.ends, 90), usual.text);
+  const month = await add({ name: 'month', days: 30 });
+  assert.ok(near(month.json.ends, 30), month.text);
+  const always = await add({ name: 'always', days: 0 });
+  assert.equal(always.json.ends, null, always.text);
+  for (const days of [5, '90', -30, 91]) {
+    assert.equal((await add({ name: 'no', days })).status, 400, JSON.stringify(days));
+  }
+  const list = async (q = '') => (await h.call(h.owner, '/api/users' + q)).json;
+  for (const q of ['', '?mine=1']) {
+    const of = (name) => list(q).then((rows) => rows.find((p) => p.name === name));
+    assert.equal((await of('usual')).ends, usual.json.ends, q);
+    assert.equal((await of('always')).ends, null, q);
+  }
+  assert.equal((await h.call(usual.json.key, '/api/docs')).status, 200);
+  await h.kill();
+  const past =
+    "d=sqlite3.connect(sys.argv[1]);d.execute('update keys set ends=1000 where ends is not null');d.commit()";
+  sqlite(h, past);
+  await h.start();
+  const ended = await h.call(usual.json.key, '/api/docs');
+  assert.equal(ended.status, 401);
+  assert.equal(ended.json.code, 'signed_out');
+  assert.equal(ended.json.message, 'this key ended: its person makes a new one on the page of people and agents');
+  assert.equal((await h.call(always.json.key, '/api/docs')).status, 200);
+  assert.equal((await h.call(h.owner, '/api/docs')).status, 200);
+});
+
+test('a home that is full still takes a write that deletes', async (h) => {
+  const big = 'x'.repeat(200 * 1024);
+  let n = 0;
+  let r;
+  do {
+    r = await h.write(Array.from({ length: 20 }, () => set('log/f' + n++, { note: big })));
+  } while (r.status === 200 && n < 400);
+  assert.equal(r.json.code, 'quota_exceeded', r.text.slice(0, 200));
+  const gone = await h.write([{ op: 'delete', path: 'log/f0' }]);
+  assert.equal(gone.status, 200, gone.text);
+});
+
 test('a new link and the list of people are for the owner', async (h) => {
   const editor = await h.person('Omer', 'editor');
   const { id } = await h.invite('Lee', 'viewer');
@@ -1162,6 +1318,61 @@ const example = require(path.join(home.SKILL, 'assets', 'board.config.example.js
 const release = set('releases/1.0', { project: example.project.id, name: '1.0', status: 'active', order: 1 });
 const change = (h, key, body) => h.call(key, '/api/change', 'POST', body);
 const rows = async (h, col) => (await h.docs()).docs.filter((d) => d.path.startsWith(col + '/'));
+
+test('broken input is refused, never a fault of the home', async (h) => {
+  await h.write([release]);
+  const agent = await h.agent(h.owner, 'Codex');
+  const omer = await h.invite('Omer');
+  const made = await change(h, agent, { changes: [{ create: { title: 'one' } }] });
+  const key = made.json.keys[0];
+  const bad = { toString: 1 };
+  const wrong = [];
+  const expect = async (status, what, who, address, body, headers) => {
+    const r = await h.call(who, address, 'POST', body, headers);
+    const ok = status === 'below 500' ? r.status < 500 : r.status === status;
+    if (!ok) {
+      wrong.push(`${what}: ${r.status} ${r.text.slice(0, 80)}`);
+    }
+    return r;
+  };
+  const owned = ['write', 'lease', 'users', 'email', 'signout', 'invites', 'copy'].map((a) => ['/api/' + a, h.owner]);
+  for (const [address, who] of [['/api/setup', ''], ...owned, ['/api/change', agent]]) {
+    await expect(400, address + ' null', who, address, 'null', { 'Content-Type': 'application/json' });
+  }
+  for (const type of ['application/json', 'text/plain']) {
+    await expect('below 500', '/join ' + type, '', '/join', '{"a":1}', { 'Content-Type': type });
+  }
+  await expect(400, 'write key', h.owner, '/api/write', { ops: [], key: bad });
+  for (const field of ['name', 'key', 'tool', 'role', 'kind']) {
+    await expect(400, 'users ' + field, h.owner, '/api/users', { name: 'P', [field]: bad });
+  }
+  for (const address of ['/api/email', '/api/signout', '/api/invites']) {
+    await expect(400, address + ' id', h.owner, address, { id: bad });
+  }
+  const person = await h.call(h.owner, '/api/users', 'POST', { name: 'Noa', key: null });
+  if (person.status !== 200 || !(await h.call(h.owner, '/api/users')).json.find((p) => p.id === person.json.id).key) {
+    wrong.push('a person made with "key": null has no short name: ' + person.text.slice(0, 80));
+  }
+  for (const field of ['title', 'status', 'owner', 'type', 'release', 'pkg', 'source']) {
+    const changed = { changes: [{ key, set: { [field]: bad } }] };
+    await expect(400, 'set ' + field, agent, '/api/change', changed);
+    await expect(400, 'create ' + field, agent, '/api/change', { changes: [{ create: { title: 't', [field]: bad } }] });
+  }
+  await expect(400, 'requestId', agent, '/api/change', { requestId: bad, changes: [{ create: { title: 't' } }] });
+  await expect(400, 'project', agent, '/api/change', { project: bad, changes: [{ create: { title: 't' } }] });
+  await expect(400, 'key', agent, '/api/change', { changes: [{ key: bad, set: { sev: 2 } }] });
+  for (const [status, action] of [
+    [400, bad],
+    [400, 'x'.repeat(201)],
+    [200, 'x'.repeat(200)],
+  ]) {
+    const body = { changes: [{ create: { title: 'act' }, action }] };
+    await expect(status, 'action ' + JSON.stringify(action).slice(0, 20), agent, '/api/change', body);
+  }
+  await expect(400, 'title of two lines', agent, '/api/change', { changes: [{ create: { title: 'a\nb' } }] });
+  assert.ok(omer.id);
+  assert.deepEqual(wrong, []);
+});
 
 test('10 agents create a task at the same moment: 10 numbers', async (h) => {
   await h.write([release]);

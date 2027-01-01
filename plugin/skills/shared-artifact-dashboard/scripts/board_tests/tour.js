@@ -21,6 +21,7 @@ module.exports = (t, tools) => {
       'display',
       'mine',
       'project',
+      'hosting',
     ];
     // a narrow page has no choice between list and columns: that stop is passed over
     const stopsAt = (width) => STOPS.filter((s) => width > 960 || s !== 'view');
@@ -215,7 +216,7 @@ module.exports = (t, tools) => {
       await p.until(cards);
       const closed = !(await isOpen(p, 1500));
       ok(
-        opened && closed && seen.join() === 'card,lang',
+        opened && closed && seen.join() === 'card,lang,hosting',
         '210 after an update the tour shows only what is new, once ' + JSON.stringify({ opened, closed, seen }),
       );
     });

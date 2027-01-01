@@ -24,10 +24,16 @@ const LOGGED = [
 const TEXT = ['note', 'desc', 'answer'];
 const LISTED = ['type', 'status', 'owner', 'pkg', 'source'];
 const SETTABLE = new Set([...LOGGED, 'pkg', 'source', 'screen', 'device']);
-const AS_TEXT = [...TEXT, 'title', 'branch', 'screen', 'device'];
+const AS_TEXT = [...TEXT, 'title', 'branch', 'screen', 'device', 'release'];
 const PLAN_OPS = 50;
 
 class Refused extends Error {}
+
+// a key with letters that the project had before means the same task today
+function currentKey(key, project) {
+  const [, symbol, num] = /^([A-Z][A-Z0-9]{1,4})-(\d+)$/.exec(String(key || '')) || [];
+  return (project.aliases || []).includes(symbol) ? `${project.symbol}-${num}` : key;
+}
 
 function refuseIf(bad, message) {
   if (bad) {
@@ -119,7 +125,8 @@ const CHECKS = {
       v.every(
         (x) =>
           object(x) &&
-          /^[A-Za-z0-9_-]{32}$/.test(String(x.id)) &&
+          typeof x.id === 'string' &&
+          /^[A-Za-z0-9_-]{32}$/.test(x.id) &&
           Object.keys(x).every(
             (k) => ['id', 'name', 'type'].includes(k) && typeof x[k] === 'string' && x[k].length <= 300,
           ),
@@ -148,18 +155,20 @@ class Plan {
   }
 
   mine(d) {
-    return (d.project || this.project.id) === this.project.id;
+    // what names no project is of the main one, also while another project is worked on
+    return (d.project || this.project.main || this.project.id) === this.project.id;
   }
 
   key(d) {
     return `${this.project.symbol}-${d.num}`;
   }
 
-  find(key) {
+  find(asked) {
+    const key = currentKey(asked, this.project);
     const hit = Object.keys(this.items).filter(
       (i) => this.mine(this.items[i].data) && this.key(this.items[i].data) === key,
     );
-    refuseIf(hit.length !== 1, `${key}: ${hit.length ? 'used by several tasks' : 'no such task'}`);
+    refuseIf(hit.length !== 1, `${asked}: ${hit.length ? 'used by several tasks' : 'no such task'}`);
     return hit[0];
   }
 
@@ -179,8 +188,10 @@ class Plan {
     const nums = Object.values(this.items)
       .filter((d) => this.mine(d.data))
       .map((d) => d.data.num || 0);
-    const symbol = this.project.symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const logged = new RegExp(`^${symbol}-(\\d+)`);
+    // also the letters the project had before: the number of a deleted task is not given out again
+    const symbols = [this.project.symbol, ...(this.project.aliases || [])];
+    const letters = symbols.map((s) => String(s).replace(/[^A-Za-z0-9]/g, '')).join('|');
+    const logged = new RegExp(`^(?:${letters})-(\\d+)`);
     for (const d of Object.values(this.log)) {
       const m = logged.exec(String(d.data.key || ''));
       if (m) {
@@ -199,16 +210,20 @@ class Plan {
       !SETTABLE.has(k),
       `${where}: field '${k}' cannot be written (allowed: ${[...SETTABLE].sort().join(', ')})`,
     );
+    // first: nothing below turns a list or an object into text
+    refuseIf(AS_TEXT.includes(k) && typeof v !== 'string', `${where}: ${k} must be text`);
     if (LISTED.includes(k)) {
       const known = typeof v === 'string' && has(this.lists[k], v);
-      refuseIf(!known, `${where}: ${k}='${v}' is not one of ${Object.keys(this.lists[k]).join(', ')}`);
+      const what = typeof v === 'string' ? `${k}='${v}'` : k;
+      refuseIf(!known, `${where}: ${what} is not one of ${Object.keys(this.lists[k]).join(', ')}`);
     }
     if (has(CHECKS, k)) {
       const [bad, message] = CHECKS[k](v, this);
       refuseIf(bad, `${where}: ${message}`);
     }
-    refuseIf(k === 'title' && !String(v).trim(), `${where}: empty title`);
-    refuseIf(AS_TEXT.includes(k) && typeof v !== 'string', `${where}: ${k} must be text`);
+    refuseIf(k === 'title' && !v.trim(), `${where}: empty title`);
+    // marks of direction are ordinary in Hebrew and Arabic: only control characters. A tab in a title was always taken
+    refuseIf(k === 'title' && /(?!\t)\p{Cc}/u.test(v), `${where}: title has a line break or another control character`);
   }
 
   // the same wording the page writes in its own log entries
@@ -386,6 +401,10 @@ function checkChange(change) {
       .map((k) => `'${k}'`)
       .join(', ')}]`,
   );
+  refuseIf(has(change, 'key') && typeof change.key !== 'string', '"key" is text');
+  const { action } = change;
+  const short = typeof action === 'string' && action && Array.from(action).length <= 200;
+  refuseIf(has(change, 'action') && !short, '"action" is a text of 1 to 200 characters');
   for (const k of ['set', 'append', 'create']) {
     refuseIf(has(change, k) && !object(change[k]), `"${k}" is an object`);
   }

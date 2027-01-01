@@ -152,6 +152,39 @@ class Computer(Base):
             child.wait(20)
         child.stdout.close()
 
+    def test_run_refuses_a_folder_that_holds_another_board(self):
+        self.start("one")
+        self.start("two")
+        os.makedirs(self.path("bare", "store"))
+        kept = home.load("one")
+        for folder in ("bare", "two"):
+            with self.subTest(folder):
+                with socket.socket() as s:
+                    s.bind(("127.0.0.1", 0))
+                    port = s.getsockname()[1]
+                args = ["run", "--config", CONFIG, "--name", "one", "--data", self.path(folder), "--port", str(port)]
+                child = subprocess.Popen(
+                    [sys.executable, os.path.join(SKILL, "scripts", "home.py"), *args, "--program", workerd()],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    encoding="utf-8",
+                )
+                self.addCleanup(self.stop, child)
+                timer = threading.Timer(60, self.stop, [child])
+                timer.start()
+                self.addCleanup(timer.cancel)
+                said = ""
+                for line in child.stdout:
+                    said += line
+                    if "/join?code=" in line:
+                        break
+                timer.cancel()
+                self.assertNotIn("/join?code=", said)
+                self.assertIn('"one" has a board already', said)
+                self.assertEqual(home.load("one")["key"], kept["key"])
+                self.assertEqual(home.load("one")["data"], kept["data"])
+
     def test_run_import_check_copy_and_the_owner_link(self):
         said = self.start("one")
         state = home.load("one")
@@ -202,10 +235,37 @@ class Computer(Base):
         self.assertIn("5 of 5 documents are the same", out)
         self.assertEqual(people("two"), people("one"), "who was there is there again, with the same role")
         self.assertIn("5 of 5", self.ok("check", "--name", "two", "--from", src))
+        home.api(home.load("two"), "/api/write", "POST", {"ops": release})
+        out = self.ok("check", "--name", "two", "--from", src)
+        self.assertIn("1 documents are on the self-hosted board and not in the source", out)
 
         out = self.ok("owner-link", "--name", "one")
         self.assertIn("/join?code=", out)
         self.assertNotIn(state["key"], out)
+
+
+class Says(Base):
+    """home.py says what is wrong, before anything is sent or made"""
+
+    def test_a_copy_that_is_broken_is_named(self):
+        home.save("x", {"kind": "computer", "address": "http://127.0.0.1:9", "key": "brd_x"})
+        for text in ["{", '{"people": []}', '{"docs": 1}', '{"docs": [{"path": "items/a"}]}']:
+            with self.subTest(text):
+                os.makedirs(self.path("src"), exist_ok=True)
+                with open(self.path("src", "board.json"), "w", encoding="utf-8") as f:
+                    f.write(text)
+                with mock.patch.object(home, "api") as sent:
+                    _, stopped = self.cli("import", "--name", "x", "--from", self.path("src"))
+                self.assertIn("board.json: not a copy of a self-hosted board", stopped)
+                sent.assert_not_called()
+
+    def test_run_does_not_open_an_empty_board_under_a_name_that_has_one(self):
+        home.save("x", {"kind": "computer", "key": "brd_x", "data": "here", "owner": {}, "members": []})
+        with mock.patch.object(home, "program") as program:
+            _, stopped = self.cli("run", "--config", CONFIG, "--name", "x", "--data", self.path("new"))
+        self.assertIn('"x" has a board already, in here; there is none in', stopped or "")
+        program.assert_not_called()
+        self.assertFalse(os.path.exists(self.path("new")))
 
 
 class Fake:
@@ -343,6 +403,9 @@ class Cloudflare(Base):
         with open(self.path(".shared-board", "mailer", "team.gs"), encoding="utf-8") as f:
             self.assertIn(kept["secret"], f.read())
         self.assertNotIn(kept["secret"], said)
+        if os.name != "nt":  # Windows has no such bits: the folder is the person's own
+            mode = os.stat(self.path(".shared-board", "mailer", "team.gs")).st_mode & 0o777
+            self.assertEqual(mode, 0o600, "the script holds the secret")
         _, stopped = self.cli("mailer", "--name", "team", "--url", "https://example.com/x")
         self.assertIn("script.google.com", stopped)
         url = "https://script.google.com/macros/s/abc/exec"
@@ -361,7 +424,7 @@ class Cloudflare(Base):
         self.deploy("--accept-terms")
         fake.listed_version = "99999999-0000-0000-0000-000000000000"
         _, stopped = self.cli("claimed", "--name", "team")
-        self.assertIn("does not have the home yet", stopped)
+        self.assertIn("does not have the self-hosted board yet", stopped)
         self.assertTrue(home.load("team")["temporary"])
         fake.listed_version = fake.version
         self.assertIn("is yours", self.ok("claimed", "--name", "team"))
@@ -396,14 +459,14 @@ class Cloudflare(Base):
         fake.version, fake.listed_version = None, ""
         self.deploy("--accept-terms")
         _, stopped = self.cli("claimed", "--name", "team")
-        self.assertIn("does not have the home yet", stopped)
+        self.assertIn("does not have the self-hosted board yet", stopped)
         self.assertTrue(home.load("team")["temporary"])
 
     def test_a_claim_that_came_too_late(self):
         self.use(Fake(signed_in=False, listed=False))
         self.deploy("--accept-terms")
         _, stopped = self.cli("claimed", "--name", "team")
-        self.assertIn("does not have the home yet", stopped)
+        self.assertIn("does not have the self-hosted board yet", stopped)
         claim = home.load("team", "claim")
         home.save("team", {**claim, "at": claim["at"] - home.CLAIM_S - 1}, "claim")
         _, stopped = self.cli("claim", "--name", "team")

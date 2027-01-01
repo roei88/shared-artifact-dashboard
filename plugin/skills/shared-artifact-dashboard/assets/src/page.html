@@ -44,6 +44,7 @@
                 <div class="ltabs" role="tablist" aria-label="{{t:page.lists}}">
                   <button type="button" class="ltab" id="tt-items" role="tab" aria-selected="true">{{t:tab.items}} <span class="muted small" id="tt-items-n"></span></button>
                   <button type="button" class="ltab" id="tt-inbox" role="tab" aria-selected="false">{{t:tab.inbox}} <span class="muted small" id="tt-inbox-n"></span></button>
+                  <button type="button" class="ltab" id="tt-vers" role="tab" aria-selected="false">{{t:rel.all}}</button>
                   <button type="button" class="ltab" id="tt-log" role="tab" aria-selected="false">{{t:tab.log}} <span class="muted small" id="log-count"></span></button>
                   <button type="button" class="ltab" id="tt-tools" role="tab" aria-selected="false">{{t:tab.tools}}</button>
                   <button type="button" class="ltab" id="tt-diag" role="tab" aria-selected="false">{{t:tab.diag}}</button>
@@ -136,6 +137,8 @@
               <div class="filters inbox-seg" id="inbox-seg" role="group" aria-label="{{t:req.by_state}}"></div>
               <div class="list" id="inbox"></div>
             </section>
+            <!-- on a wide screen: every version of the project, and every project -->
+            <div id="lp-vers" class="tpanel" role="tabpanel" aria-labelledby="tt-vers"></div>
             <!-- the log of changes -->
             <div id="lp-log" class="tpanel" role="tabpanel" aria-labelledby="tt-log">
               <div class="filters" id="logwho" role="group" aria-label="{{t:log.by_person}}"></div>

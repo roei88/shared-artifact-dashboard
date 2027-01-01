@@ -15,37 +15,63 @@ function renderProjectButton() {
   button.title = T('project.pick_tip', { name: project.name, symbol: project.symbol });
   button.setAttribute('aria-label', T('project.pick_label', { name: project.name, symbol: project.symbol }));
 }
+/* two buttons open the menu: that of the top line, and on a narrow screen the row of the page of versions. Kept by id:
+   the page draws the row anew */
+var menuOpenerId = 'pp-btn';
 function closeProjectMenu() {
   var menu = $('pp-menu');
   if (menu) {
     menu.remove();
   }
-  var button = $('pp-btn');
+  var button = $(menuOpenerId);
   if (button) {
     button.setAttribute('aria-expanded', 'false');
   }
 }
 function placeProjectMenu() {
   var menu = $('pp-menu');
-  var button = $('pp-btn');
+  var button = $(menuOpenerId);
   if (!menu || !button) {
     return;
   }
   var rect = button.getBoundingClientRect();
   menu.style.top = Math.round(rect.bottom + 4) + 'px';
+  if (narrowScreen.matches) {
+    // as wide as the page, and scrolls inside
+    menu.style.insetInline = '8px';
+    menu.style.maxHeight = Math.round(Math.min(innerHeight * 0.7, innerHeight - rect.bottom - 12)) + 'px';
+    return;
+  }
+  menu.style.maxHeight = '';
   menu.style.insetInline =
     'auto ' + Math.max(8, Math.min(Math.round(distanceFromSide(rect, 1)), innerWidth - menu.offsetWidth - 8)) + 'px';
 }
-function toggleProjectMenu() {
-  if ($('pp-menu')) {
-    closeProjectMenu();
-    return;
-  }
-  closeReleaseMenu();
-  var menu = el('div', 'vb-menu pp-menu');
-  menu.id = 'pp-menu';
-  menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', T('project.all'));
+/* the row of the project on the page of versions of a narrow screen */
+function projectRow() {
+  var project = currentProject();
+  var row = el('button', 'pp-row');
+  row.type = 'button';
+  row.id = 'pp-row';
+  var image = document.createElement('img');
+  image.src = iconOf(project);
+  image.alt = '';
+  row.append(
+    image,
+    el('span', 'pp-name', project.name),
+    el('b', 'pp-sym', project.symbol),
+    el('span', 'pp-arrow', '▾'),
+  );
+  row.setAttribute('aria-haspopup', 'menu');
+  row.setAttribute('aria-expanded', $('pp-menu') && menuOpenerId === 'pp-row' ? 'true' : 'false');
+  row.setAttribute('aria-label', T('project.pick_label', { name: project.name, symbol: project.symbol }));
+  onClick(row, function (event) {
+    event.stopPropagation();
+    toggleProjectMenu(row);
+  });
+  return row;
+}
+/* an entry for each project, then new and edit: the menu of either button */
+function fillProjects(menu) {
   listProjects().forEach(function (project) {
     var entry = el('button', 'rel pp-it' + (project.id === currentProjectId ? ' on' : ''));
     entry.setAttribute('role', 'menuitemradio');
@@ -71,6 +97,10 @@ function toggleProjectMenu() {
     onClick(entry, function () {
       closeProjectMenu();
       switchProject(project.id);
+      var opener = $(menuOpenerId);
+      if (opener) {
+        opener.focus();
+      }
     });
     menu.appendChild(entry);
   });
@@ -88,9 +118,22 @@ function toggleProjectMenu() {
     openProjectForm(currentProject());
   });
   menu.appendChild(editButton);
+}
+function toggleProjectMenu(opener) {
+  if ($('pp-menu')) {
+    closeProjectMenu();
+    return;
+  }
+  closeReleaseMenu();
+  menuOpenerId = opener.id;
+  var menu = el('div', 'vb-menu pp-menu');
+  menu.id = 'pp-menu';
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', T('project.all'));
+  fillProjects(menu);
   document.body.appendChild(menu);
   placeProjectMenu();
-  $('pp-btn').setAttribute('aria-expanded', 'true');
+  opener.setAttribute('aria-expanded', 'true');
   var first = menu.querySelector('.rel.on') || menu.firstChild;
   if (first) {
     first.focus();
@@ -98,7 +141,7 @@ function toggleProjectMenu() {
 }
 document.addEventListener('click', function (event) {
   var menu = $('pp-menu');
-  if (menu && !menu.contains(event.target) && !(event.target.closest && event.target.closest('#pp-btn'))) {
+  if (menu && !menu.contains(event.target) && !(event.target.closest && event.target.closest('#pp-btn, #pp-row'))) {
     closeProjectMenu();
   }
 });
@@ -109,7 +152,7 @@ document.addEventListener('keydown', function (event) {
   }
   if (event.key === 'Escape') {
     closeProjectMenu();
-    var button = $('pp-btn');
+    var button = $(menuOpenerId);
     if (button) {
       button.focus();
     }
@@ -185,7 +228,7 @@ function addNameField(form, project) {
   addFormLabel(form, T('project.name_label')).appendChild(name);
   return name;
 }
-// the symbol stands at the start of every key, so it is chosen once
+// the symbol stands at the start of every key. That of the main project comes from the board's settings
 function addSymbolField(form, project) {
   var label = addFormLabel(form, T('project.symbol_label', { sym: CONFIG.project.symbol }));
   var symbol = document.createElement('input');
@@ -194,7 +237,7 @@ function addSymbolField(form, project) {
   symbol.maxLength = 5;
   symbol.dir = 'ltr';
   symbol.value = project ? project.symbol : '';
-  symbol.disabled = !!project;
+  symbol.disabled = !!project && project.id === MAIN_PROJECT.id;
   symbol.addEventListener('input', function () {
     var clean = symbol.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (clean !== symbol.value) {
@@ -202,8 +245,8 @@ function addSymbolField(form, project) {
     }
   });
   label.appendChild(symbol);
-  if (project) {
-    label.appendChild(el('span', 'muted small', T('project.symbol_fixed')));
+  if (symbol.disabled) {
+    label.appendChild(el('span', 'muted small', T('project.symbol_main')));
   }
   return symbol;
 }
@@ -259,31 +302,43 @@ function projectFormProblem(fields, project, name, symbol) {
   if (!name) {
     return { text: T('project.need_name'), field: fields.name };
   }
-  if (project) {
+  if (project && symbol === project.symbol) {
     return null;
   }
   if (!/^[A-Z][A-Z0-9]{1,4}$/.test(symbol)) {
     return { text: T('project.bad_symbol'), field: fields.symbol };
   }
+  // taken also when another project had these letters before: its old keys must go on meaning its tasks
   var isTaken = listProjects().some(function (other) {
-    return other.symbol === symbol || other.id === symbol.toLowerCase();
+    var had = (other.aliases || []).concat(other.symbol);
+    return !(project && other.id === project.id) && (had.indexOf(symbol) >= 0 || other.id === symbol.toLowerCase());
   });
   return isTaken ? { text: T('project.exists', { symbol: symbol }), field: fields.symbol } : null;
+}
+// all the letters the project had, also those someone else gave it while the form was open
+function lettersKept(stored, changes) {
+  return [].concat(stored.aliases || [], stored.symbol || [], changes.aliases || []).filter(function (had, at, all) {
+    return had !== changes.symbol && all.indexOf(had) === at;
+  });
 }
 // writes the project and gives back what was written; null when someone made it meanwhile
 async function writeProject(id, project, data) {
   var ref = db.collection('projects').doc(id);
-  var isThere = (await withTimeout(ref.get(), 15000)).exists;
+  var found = await withTimeout(ref.get(), 15000);
+  var isThere = found.exists;
   if (!project && isThere) {
     return null;
   }
   if (isThere) {
     var changes = { updatedAt: data.updatedAt };
-    ['name', 'icon'].forEach(function (key) {
-      if (data[key] !== (project[key] || '')) {
+    ['name', 'icon', 'symbol', 'aliases'].forEach(function (key) {
+      if (key in data && data[key] !== (project[key] || '')) {
         changes[key] = data[key];
       }
     });
+    if (changes.symbol) {
+      changes.aliases = lettersKept(found.data() || {}, changes);
+    }
     data = changes;
   }
   await retry(function () {
@@ -303,6 +358,17 @@ function openNewProject(id) {
   query = '';
   $('q').value = '';
 }
+// every task of the project gets another key: said, with how many, before it happens
+function confirmSymbol(project, symbol) {
+  var tasks = allItems.filter(function (item) {
+    return projectIdOf(item) === project.id;
+  }).length;
+  return confirmBox({
+    title: T('project.symbol_change_title', { old: project.symbol, new: symbol }),
+    text: T('project.symbol_change_text', { n: tasks, old: project.symbol }),
+    ok: T('common.save'),
+  });
+}
 async function saveProject(form, project, close) {
   var isNew = !project;
   form.message.textContent = '';
@@ -311,7 +377,7 @@ async function saveProject(form, project, close) {
     return;
   }
   var name = form.name.value.trim();
-  var symbol = project ? project.symbol : form.symbol.value.trim();
+  var symbol = form.symbol.disabled ? project.symbol : form.symbol.value.trim();
   var problem = projectFormProblem(form, project, name, symbol);
   if (problem) {
     form.message.textContent = problem.text;
@@ -319,6 +385,7 @@ async function saveProject(form, project, close) {
     return;
   }
   var id = project ? project.id : symbol.toLowerCase();
+  // the letters may be new, the project is the same one
   var data = {
     name: name,
     symbol: symbol,
@@ -327,6 +394,14 @@ async function saveProject(form, project, close) {
     updatedAt: nowIso(),
     by: myId || '',
   };
+  if (project && symbol !== project.symbol) {
+    if (!(await confirmSymbol(project, symbol))) {
+      return;
+    }
+    data.aliases = (project.aliases || []).concat(project.symbol).filter(function (had) {
+      return had !== symbol;
+    });
+  }
   var again = function (text) {
     form.submit.disabled = false;
     form.submit.textContent = isNew ? T('project.create') : T('common.save');
@@ -353,6 +428,10 @@ async function saveProject(form, project, close) {
   var action = isNew ? T('action.project_created') : T('action.project_updated');
   logEvent(action, 'projects', { id: id }, name + ' (' + symbol + ')');
   refresh();
+  if (isNew) {
+    // a task form that is open goes on in the new project, with the versions of that one
+    fillSelect($('f-rel'), releaseChoices(), releaseForNewTask());
+  }
   scheduleMirror();
   toast(isNew ? T('project.created', { name: name, symbol: symbol }) : T('project.updated'));
 }
@@ -394,7 +473,8 @@ function openProjectForm(project) {
   form.appendChild(row);
   function close() {
     back.remove();
-    var opener = $('pp-btn');
+    // the button that is shown at this width
+    var opener = $(narrowScreen.matches ? 'pp-row' : 'pp-btn');
     if (opener) {
       opener.focus();
     }

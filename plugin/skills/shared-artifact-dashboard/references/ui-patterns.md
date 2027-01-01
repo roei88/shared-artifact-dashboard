@@ -61,6 +61,7 @@ One rounded element: `[Version 1.2 v][status chip][target date][build][3/14 done
 - Archive: saves `status:'archived'` and `prevStatus`, switches to another version. Opening an archived version shows the same button highlighted as "restore", which puts `prevStatus` back. Without an "Archived" section in the menu an archived version is unreachable.
 - Trash: opens the manage panel and the existing delete confirmation (move tasks to "No version" or delete them too). Hover turns it red.
 - Exports and backups must include archived versions.
+- Below 1180px the capsule is not used. The page of versions is, from the top: the row of the project (opens the menu of projects), the list of versions, "No version", "+ New version", "Archived (n)". The chosen version is not a row: its card stands in its place, with the whole name as a heading, the progress, and Manage, Archive and Delete in words. Each version is on the page once; the name of the board is not.
 
 ## 6. Menus that survive the host
 
@@ -80,7 +81,8 @@ function renderReleasePanel(){var reopen=!!$('vb-menu');drawReleasePanel();
 
 - A button in the top line: `[icon] Project PRJ v`, same format as the dropdowns; the label word hides below 1440px.
 - Menu: each project with icon, name, symbol and task count; "+ New project"; "Edit project".
-- Form (modal dialog, Escape and backdrop close): name (used in the title), symbol (2-5 latin letters/digits, starts with a letter, forced to upper case, unique, locked after creation), optional image (resized to 96px), live preview of the generated icon.
+- Form (modal dialog, Escape and backdrop close): name (used in the title), symbol (2-5 latin letters/digits, starts with a letter, forced to upper case, unique; that of the main project comes from the config, another one can be changed after a confirmation, and the old letters stay in `aliases` so that keys written before still find their task), optional image (resized to 96px), live preview of the generated icon.
+- On a narrow screen the button of the top line is not shown: the row of the page of versions opens the same menu, as wide as the page, at most 70% of its height, a name on up to two lines.
 
 ## 7b. Expanded card: actions and closing
 
@@ -97,17 +99,17 @@ function renderReleasePanel(){var reopen=!!$('vb-menu');drawReleasePanel();
 
 ## 7d. Screenshots and files in a card
 
-Images in an expanded card or the floating window: previews 240px tall (200px under 600px wide), `width:auto; max-width:100%; object-fit:contain`, the file name without its extension under each, `loading=lazy`. Closed cards show only a count pill ("2 קבצים").
+Images in an expanded card or the floating window: previews 240px tall (200px under 600px wide), `width:auto; max-width:100%; object-fit:contain`, the file name without its extension under each, `loading=lazy`. Closed cards show only a count pill ("2 files").
 
 **Never a link that opens a new tab.** Inside claude.ai a `target=_blank` link (or `window.open`) to `/_blob/<id>` shows "this link cannot be opened here". Each image tile is a `<button>` that opens an in-page viewer; other files are buttons that download through the `downloads` capability (`fetch('/_blob/'+id)` then `downloads.save({filename, data: blob})`, toast on decline or failure).
 
-In-page image viewer (lightbox), per the W3C APG modal dialog pattern: `role=dialog`, `aria-modal`, `aria-label` = image name; everything else `inert`; focus on the close button when it opens and back on the tile when it closes (re-found by file id if the card re-rendered); Escape, the close button, or a click outside the image close it (only if the press also started outside, so a drag from the image does not); arrow keys and "→ הקודמת" / "הבאה ←" buttons move between the card's images and wrap; "1 מתוך 2" counter; a download button. The close button has its own row above the image so it never covers it; the image is limited to `100dvh - 176px`. The Escape listener is on `window` in the capture phase and stops propagation, so when the viewer was opened from the floating window, the first Escape closes only the viewer.
+In-page image viewer (lightbox), per the W3C APG modal dialog pattern: `role=dialog`, `aria-modal`, `aria-label` = image name; everything else `inert`; focus on the close button when it opens and back on the tile when it closes (re-found by file id if the card re-rendered); Escape, the close button, or a click outside the image close it (only if the press also started outside, so a drag from the image does not); arrow keys and "Previous" / "Next" buttons move between the card's images and wrap; "1 of 2" counter; a download button. The close button has its own row above the image so it never covers it; the image is limited to `100dvh - 176px`. The Escape listener is on `window` in the capture phase and stops propagation, so when the viewer was opened from the floating window, the first Escape closes only the viewer.
 
 ## 7e. Sync warning (connection to the database)
 
 Two levels, so nobody misses a real problem and nobody gets a false alarm:
 - **Quiet:** a gold ring on the logo and a status line after about 10 seconds of visible time without confirmed data. A short drop that reconnects within seconds shows nothing (no flashing). No popup.
-- **Loud:** after a full minute of *visible* time without confirmed data (tab hidden time does not count), a persistent banner fixed at the bottom center, `role="alert"` on a container that exists from page load, yellow with a dark text and a strong start border, dark-mode colors. Text: what is wrong in one line ("הלוח לא מתעדכן מהמאגר כבר יותר מדקה"), the time of the copy shown (viewer's local time), what to do (do not edit, refresh, send diagnostics if it returns). Buttons: "פרטים טכניים" (opens the diagnostics tab with the send button focused) and "הבנתי" (hides it until the problem ends and a new one starts). It hides itself on the first confirmed snapshot and a toast says the connection is back.
+- **Loud:** after a full minute of *visible* time without confirmed data (tab hidden time does not count), a persistent banner fixed at the bottom center, `role="alert"` on a container that exists from page load, yellow with a dark text and a strong start border, dark-mode colors. Text: what is wrong in one line ("The board has not been updated from the database for more than a minute"), the time of the copy shown (viewer's local time), what to do (do not edit, refresh, send diagnostics if it returns). Buttons: "Diagnostics" (opens the diagnostics tab with the send button focused) and "Got it" (hides it until the problem ends and a new one starts). It hides itself on the first confirmed snapshot and a toast says the connection is back.
 
 Not a modal: the board stays readable and usable while waiting (web.dev offline UX guidelines; SAP Fiori offline banner). Quiet time is not an error: once confirmed, the board is "fresh" until a subscription actually fails, so ten minutes with nobody editing never shows anything. Limit: a listener that silently stops without an error cannot be detected by the page.
 
@@ -126,19 +128,20 @@ Any action that hides data needs a visible way back, and any action that removes
 3. Check the narrowest desktop width still fits on one line; add a smaller variant for 961-1340px rather than letting the row wrap.
 4. Report before/after numbers per width.
 
-## 10. Two looks, each light and dark
+## 10. The looks, each light and dark
 
-`theme` in the config names the look of the board: `fields` (the default), `editor`, or `auto` (`fields` in light, `editor` in dark). In the settings each viewer can choose another one, and light or dark; both are kept in that browser.
+`theme` in the config names the look of the board: `sky` (the default), `fields`, `green`, `editor`, or `auto` (`fields` in light, `editor` in dark). In the settings each viewer can choose another one, and light or dark; both are kept in that browser.
 
 **The settings** (`62-settings.js`, `#lp-set` in `page.html`) are one page behind the gear button in the top line. What a person looks for first is at the top: language, light or dark, look. Then what belongs to this person and browser, and last what changes for everyone (the project). Each part says whom it affects. A new choice of this kind goes there, not into Diagnostics or a menu of its own.
 
-- `11-theme.js` puts two classes on the root: `dk` (dark) and `ed` (the look "editor"). Write a dark rule once, under `.dk`; never repeat it for the media query.
+- `11-theme.js` puts classes on the root: `dk` (dark), and `sk`, `gr` or `ed` for the looks "sky", "green" and "editor". Write a dark rule once, under `.dk`; never repeat it for the media query.
+- **Sky** (`87-sky.css`, the default). Everything in shades of sky blue, no white surface, drawn shapes behind; words and controls stand out: titles bold in the display face, controls with a 2px edge and a surface of their own, what is chosen filled. It shares its forms with "green" (`87-green.css`, `:root:is(.gr, .sk)`). A title on a card in the columns takes up to two lines.
 - **Fields** (`10-base.css`, `85-look.css`). Light: white ground and one flat colour field for each stage (`--c1` to `--c4`); in the list the card itself carries the colour. Dark: charcoal with a touch of green (`#121513`, panels `#1c211e`), green for what can be pressed; the stage is a line over its column, and a card has the colour of its severity at its side. No brown surfaces. Secular One for the few large words, Assistant for the rest.
 - **Editor** (`86-editor.css`), after the colours of Visual Studio Code. Wide screens: the areas are icons with names at the side, the search is in the middle of the title bar, the version is in the bar at the bottom. Words have the colours of code: a key, a type, a label. Stages are dots, like the marks of a changed file. A phone keeps the usual order of the page.
 - `--c1` to `--c4` are light colours: a dark look must set them too, or the list shows pale cards with pale words (test 70).
 - In both, a colour means a stage, a severity or something to press, never decoration.
 - A panel that opens from a button calls `placePanel()`: it opens upwards when the button is at the bottom.
-- Test a layout change in both looks: tests 5 and 15 cover "fields", 67 covers "editor".
+- Test a layout change in the looks: tests 5 and 15 run in "sky" (5 also in "fields"), 67 covers "editor", 72 and 71 take the looks in turn, 251 measures the contrast of "sky".
 
 ## 11. Direction and language
 

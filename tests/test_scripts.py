@@ -136,6 +136,15 @@ class Write(unittest.TestCase):
     def test_sharing_out_work_is_not_in_this_version(self):
         self.refused("unknown", {"claim": "PRJ-1", "owner": "dana"})
 
+    def test_a_second_project_and_the_letters_it_had(self):
+        projects = {"abc": {"data": {"name": "Second", "symbol": "NEW", "aliases": ["ABC"]}}}
+        planner = board_write.Planner(self.cfg, self.items, self.log, self.rel, NOW, projects=projects)
+        plan = planner.plan({"project": "ABC", "changes": [{"create": {"title": "there", "release": ""}}]})
+        self.assertEqual((plan["symbol"], plan["ops"][0]["data"]["project"]), ("NEW", "abc"))
+        self.assertEqual(plan["ops"][1]["data"]["key"], "NEW-1")
+        with self.assertRaises(board_write.RequestError):
+            planner.plan({"project": "NOPE", "changes": [{"create": {"title": "x"}}]})
+
     def test_blocked_by(self):
         up, log = self.plan({"key": "PRJ-1", "set": {"blockedBy": ["PRJ-2", "PRJ-3", "PRJ-2"]}})["ops"]
         self.assertEqual(up["data"]["blockedBy"], ["s2", "s3"])  # ids: a number can change
@@ -201,6 +210,10 @@ class Write(unittest.TestCase):
         bad = board_write.verify(plan, items, {}, "PRJ")[1]
         self.assertEqual(len(bad), 4)  # wrong value, a number used twice, two missing log entries
         self.assertIn("open board", " ".join(bad))
+        # a task that names no project is of the main one: its number counts too
+        old = copy.deepcopy(items)
+        old["s2"]["data"].pop("project", None)
+        self.assertIn("used by", " ".join(board_write.verify(plan, old, log, "PRJ")[1]))
         # an open board gave the new task another number: that is the new key, not a mismatch
         items["s1"]["data"]["sev"], made = (
             1,
@@ -477,6 +490,12 @@ class Build(unittest.TestCase):
                 self.assertNotEqual(page, base)
                 if "zz" in json.dumps(value).lower():
                     self.assertGreater(page.lower().count("zz"), base.lower().count("zz"))
+
+    def test_without_a_theme_the_look_is_sky_and_fields_still_works(self):
+        cfg = board_config.load_config(CONFIG)
+        self.assertEqual(cfg["theme"], "sky")
+        fields = {**cfg, "theme": "fields"}
+        self.assertIn('"theme":"fields"', build_board.build(fields, board_config.read_source(fields)))
 
     def test_a_ready_egg_brings_its_pictures_once(self):
         with tempfile.TemporaryDirectory() as d:

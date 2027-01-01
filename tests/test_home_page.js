@@ -134,6 +134,41 @@ test(
   { timeout: 70000 },
 );
 
+test('the page of people inside the board can be read in the dark and in the light', async (h) => {
+  await fill(h);
+  const p = await open(h, await ownerLink(h));
+  for (const scheme of ['dark', 'light']) {
+    await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+    if (scheme === 'dark') {
+      await p.click('#users-btn');
+    }
+    await p.until(
+      () => !!document.querySelector('#lp-users iframe')?.contentDocument?.querySelector('#out'),
+      [],
+      10000,
+    );
+    // what is behind the text of the frame: the page's own ground, or what the board paints on the frame
+    const seen = () =>
+      p.run(() => {
+        const frame = document.querySelector('#lp-users iframe');
+        const style = (e) => frame.contentWindow.getComputedStyle(e);
+        const own = style(frame.contentDocument.documentElement).backgroundColor;
+        const ground = /, 0\)$/.test(own) ? getComputedStyle(frame).backgroundColor : own;
+        const light = (c) => {
+          const [r, g, b] = c
+            .match(/[\d.]+/g)
+            .slice(0, 3)
+            .map((v) => (v / 255) ** 2.2);
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const [a, b] = [light(ground), light(style(frame.contentDocument.body).color)].sort((x, y) => y - x);
+        return { ground, ratio: (a + 0.05) / (b + 0.05) };
+      });
+    const r = await seen();
+    assert.ok(r.ratio >= 4.5, scheme + ' ' + JSON.stringify(r));
+  }
+});
+
 test('the diagnostics of a home are copied, not sent: nobody there would receive them', async (h) => {
   await fill(h);
   const p = await open(h, await ownerLink(h));
@@ -679,6 +714,18 @@ async function agentsPage(h) {
     }, tool);
   return { p, choose };
 }
+
+test('my agents: a line is copied also where the browser gives no clipboard', async (h) => {
+  const { p, choose } = await agentsPage(h);
+  await choose('codex');
+  await p.run(() => Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }));
+  await p.click('#agent-sign-in button');
+  assert.ok(
+    await p.until(() => document.querySelector('#agent-sign-in button').textContent === 'Copied', [], 5000),
+    await p.run(() => document.querySelector('#agent-sign-in button').textContent),
+  );
+  assert.deepEqual(p.errors, []);
+});
 
 test('my agents: the tools in their order, and signing in first, without a key', async (h) => {
   const { p, choose } = await agentsPage(h);

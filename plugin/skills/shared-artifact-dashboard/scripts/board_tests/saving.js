@@ -330,6 +330,188 @@ module.exports = (t, tools) => {
     const proj = await val(p, 'projects', 'xyz', 'name');
     ok(proj === 'Theirs', '30 a new project never replaces one that already exists in the database (' + proj + ')');
   });
+  t('237', { data: two }, async (p) => {
+    await p.until(cards);
+    await p.click('#pp-btn');
+    await p.click('#pp-menu .pp-it', 1);
+    await p.click('#pp-btn');
+    await p.click('#pp-menu .pp-edit');
+    await p.run(() => {
+      document.getElementById('pp-sym').value = 'NEW';
+    });
+    await p.click('#pp-form .primary');
+    await p.click('.cf-dlg button');
+    await sleep(500);
+    const r = [await val(p, 'projects', 'abc', 'symbol'), await val(p, 'projects', 'abc', 'aliases')];
+    ok(
+      r[0] === 'NEW' && r[1].join() === two.projects.abc.symbol,
+      '237 the symbol of a project changes, and the old one is kept ' + JSON.stringify(r),
+    );
+  });
+  t('239', { data: two }, async (p) => {
+    await p.until(cards);
+    await p.click('#pp-btn');
+    await p.click('#pp-menu .pp-it', 1);
+    await p.click('#pp-btn');
+    await p.click('#pp-menu .pp-edit');
+    // someone else changes the letters while the form is open
+    await put(p, 'projects', 'abc', { ...two.projects.abc, symbol: 'ZZZ', aliases: [two.projects.abc.symbol] });
+    await p.run(() => {
+      document.getElementById('pp-sym').value = 'NEW';
+    });
+    await p.click('#pp-form .primary');
+    await p.click('.cf-dlg button');
+    await sleep(500);
+    const had = await val(p, 'projects', 'abc', 'aliases');
+    ok(
+      had.includes('ZZZ') && had.includes(two.projects.abc.symbol),
+      '239 letters that someone else gave meanwhile are kept too ' + JSON.stringify(had),
+    );
+  });
+  t('241', { data: two }, async (p) => {
+    await p.until(cards);
+    await p.click('#tt-tools');
+    await p.click('#bk2-now');
+    await p.until(() => document.querySelectorAll('#bk2-list .bk-row').length === 1);
+    // the symbol changes after the backup
+    await put(p, 'projects', 'abc', { ...two.projects.abc, symbol: 'NEW', aliases: [two.projects.abc.symbol] });
+    await p.run(() => window.__m.emit('projects'));
+    await sleep(300);
+    await p.click('#bk2-list .bk-row button');
+    await p.until(() => document.querySelectorAll('#bk2-diff .bk-d').length === 1);
+    await p.click('#bk2-all');
+    await p.click('#bk2-diff .danger.solid');
+    await p.click('.cf-dlg .danger.solid');
+    await sleep(1500);
+    const r = [await val(p, 'projects', 'abc', 'symbol'), await val(p, 'projects', 'abc', 'aliases')];
+    ok(
+      r[0] === two.projects.abc.symbol && [].concat(r[1]).join() === 'NEW',
+      '241 a backup brings an earlier symbol back, and the later one still finds its tasks ' + JSON.stringify(r),
+    );
+  });
+  t('242', {}, async (p) => {
+    await p.until(cards);
+    await p.click('#btn-create');
+    await p.type('#f-title', 'half written');
+    await p.click('#pp-btn');
+    await p.click('#pp-menu .add');
+    await p.type('#pp-name', 'Two');
+    await p.type('#pp-sym', 'TWO');
+    await p.click('#pp-form .primary');
+    await sleep(500);
+    const r = await p.run(() => ({
+      title: document.getElementById('f-title').value,
+      releases: [...document.getElementById('f-rel').options].map((o) => o.value),
+    }));
+    ok(
+      r.title === 'half written' && r.releases.join() === 'none',
+      '242 a new project while the form is open: the text stays, the versions are those of the new project ' +
+        JSON.stringify(r),
+    );
+  });
+  const onlyV1 = { ...data, items: {}, releases: { v1: { name: 'v1', status: 'active', order: 1 } } };
+  t('243', { data: onlyV1 }, async (p) => {
+    const offered = async () => {
+      await p.click('#relpanel .vb-add');
+      return p.until(() => (document.getElementById('nr-name') || {}).value);
+    };
+    await p.until(() => !!document.querySelector('#relpanel .vb-add'));
+    const first = await offered();
+    await p.click('#nr-pop button:not(.primary)');
+    await put(p, 'releases', 'beta', { name: 'beta', status: 'planned', order: 2 });
+    await p.run(() => window.__m.emit('releases'));
+    await sleep(300);
+    const second = await offered();
+    ok(
+      first === 'v1.1' && second === 'beta 2',
+      '243 the name offered for a new version ' + JSON.stringify([first, second]),
+    );
+  });
+  const logged = (n, key, pid = 'main') => ({
+    project: pid,
+    at: '2026-01-' + String(n).padStart(2, '0') + 'T10:00:00.000Z',
+    who: 'Dana',
+    by: '',
+    col: 'items',
+    itemId: 'gone' + n,
+    key,
+    title: 'entry ' + n,
+    action: 'changed',
+    details: '',
+  });
+  // PRJ-99 and ABC-50 were deleted: only their old entries remember the numbers
+  const full = {
+    ...two,
+    log: Object.fromEntries(
+      [
+        logged(1, 'PRJ-99'),
+        logged(2, 'ABC-50', 'abc'),
+        ...[3, 4, 5, 6, 7, 8, 9, 10].map((n) => logged(n, 'PRJ-1')),
+      ].map((e, i) => ['l' + String(i + 1).padStart(2, '0'), e]),
+    ),
+  };
+  const used = () =>
+    ['items', 'releases', 'projects', 'log'].reduce((sum, col) => sum + Object.keys(window.__m.store[col]).length, 0);
+  const room = async (p, share, more) => {
+    const n = await p.run(used);
+    await p.run((o) => (window.BOARD_ROOM = o), { limit: Math.round(n / share), keep: 3, ...more });
+    await p.run(() => window.__m.emit('log'));
+    await sleep(500);
+  };
+  t('244', { data: full }, async (p) => {
+    await p.until(cards);
+    const seen = () =>
+      p.run(() => {
+        const line = document.getElementById('room');
+        return [line ? line.textContent : '', !!document.getElementById('room-del')];
+      });
+    await room(p, 0.5);
+    const below = [...(await seen()), await toastText(p)];
+    await room(p, 0.81);
+    const above = [...(await seen()), await toastText(p)];
+    ok(
+      !below[0] && !below[1] && !below[2].includes('getting full'),
+      '244 below 80% nothing is said ' + JSON.stringify(below),
+    );
+    ok(
+      /\d+.*\d+/.test(above[0]) && above[1] && !!above[2],
+      '244 from 80% a line, a button and a message ' + JSON.stringify(above),
+    );
+  });
+  t('245', { data: full }, async (p) => {
+    await p.until(cards);
+    // the home says "too fast" for a while: the deleting waits and goes on
+    await hook(p, 'log', (real, op) => {
+      window.refused = window.refused || 0;
+      if (op === 'delete' && window.refused < 3) {
+        window.refused++;
+        return Promise.reject(Object.assign(new Error('too fast'), { code: 'resource_exhausted' }));
+      }
+      return real();
+    });
+    await room(p, 0.9, { wait: 100 });
+    await p.click('#tt-log');
+    await p.click('#room-del');
+    await p.click('.cf-dlg .danger.solid');
+    await p.until(() => !document.querySelector('#room-del[disabled]') && window.refused === 3, [], 20000);
+    await sleep(1500);
+    const left = await p.run(() =>
+      Object.values(window.__m.store.log)
+        .map((x) => x.d.title)
+        .sort(),
+    );
+    ok(
+      left.join() === 'entry 1,entry 10,entry 2,entry 8,entry 9',
+      '245 the oldest entries go; the newest and the highest number of each project stay ' + JSON.stringify(left),
+    );
+    await p.click('#btn-create');
+    await p.type('#f-title', 'after the cleanup');
+    await p.click('#f-submit');
+    const num = await p.until(
+      () => Object.values(window.__m.store.items).filter((x) => x.d.title === 'after the cleanup')[0]?.d.num,
+    );
+    ok(num === 100, '245 a new task takes a number above that of a deleted one (' + num + ')');
+  });
   t('235', {}, async (p) => {
     await p.until(cards);
     await p.click('#pp-btn');

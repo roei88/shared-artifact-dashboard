@@ -5,7 +5,7 @@ function setTasksTab(tab) {
     return;
   }
   pane.dataset.tt = tab;
-  ['items', 'inbox', 'log', 'tools', 'diag', 'set', 'users'].forEach(function (name) {
+  ['items', 'inbox', 'vers', 'log', 'tools', 'diag', 'set', 'users'].forEach(function (name) {
     var button = $('tt-' + name);
     if (button) {
       button.setAttribute(name === 'set' ? 'aria-pressed' : 'aria-selected', name === tab ? 'true' : 'false');

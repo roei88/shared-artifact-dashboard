@@ -1,7 +1,7 @@
 // Board tests: how the board looks: looks, widths, cards and the menus.
 
 module.exports = (t, tools) => {
-  const { T, again, before, cards, data, drag, fakeSortable, ok, order, sleep, toastText, val, writes } = tools;
+  const { T, again, before, cards, data, drag, fakeSortable, ok, order, other, sleep, toastText, val, writes } = tools;
   t('1', {}, async (p) => {
     const n = await p.until(cards);
     const r = await p.run(() => ({
@@ -74,7 +74,7 @@ module.exports = (t, tools) => {
           ed: document.documentElement.classList.contains('ed'),
           top: mid(all('.ovr-top h1, #q, #btn-create, #tt-set, #view')),
           row: mid(all('#fbar .fdd, #flt-clear')),
-          tabs: tabs.length === 5 && new Set(tabs.map((t2) => t2.left)).size === 1,
+          tabs: tabs.length === 6 && new Set(tabs.map((t2) => t2.left)).size === 1,
           clear:
             tabs.every((t3) => t3.right <= cols.left + 1 || t3.left >= cols.right - 1) && cols.bottom <= bar.top + 1,
           bar: Math.round(innerHeight - bar.bottom),
@@ -185,9 +185,20 @@ module.exports = (t, tools) => {
       );
     });
   }
-  for (const width of [1280, 1440, 1600, 1920]) {
+  for (const [width, look] of [
+    [1280, ''],
+    [1440, ''],
+    [1600, ''],
+    [1920, ''],
+    [1280, 'fields'],
+  ]) {
     t('5', { width }, async (p) => {
       await p.until(cards);
+      if (look) {
+        await p.click('#tt-set');
+        await p.click(`#set-look [data-v="${look}"]`);
+        await p.click('#set-done');
+      }
       await p.select('#flt-type', 'bug'); // with a filter on, so "clear" takes room too
       const r = await p.run(() => {
         const see = (s) =>
@@ -206,6 +217,200 @@ module.exports = (t, tools) => {
       );
     });
   }
+  t('236', { width: 390 }, async (p) => {
+    await p.until(() => !!document.querySelector('#relpanel .vpage .rel'));
+    await p.click('#tab-side');
+    const listed = await p.run(() => document.querySelectorAll('#relpanel .pp-it').length);
+    await p.click('#pp-row');
+    const r = await p.run(() => ({
+      versions: document.querySelectorAll('#relpanel .vpage .rel:not(.add), #relpanel .vcard').length,
+      projects: document.querySelectorAll('#pp-menu .pp-it').length,
+    }));
+    ok(
+      !listed && r.versions >= 2 && r.projects >= 1,
+      '236 the page of versions of a narrow screen lists every version, and the projects are in the menu of its row ' +
+        JSON.stringify({ listed, ...r }),
+    );
+  });
+  t('240', { width: 390 }, async (p) => {
+    await p.until(() => document.querySelectorAll('#relpanel .vpage .rel').length > 1);
+    await p.click('#tab-side');
+    const label = () => (document.activeElement.querySelector('b') || document.activeElement).textContent;
+    await p.run(() => document.querySelectorAll('#relpanel .vpage .rel')[1].focus());
+    const was = await p.run(label);
+    await other(p, 's1', { title: 'changed elsewhere' });
+    await sleep(500);
+    const r = await p.run(() => ({
+      menus: document.querySelectorAll('.vpage[role="menu"], .vpage [role^="menuitem"]').length,
+    }));
+    const after = await p.run(label);
+    ok(
+      was === after && !r.menus,
+      '240 the page of versions keeps the focus when it is drawn again, and is a list, not a menu ' +
+        JSON.stringify({ was, after, ...r }),
+    );
+  });
+  t('238', { width: 1440 }, async (p) => {
+    await p.until(cards);
+    await p.click('#tt-vers');
+    const r = await p.run(() => {
+      const shown = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility()).length;
+      return {
+        versions: shown('#lp-vers .vpage .rel'),
+        projects: shown('#lp-vers .pp-it, #relpanel .pp-row'),
+        bar: shown('#relpanel .vpage'),
+        selected: document.querySelector('#tt-vers').getAttribute('aria-selected'),
+      };
+    });
+    ok(
+      r.versions >= 2 && !r.projects && !r.bar && r.selected === 'true',
+      '238 a wide screen has the versions in a tab of their own, and the projects in the top line only ' +
+        JSON.stringify(r),
+    );
+  });
+  // the page of versions of a narrow screen
+  const long = 'A release with a very long name that does not fit in one line of a phone';
+  const manyProjects = Object.fromEntries(
+    Array.from({ length: 11 }, (_, i) => [
+      'p' + i,
+      { name: 'Project number ' + i + ' with a name of sixty characters, to the letter', symbol: 'PR' + i },
+    ]),
+  );
+  const crowded = {
+    ...data,
+    projects: manyProjects,
+    releases: {
+      ...data.releases,
+      long: { name: long, status: 'planned', order: 3 },
+      old: { name: '0.1', status: 'archived', order: 0, prevStatus: 'released' },
+    },
+  };
+  const onPage = async (p) => {
+    await p.until(() => !!document.querySelector('#relpanel .vpage .rel'));
+    await p.click('#tab-side');
+  };
+  for (const width of [390, 320]) {
+    t('246', { width, data: crowded }, async (p) => {
+      await onPage(p);
+      const r = await p.run(() => {
+        const row = document.getElementById('pp-row');
+        const list = document.querySelector('#relpanel .vpage');
+        const names = [...list.querySelectorAll('.rel > b, .vcard .vb-name')].map((e) => e.textContent);
+        return {
+          above: !!row && row.getBoundingClientRect().bottom <= list.getBoundingClientRect().top,
+          twice: names.length - new Set(names).size,
+          picks: document.querySelectorAll('.vb-pick').length,
+          over: document.documentElement.scrollWidth > innerWidth,
+          title: document.querySelector('.side .brandblk h1').checkVisibility(),
+        };
+      });
+      ok(
+        r.above && !r.twice && !r.picks && !r.over && !r.title,
+        '246 at ' + width + ': the project row, then each version once ' + JSON.stringify(r),
+      );
+    });
+    t('247', { width, data: crowded }, async (p) => {
+      await onPage(p);
+      await p.click('#pp-row');
+      const m = await p.run(() => {
+        const menu = document.getElementById('pp-menu');
+        const box = menu.getBoundingClientRect();
+        const sym = document.querySelector('#pp-row .pp-sym');
+        return {
+          scrolls: menu.scrollHeight > menu.clientHeight && box.height <= innerHeight * 0.71,
+          wide: box.width > innerWidth - 32 && box.right <= innerWidth,
+          sym: sym.scrollWidth <= sym.clientWidth,
+        };
+      });
+      await p.click('#pp-menu .pp-it', 2);
+      await sleep(300);
+      const r = await p.run(() => ({
+        focus: document.activeElement.id,
+        shown: document.querySelector('#pp-row .pp-name').textContent,
+        open: !!document.getElementById('pp-menu'),
+      }));
+      ok(
+        m.scrolls && m.wide && m.sym && r.focus === 'pp-row' && r.shown.startsWith('Project number') && !r.open,
+        '247 at ' +
+          width +
+          ': the menu of projects scrolls inside, and gives the focus back ' +
+          JSON.stringify({ m, r }),
+      );
+    });
+    t('248', { width, data: crowded }, async (p) => {
+      await onPage(p);
+      const rowOf = (name) =>
+        p.run(
+          (n) => [...document.querySelectorAll('#relpanel .vpage .rel')].findIndex((e) => e.textContent.includes(n)),
+          name,
+        );
+      const cut = await p.run((n) => {
+        const b = [...document.querySelectorAll('#relpanel .vpage .rel > b')].find((e) => e.textContent === n);
+        return b.scrollWidth > b.clientWidth;
+      }, long);
+      await p.click('#relpanel .vpage .rel', await rowOf(long));
+      await sleep(300);
+      const r = await p.run(() => {
+        const h = document.querySelector('#relpanel .vcard .vb-name');
+        return {
+          head: h.tagName,
+          whole: h.scrollWidth <= h.clientWidth && h.textContent,
+          focus: document.activeElement.classList.contains('vcard'),
+          over: document.documentElement.scrollWidth > innerWidth,
+        };
+      });
+      ok(
+        cut && r.head === 'H3' && r.whole.includes(long) && r.focus && !r.over,
+        '248 at ' + width + ': a long name is cut in a row and whole in the card ' + JSON.stringify({ cut, ...r }),
+      );
+    });
+  }
+  t('249', { width: 390, data: crowded }, async (p) => {
+    await onPage(p);
+    await p.click('#relpanel .vcard .mgr-btn');
+    const managed = await p.until(() => !!document.querySelector('#relpanel details.mgr[open] #r-date'));
+    await p.click('#relpanel details.mgr .mgr-x');
+    await p.click('#relpanel .vcard .vb-arc');
+    await p.click('.cf-dlg .danger.solid');
+    await p.until(() =>
+      Object.values(window.__m.store.releases).some((x) => x.d.name === '1.0' && x.d.status === 'archived'),
+    );
+    await sleep(500);
+    const closed = await p.run(() => document.querySelector('#relpanel .vb-arch-toggle').getAttribute('aria-expanded'));
+    if (closed === 'false') {
+      await p.click('#relpanel .vb-arch-toggle');
+    }
+    await p.click('#relpanel .vpage .restore');
+    const back = await p.until(
+      () => Object.values(window.__m.store.releases).filter((x) => x.d.status === 'archived').length === 1,
+    );
+    await sleep(500);
+    await p.click('#relpanel .vcard .vb-del');
+    const asked = await p.until(() => !!document.querySelector('#relpanel details.mgr[open] .confirm:not([hidden])'));
+    await p.click('#relpanel details.mgr .mgr-x');
+    await p.click('#relpanel .vpage .rel.add');
+    const made = await p.until(() => !!document.getElementById('nr-name'));
+    ok(
+      managed && back && asked && made,
+      '249 manage, archive, bring back, delete and a new version from the page ' +
+        JSON.stringify({ managed, back, asked, made }),
+    );
+  });
+  t('250', { width: 390 }, async (p) => {
+    await onPage(p);
+    await p.run(() => (window.__m.failWrites = true));
+    await p.click('#relpanel .vcard .vb-arc');
+    await p.click('.cf-dlg .danger.solid');
+    const said = await p.until(
+      () => {
+        const toast = document.getElementById('toast');
+        return toast && toast.checkVisibility() && !toast.hidden && toast.textContent;
+      },
+      [],
+      10000,
+    );
+    ok(!!said, '250 a failed save is still announced on this page ' + JSON.stringify(said));
+  });
   t('6', { width: 390 }, async (p) => {
     await sleep(500);
     const r = await p.run(() => ({
@@ -338,8 +543,8 @@ module.exports = (t, tools) => {
   }
   // the looks differ mostly in colour: every one at the widths where the layout breaks, one in turn at each other width
   const looksAt = (i, key) => {
-    const all = ['fields', 'green', 'editor'];
-    return key ? all : [all[i % 3]];
+    const all = ['fields', 'green', 'editor', 'sky'];
+    return key ? all : [all[i % 4]];
   };
   // every other size, from half a screen to a very wide one: no control leaves the screen or is cut, and the tasks start high
   for (const [i, [width, height]] of [
@@ -656,7 +861,10 @@ module.exports = (t, tools) => {
             lost: Math.round(row3.width - t5.width),
             under: top.every((x) => x.bottom - 4 <= t5.top + 1),
             apart: top.every((x, i) => top.every((y, j) => i === j || x.right <= y.left + 1 || y.right <= x.left + 1)),
-            cut: c.querySelector('h3').scrollWidth > c.querySelector('h3').clientWidth,
+            // on one line, or on the two that "sky" gives a title in the columns
+            cut:
+              c.querySelector('h3').scrollWidth > c.querySelector('h3').clientWidth ||
+              c.querySelector('h3').scrollHeight > c.querySelector('h3').clientHeight,
           };
         });
         ok(
@@ -665,5 +873,129 @@ module.exports = (t, tools) => {
         );
       },
     );
+  }
+  // the look "sky": words on what is behind them, light and dark. 4.5:1, large words 3:1, the edges of controls 3:1
+  const contrasts = () => {
+    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rgba = (colour) => {
+      canvas.clearRect(0, 0, 1, 1);
+      canvas.fillStyle = colour;
+      canvas.fillRect(0, 0, 1, 1);
+      return canvas.getImageData(0, 0, 1, 1).data;
+    };
+    const over = (top, under) => [0, 1, 2].map((i) => (top[i] * top[3] + under[i] * (255 - top[3])) / 255);
+    const behind = (e) => {
+      const layers = [];
+      for (let n = e; n; n = n.parentElement) {
+        const c = rgba(getComputedStyle(n).backgroundColor);
+        if (c[3]) {
+          layers.unshift(c);
+        }
+        if (c[3] === 255) {
+          break;
+        }
+      }
+      // what reaches the page itself lies on the sky: its middle colour
+      const sky = rgba(getComputedStyle(document.documentElement).getPropertyValue('--app-bg'));
+      return layers.reduce((under, layer) => over(layer, under), [sky[0], sky[1], sky[2]]);
+    };
+    const light = (c) => {
+      const [r, g, b] = [0, 1, 2].map((i) => {
+        const v = c[i] / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (one, two) => {
+      const [hi, lo] = [light(one), light(two)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const bad = [];
+    const name = (e) => e.tagName + (e.id ? '#' + e.id : '') + '.' + [...e.classList].join('.');
+    for (const e of document.querySelectorAll('body *')) {
+      const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      const field = /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && !/checkbox|radio|file/.test(e.type);
+      if ((!own && !field) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+        continue;
+      }
+      const box = e.getBoundingClientRect();
+      if (box.width < 2 || box.height < 2 || e.closest('[disabled], [aria-disabled="true"], .sr, option')) {
+        continue;
+      }
+      const style = getComputedStyle(e);
+      const size = parseFloat(style.fontSize);
+      const large = size >= 24 || (size >= 18.6 && Number(style.fontWeight) >= 700);
+      const ground = behind(e);
+      const got = ratio(over(rgba(style.color), ground), ground);
+      if (got < (large ? 3 : 4.5)) {
+        bad.push(name(e) + ' ' + got.toFixed(2));
+      }
+    }
+    for (const e of document.querySelectorAll('.fdd, .verbar:not(.vcard .verbar), #pp-btn, #q, #tt-set, #view')) {
+      if (!e.checkVisibility()) {
+        continue;
+      }
+      const ground = behind(e.parentElement);
+      const got = ratio(over(rgba(getComputedStyle(e).borderTopColor), ground), ground);
+      if (got < 3) {
+        bad.push('edge ' + name(e) + ' ' + got.toFixed(2));
+      }
+    }
+    return [...new Set(bad)];
+  };
+  for (const dark of [false, true]) {
+    for (const width of [1440, 390]) {
+      t('251', { width, dark, data: full }, async (p) => {
+        await p.until(cards);
+        const bad = {};
+        const see = async (where) => {
+          await sleep(350);
+          const found = await p.run(contrasts);
+          if (found.length) {
+            bad[where] = found;
+          }
+        };
+        const press = (s) => p.run((s2) => document.querySelector(s2)?.click(), s);
+        await see('tasks');
+        await press('#view button:not([aria-pressed="true"])');
+        await see('the other view');
+        await press('#items .card.item summary');
+        await see('an open card');
+        for (const tab of ['inbox', 'vers', 'log', 'tools', 'diag', 'set']) {
+          await press('#tt-' + tab);
+          await see(tab);
+        }
+        await press('#set-done');
+        await press('#tt-items');
+        await press('#btn-create');
+        await see('a new task');
+        await press('#f-cancel');
+        if (width > 1180) {
+          await press('#relpanel .vb-pick');
+          await see('menu of versions');
+          await press('#relpanel .mgr-btn');
+          await see('managing');
+          await press('#pp-btn');
+        } else {
+          await press('#tab-side');
+          await see('page of versions');
+          await press('#relpanel .vcard .mgr-btn');
+          await see('managing');
+          await press('#pp-row');
+        }
+        await see('menu of projects');
+        await press('#pp-menu .add');
+        await see('form of a project');
+        ok(
+          !Object.keys(bad).length,
+          '251 sky, ' +
+            (dark ? 'dark' : 'light') +
+            ' at ' +
+            width +
+            ': words and edges are readable ' +
+            JSON.stringify(bad),
+        );
+      });
+    }
   }
 };

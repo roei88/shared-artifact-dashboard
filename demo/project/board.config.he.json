@@ -1,4 +1,6 @@
 {
+  "theme": "sky",
+  "mode": "light",
   "lang": "he",
   "project": { "id": "demo", "name": "עפיפון נייר (הדגמה)", "symbol": "KITE" },
   "board_url": "",

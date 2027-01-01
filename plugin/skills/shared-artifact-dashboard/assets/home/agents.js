@@ -1,6 +1,6 @@
 // The door for agents: MCP in both of its eras, the same reading over plain HTTP, and the instructions as text.
 // core.js gives what reads and changes; nothing here touches the documents by itself.
-/* global ABOUT, Refused */
+/* global ABOUT, Refused, currentKey */
 /* eslint no-unused-vars: ["error", { "args": "none", "varsIgnorePattern": "^(readTasks|guideText|mcp)$" }] */
 
 const MODERN = '2026-07-28';
@@ -47,12 +47,14 @@ function taskOf(data, symbol, keys, whole) {
 
 // args: {key?, status?, owner?, text?, limit?}; items: id -> {data}
 function readTasks(args, items, project) {
-  const mine = Object.entries(items).filter(([, d]) => (d.data.project || project.id) === project.id);
+  // a task that names no project is of the main one
+  const mine = Object.entries(items).filter(([, d]) => (d.data.project || project.main || project.id) === project.id);
   const keys = Object.fromEntries(
     mine.map(([i, d]) => [i, `${project.symbol}-${Number.isInteger(d.data.num) ? d.data.num : '?'}`]),
   );
   if (args.key) {
-    const hit = mine.filter(([i]) => keys[i] === args.key);
+    const asked = currentKey(args.key, project);
+    const hit = mine.filter(([i]) => keys[i] === asked);
     if (!hit.length) {
       throw new Refused(`${args.key}: no such task`);
     }
@@ -138,6 +140,7 @@ function toolsFor(lists) {
         'Look at the tasks of the board. Use it before you add a task, to find one that already exists, and before you work on one. With "key" you get one whole task, otherwise one line for each, 50 at most.',
       inputSchema: shape({
         key: text('for example PRJ-3'),
+        project: text('the letters of another project of the board; without it the main one'),
         status: oneOf(Object.keys(lists.status)),
         owner: oneOf(Object.keys(lists.owner)),
         text: text('words to look for in the title, the description and the note'),
@@ -153,6 +156,7 @@ function toolsFor(lists) {
       inputSchema: shape(
         {
           changes: { type: 'array', items: change, minItems: 1, maxItems: 25 },
+          project: text('the letters of another project, for new tasks; keys name theirs by themselves'),
           archive: { type: 'boolean', description: 'only when a person asked to move a task to the archive' },
           requestId: text('send the same one when you try again, so that nothing is made twice'),
         },
@@ -168,7 +172,9 @@ function guideText(address, lists, variable) {
 One:    ${curl} "${address}/api/tasks?key=${ABOUT.project.symbol}-1"
 Change: ${curl} -H "Content-Type: application/json" -X POST ${address}/api/change -d "@request.json"`;
   return `The task board of ${ABOUT.project.name}: ${address}
-Keys of tasks look like ${ABOUT.project.symbol}-1. Your key stays in the variable ${variable}, never in a file.
+Keys of tasks look like ${ABOUT.project.symbol}-1. A board can hold more projects, each with letters of its own: a key
+names its project; to list or create in another one add project=XYZ to the address, or "project": "XYZ" to the request.
+One request changes one project. Your key stays in the variable ${variable}, never in a file.
 
 In bash or zsh:
 ${lines(`curl -s -H "Authorization: Bearer $${variable}"`)}

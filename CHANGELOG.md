@@ -1,6 +1,45 @@
 # Changelog
 
-What is new in each version, with pictures: [0.1.5](docs/releases/0.1.5.md), [0.1.4](docs/releases/0.1.4.md), [0.1.3](docs/releases/0.1.3.md), [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+What is new in each version, with pictures: [0.1.6](docs/releases/0.1.6.md), [0.1.5](docs/releases/0.1.5.md), [0.1.4](docs/releases/0.1.4.md), [0.1.3](docs/releases/0.1.3.md), [0.1.2](docs/releases/0.1.2.md), [0.1.1](docs/releases/0.1.1.md), [0.1.0](docs/releases/0.1.0.md).
+
+## 0.1.6 - 2027-01-01
+
+A board gets these when it is built and published again, a self-hosted board when it is deployed again. A self-hosted board runs at its own web address, in your Cloudflare account or on your server, and opens in any browser without a Claude account.
+
+Changed:
+
+- Before it builds, the skill asks for approval to install the board as an Artifact, and names the other ways to host it, what each needs and what is worse with it. The tour has a new stop that says a self-hosted board exists.
+- What was called a home is now called a self-hosted board. The command and the files keep their names.
+- A new look, sky blue, light and dark, is the default. Green and the others can still be chosen. A board whose config names no look gets it when it is built again; to keep the earlier one write `"theme": "fields"`.
+- A board that is filling up says so: from 80% of the documents it takes, the log's tab shows the numbers and offers to delete the oldest log entries. Nothing is deleted by itself.
+- A new key of an agent ends after 90 days, unless its person chooses 30 days or no end date. Keys that exist do not change.
+- In a self-hosted board, the page that asks for an invite link says that signing in is kept in one browser.
+- The symbol of a project, other than the main one, can be changed. The board keeps the old letters: a key written before still finds its task in the search and for agents, and is not given to another task. No project can take the letters that another has or had, also not through a copy that is put back into a self-hosted board, and a backup that brings an earlier symbol back keeps the later one.
+- Agents read and change the tasks of every project of a self-hosted board, not only the main one.
+- On a narrow screen the page of versions starts with a row of the project, which opens the list of projects, then every version once. The chosen version is a card with its progress and Manage, Archive and Delete; "+ New release" and the archived versions are under the list. The name of the board is not shown there. A wide screen has the list of versions in a tab "Versions".
+- The script that writes to an Artifact board (`board_write.py`) works on every project, not only the main one: read `projects` and pass `--projects`.
+- The live demo opens in the look "sky", light, and the pictures of the README and of 0.1.6 are taken in it. The pictures of the earlier release pages are in the dark green look, each page from the code of its own version (0.1.0 had no green look, and one picture shows the editor look).
+
+Fixed:
+
+- Broken input to a self-hosted board gets an answer that says what is wrong, not a server error. An `action` over 200 characters, a title with a line break, and a `release` that is not text are refused, also by `board_write.py`.
+- `home.py import` of a broken copy names the file and sends nothing; `run` under a name that has a board already does not open an empty one in another folder; `check` says how many documents the board has beyond the source.
+- A new version after "v1" is offered the name "v1.1", after "beta" the name "beta 2"; until now the form offered no usable name.
+- The buttons that copy the lines of an agent work also where the browser gives no clipboard.
+- `board_write.py verify` finds two tasks with one number also when one of them names no project.
+- A new project that is made while the form of a new task is open: the form offers the versions of the new project, not of the one before.
+- In a self-hosted board, the page of people and agents inside the board was white with white text in the dark. It can be read now, and follows the light or dark of the board.
+- The script of the sender of email, which holds a secret, is written for its owner only.
+- `npm run lint` no longer reads the local folder of notes.
+- A copy with a document over 256 KiB is refused whole when it is put back into a self-hosted board, like any other write of that size.
+
+For developers:
+
+- A Copilot agent in the cloud gets the developer packages before it starts, so that it can run the lint and the tests of a self-hosted board.
+
+Known limits:
+
+- A board lives in one place. A self-hosted board opens in a browser, at its own address, and is not in the list of artifacts in Claude. An Artifact board opens in Claude only, for people with a Claude account. One board that opens both ways does not exist yet. Signing in is kept in one browser.
 
 ## 0.1.5 - 2026-12-31
 

@@ -8,7 +8,7 @@ Say what you did, what you expected and what happened, with the language of the 
 
 ## Setting up
 
-How the code is built, what you need, the first ten minutes and the coding standards: [docs/development.md](docs/development.md). The board and its scripts need no packages. Before the tests run `npm ci --ignore-scripts` once: the tests of a home need `workerd`, and `npm run lint` needs the other tools of `package.json` and Ruff.
+How the code is built, what you need, the first ten minutes and the coding standards: [docs/development.md](docs/development.md). The board and its scripts need no packages. Before the tests run `npm ci --ignore-scripts` once: the tests of a self-hosted board need `workerd`, and `npm run lint` needs the other tools of `package.json` and Ruff. A self-hosted board runs at its own web address, in your Cloudflare account or on your server, and opens in any browser without a Claude account.
 The tests on GitHub run on Python 3.9, the oldest that is supported (the python3 of the macOS Command Line Tools). Before a release, run them once on a recent Python as well.
 
 ## Before a pull request, run all of these
@@ -23,13 +23,13 @@ node tests/test_lang_on_page.js
 node tests/test_live_demo.js
 node tests/test_home.js
 node tests/test_home_page.js
-py plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.json board.html
-node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board.html
-py plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.he.json board-he.html
-node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board-he.html
+py plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.json build/en/board.html
+node plugin/skills/shared-artifact-dashboard/scripts/test_board.js build/en/board.html
+py plugin/skills/shared-artifact-dashboard/scripts/build_board.py plugin/skills/shared-artifact-dashboard/assets/board.config.example.he.json build/he/board.html
+node plugin/skills/shared-artifact-dashboard/scripts/test_board.js build/he/board.html
 ```
 
-While you work, run only the numbered tests you need: `node plugin/skills/shared-artifact-dashboard/scripts/test_board.js board.html --only 7,58`. The two boards can be tested at the same time; then give each `BOARD_PAGES=5`.
+While you work, run only the numbered tests you need: `node plugin/skills/shared-artifact-dashboard/scripts/test_board.js build/en/board.html --only 7,58`. The two boards can be tested at the same time; then give each `BOARD_PAGES=5`.
 
 For a change of Markdown files only, it is enough to run `py -m unittest tests/test_docs.py tests/test_demo.py tests/test_repo_clean.py tests/test_size.py`. A pull request can be merged into `main` only after the check "tests passed" is green.
 

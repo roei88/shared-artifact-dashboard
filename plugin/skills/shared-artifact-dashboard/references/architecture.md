@@ -4,7 +4,7 @@
 
 `build_board.py` fills the `{{placeholders}}` of the source in `assets/src/` (`page.html`, with `css/*.css` and `js/*.js` joined in the order of their names) from one config. The build drops whole-line comments and indentation, and a part the config does not use (`OPTIONAL` in `board_config.py`) is replaced by its `.off` file. The code is in `<script id="app">`: plain ES5 style, strict mode, no libraries. The page holds no data and never publishes itself.
 
-Config fields: `project` {id, name, symbol}, `members` [{key, name, user_id?, owner?}], `packages`, `sources`, `board_url`, `logo` (image data URL; without one the symbol is drawn), `byline` {icon, text}, `repo_url` (makes branch names links), `mirror_doc` (a Google Docs id for a readable copy), `release_template` ([type, title, description, owner]; `{v}` is the version), `eggs` (`{"preset": "dogs"}` unless something else is named, `{}` for none, or rules of your own: `easter-eggs.md`), `theme` (`fields`, `green`, `editor` or `auto`), `mode` (`auto`: as claude.ai is set; `device`: as the phone or computer is set; `light`; `dark`), `tour` (on unless `false`), `languages` (codes the viewers can choose from), `texts` (a folder with the board's own texts), `hints`, `default_owner`, `request_owner`, `storage_prefix`. **Never change `project.id` or `storage_prefix` of a live board:** the first is stored in every document, the second names each viewer's unsaved edits.
+Config fields: `project` {id, name, symbol}, `members` [{key, name, user_id?, owner?}], `packages`, `sources`, `board_url`, `logo` (image data URL; without one the symbol is drawn), `byline` {icon, text}, `repo_url` (makes branch names links), `mirror_doc` (a Google Docs id for a readable copy), `release_template` ([type, title, description, owner]; `{v}` is the version), `eggs` (`{"preset": "dogs"}` unless something else is named, `{}` for none, or rules of your own: `easter-eggs.md`), `theme` (`sky`, the default, `fields`, `green`, `editor` or `auto`), `mode` (`auto`: as claude.ai is set; `device`: as the phone or computer is set; `light`; `dark`), `tour` (on unless `false`), `languages` (codes the viewers can choose from), `texts` (a folder with the board's own texts), `hints`, `default_owner`, `request_owner`, `storage_prefix`. **Never change `project.id` or `storage_prefix` of a live board:** the first is stored in every document, the second names each viewer's unsaved edits.
 
 The build takes every text from `assets/lang/<lang>.json`; `lang` is a config field: `en` when it is missing, and the scripts say so. `assets/languages.json` is the one table of the languages: the name as its own speakers write it, and the direction (`dir`: `rtl` or `ltr`). Every page and every test takes the direction from there. The text file says how dates look (`format.date`, `format.time`). `board_write.py` takes its log wording from it too.
 
@@ -24,15 +24,15 @@ A language is in `assets/languages.json` only when every text of it is translate
 4. Create elements with `el(tag, class, text)`; it also sets `type="button"`.
 5. Run every test in `CONTRIBUTING.md` of the repository. `tests/test_size.py` prints the room left: 48 KiB for a source file, 512 KiB for a built page, with and without the optional parts, and 256 KiB more for the pictures of a ready egg. The limits are this project's own: an artifact page may be up to 16 MiB.
 
-The look "fields" asks Google Fonts for Assistant and Secular One; "editor" uses the fonts of the computer. When that is blocked it falls back to system fonts, which are a little wider; the tests run that way, so check a tight layout with the fonts loaded too.
+The looks "sky" and "green" ask Google Fonts for Assistant and Fredoka, "fields" for Assistant and Secular One; "editor" uses the fonts of the computer. When that is blocked it falls back to system fonts, which are a little wider; the tests run that way, so check a tight layout with the fonts loaded too.
 
 ## Collections
 
 - `items`: project, num, type, status, sev, owner, pkg, source, release, title, desc, note, answer, labels[], files[], due, branch, blockedBy[] (optional; ids of tasks in the same project), screen, device, reporters, archived, rank, by, createdBy, createdAt, updatedAt.
   Whether a task is blocked is never stored: `blockersOf()` works it out from the tasks it names. One that is closed, dropped, archived or deleted blocks nothing.
 - `releases`: project, name, status (planned, active, released, archived), prevStatus, order, targetDate, releasedAt, build, notes. The id is the name in the main project and `<project>~<name>` in others.
-- `log`: project, at, who, by, col, itemId, key, title, action, details.
-- `projects`: name, symbol, icon. A document without `project` belongs to the main project, which is defined in the page (`MAIN_PROJECT`).
+- `log`: project, at, who, by, col, itemId, key, title, action, details. `48-log-room.js`: from 80% of the documents a board takes (25,000; a self-hosted one 100,000) a person who may write can delete the oldest entries, at most 2,000 at a time, keeping the newest 5,000 and for each project the entry with its highest number.
+- `projects`: name, symbol, icon, and `aliases` (the symbols it had). A document without `project` belongs to the main project, which is defined in the page (`MAIN_PROJECT`).
 - `backups`, `backup_parts`, `board_state`: the board's own daily copies and the lease that lets only one open page make them.
 
 ## Loading

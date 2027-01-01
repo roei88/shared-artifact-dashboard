@@ -62,14 +62,9 @@ function itemsOf(rid) {
   });
 }
 function nextName(name) {
-  var parts = String(name || '1.0')
-    .split('.')
-    .map(Number);
-  if (parts.length < 2) {
-    parts.push(0);
-  }
-  parts[1] = (parts[1] || 0) + 1;
-  return parts[0] + '.' + parts[1];
+  var text = String(name || '1.0');
+  var parts = /^(.*?)(\d+)(?:\.(\d+))?/.exec(text);
+  return parts ? parts[1] + parts[2] + '.' + (Number(parts[3] || 0) + 1) : text + ' 2';
 }
 function byId(first, second) {
   return String(first.id).localeCompare(String(second.id));

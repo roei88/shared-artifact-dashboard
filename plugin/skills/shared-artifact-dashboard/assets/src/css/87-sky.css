@@ -1,0 +1,311 @@
+/* the look "sky", the default: everything in shades of sky blue, no white surface, and words and controls that stand out.
+   The forms are those of "green" (87-green.css); here only the colours, those of the drawn shapes, and what stands out */
+/* bold words are wider, and a font of another system wider still: where the tabs and the filters share a line, the
+   space between them is smaller */
+@media (min-width: 1180px) and (max-width: 1600px) {
+  :root.sk .thead .ltab {
+    padding-inline: 2px;
+    font-size: 0.8rem;
+  }
+  :root.sk .fbar .fdd *,
+  :root.sk .fbar .glbl,
+  :root.sk .fbar #flt-clear {
+    font-size: 0.76rem;
+  }
+  :root.sk .fbar {
+    gap: 3px !important;
+    padding-inline-start: 4px;
+  }
+  :root.sk .fbar .fdd {
+    padding-inline: 3px;
+    gap: 3px;
+  }
+}
+:root.sk {
+  color-scheme: light;
+  --brand: #0f4bb5;
+  --brand-deep: #0a357f;
+  --on-brand: #f2f9ff;
+  --tomato: #b8171f;
+  --on-tomato: #fff5f4;
+  --orange: #f58a1f;
+  --on-orange: #241000;
+  --yolk: #ffc21f;
+  --on-yolk: #241900;
+  --cloth: #223c5e;
+  --line: #6ea8d8;
+  --rule: #6ea8d8;
+  --chip: #cbe4f8;
+  --paper: #eef7ff;
+  --paper-warm: #dceefc;
+  --ink: #04142b;
+  --ink-soft: #223c5e;
+  --app-bg: #a3d1f1;
+  --sky: linear-gradient(180deg, #84bfea, #a3d1f1 40%, #b8def6 75%, #98cbee);
+  --panel: #c6e2f7;
+  --surface: #f1f9ff;
+  --edge: #1f66ad;
+  --key: #0a3f9e;
+  --alarm: #a8121b;
+  --shadow: rgb(8 45 95 / 0.22);
+  --c1: #8fc0ea;
+  --c2: #a1cdf0;
+  --c3: #b2d9f5;
+  --c4: #c4e4f9;
+  --s1: #2b45b8;
+  --s2: #0f6fd0;
+  --s3: #1790d8;
+  --s4: #0b5f97;
+  --geo: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22360%22%20height%3D%22360%22%20viewBox%3D%220%200%20360%20360%22%20fill%3D%22none%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2270%22%20r%3D%2230%22%20stroke%3D%22%231a55c2%22%20stroke-opacity%3D%22.26%22%2F%3E%3Crect%20x%3D%22214%22%20y%3D%2244%22%20width%3D%2250%22%20height%3D%2250%22%20rx%3D%2211%22%20transform%3D%22rotate%2818%20239%2069%29%22%20stroke%3D%22%231a55c2%22%20stroke-opacity%3D%22.26%22%2F%3E%3Cpath%20d%3D%22M120%20246%20L166%20322%20L74%20322%20Z%22%20stroke%3D%22%231a55c2%22%20stroke-opacity%3D%22.26%22%2F%3E%3Cpath%20d%3D%22M286%20286%20v28%20M272%20300%20h28%22%20stroke%3D%22%231a55c2%22%20stroke-opacity%3D%22.26%22%2F%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22200%22%20r%3D%224%22%20fill%3D%22%231a55c2%22%20fill-opacity%3D%22.26%22%20stroke%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2234%22%20cy%3D%22196%22%20r%3D%223%22%20fill%3D%22%231a55c2%22%20fill-opacity%3D%22.26%22%20stroke%3D%22none%22%2F%3E%3Cpath%20d%3D%22M184%20150%20q18%20-18%2036%200%20t36%200%22%20stroke%3D%22%231a55c2%22%20stroke-opacity%3D%22.26%22%2F%3E%3C%2Fsvg%3E');
+  &.dk {
+    color-scheme: dark;
+    --brand: #74c9fa;
+    --brand-deep: #a9e0ff;
+    --on-brand: #04203a;
+    --tomato: #ff8a7a;
+    --on-tomato: #2b0300;
+    --orange: #ffab5c;
+    --yolk: #ffcf4a;
+    --cloth: #c3def2;
+    --line: #4a8dc0;
+    --rule: #4a8dc0;
+    --chip: #245079;
+    --paper: #17395a;
+    --paper-warm: #1b4166;
+    --ink: #f1f9ff;
+    --ink-soft: #c3def2;
+    --app-bg: #0a2442;
+    --sky: linear-gradient(180deg, #06162a, #0a2442 45%, #0d3057);
+    --panel: #0b2644;
+    --surface: #1c476e;
+    --edge: #7ccdf9;
+    --key: #a9e0ff;
+    --alarm: #ff9d90;
+    --shadow: rgb(0 0 0 / 0.42);
+    --c1: #0f3052;
+    --c2: #103659;
+    --c3: #113c61;
+    --c4: #124268;
+    --s1: #8fa4ff;
+    --s2: #5cb4ff;
+    --s3: #4cd0f5;
+    --s4: #a9e0ff;
+    --geo: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22360%22%20height%3D%22360%22%20viewBox%3D%220%200%20360%20360%22%20fill%3D%22none%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2270%22%20r%3D%2230%22%20stroke%3D%22%236cc4f7%22%20stroke-opacity%3D%22.17%22%2F%3E%3Crect%20x%3D%22214%22%20y%3D%2244%22%20width%3D%2250%22%20height%3D%2250%22%20rx%3D%2211%22%20transform%3D%22rotate%2818%20239%2069%29%22%20stroke%3D%22%236cc4f7%22%20stroke-opacity%3D%22.17%22%2F%3E%3Cpath%20d%3D%22M120%20246%20L166%20322%20L74%20322%20Z%22%20stroke%3D%22%236cc4f7%22%20stroke-opacity%3D%22.17%22%2F%3E%3Cpath%20d%3D%22M286%20286%20v28%20M272%20300%20h28%22%20stroke%3D%22%236cc4f7%22%20stroke-opacity%3D%22.17%22%2F%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22200%22%20r%3D%224%22%20fill%3D%22%236cc4f7%22%20fill-opacity%3D%22.17%22%20stroke%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2234%22%20cy%3D%22196%22%20r%3D%223%22%20fill%3D%22%236cc4f7%22%20fill-opacity%3D%22.17%22%20stroke%3D%22none%22%2F%3E%3Cpath%20d%3D%22M184%20150%20q18%20-18%2036%200%20t36%200%22%20stroke%3D%22%236cc4f7%22%20stroke-opacity%3D%22.17%22%2F%3E%3C%2Fsvg%3E');
+  }
+  body {
+    background:
+      var(--geo) 0 0/360px 360px fixed,
+      var(--sky) fixed;
+    font-weight: 600;
+  }
+  .hero-strip {
+    background: var(--brand);
+  }
+  .pane.side,
+  .pane {
+    background: var(--panel) !important;
+  }
+  .tasks-head,
+  .tasks-head .thead,
+  .thead > *,
+  .ltabs,
+  .fbar {
+    background: transparent;
+  }
+  .tasks-head {
+    background: var(--panel);
+  }
+  .hero-txt h1 {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  /* the stages */
+  .col {
+    border: 1.5px solid var(--line);
+    border-top: 5px solid var(--s1);
+  }
+  .col:nth-child(2) {
+    border-top-color: var(--s2);
+  }
+  .col:nth-child(3) {
+    border-top-color: var(--s3);
+  }
+  .col:nth-child(4) {
+    border-top-color: var(--s4);
+  }
+  .col-h,
+  .col-h * {
+    color: var(--ink);
+    font-family: var(--display);
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .empty-col {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  /* cards */
+  .pane.tasks .card.item,
+  #items .card.item:nth-child(n) {
+    background: var(--paper);
+    border: 1.5px solid var(--line);
+    box-shadow: 0 2px 7px var(--shadow);
+  }
+  .pane.tasks .card.item h3 {
+    color: var(--ink);
+    font-family: var(--display);
+    font-size: 1.08rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  /* larger words must not cost content: in the columns a title takes up to two lines */
+  .pane.tasks #items.is-board .card.item h3.ttl {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
+  .pane.tasks .card.item .key {
+    color: var(--key);
+    font-size: 0.86rem;
+    font-weight: 700;
+  }
+  .pane.tasks .card.item .pill {
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .pane.tasks .card.item .pill:not(.sev1, .sev2, .sev3, .late, .blk, .st-fixed, .t-bug) {
+    background: var(--chip);
+    border: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .pane.tasks .card.item .pill.t-bug,
+  .pill.sev1,
+  .pill.late {
+    background: var(--tomato);
+    color: var(--on-tomato) !important; /* 20-board.css: the tag of a bug is red words */
+  }
+  .pill.sev2 {
+    background: var(--orange);
+    color: var(--on-orange);
+  }
+  .pill.sev3 {
+    background: var(--yolk);
+    color: var(--on-yolk);
+  }
+  .pane .pill.blk {
+    background: transparent;
+    border: 2px solid var(--alarm);
+    color: var(--alarm);
+  }
+  .pane .pill.st-fixed,
+  .pane.tasks .card.item .pill.st-fixed {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+  .pane.tasks .card.item summary,
+  .pane.tasks .card.item .fl-open {
+    color: var(--key);
+    font-weight: 700;
+    opacity: 1;
+  }
+  /* controls: a strong edge and a surface of their own; what is chosen is filled */
+  .ltabs .ltab {
+    color: var(--ink-soft);
+    font-weight: 700;
+  }
+  .ltabs .ltab .small {
+    color: inherit;
+  }
+  .ltabs .ltab[aria-selected='true'] {
+    border-bottom-color: var(--brand);
+    box-shadow: inset 0 -3px 0 var(--brand);
+    color: var(--key);
+  }
+  input,
+  select,
+  textarea,
+  .fdd > button,
+  #fbar button,
+  .top-act button,
+  #view button {
+    background-color: var(--surface);
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .fdd,
+  .verbar,
+  #pp-btn,
+  #q,
+  #tt-set,
+  #lang-btn,
+  #view,
+  #flt-open {
+    background-color: var(--surface);
+    border: 2px solid var(--edge) !important;
+    box-shadow: 0 1px 4px var(--shadow);
+    color: var(--ink);
+  }
+  .fdd *,
+  .verbar *,
+  .fbar .glbl {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .verbar .vb-ico:hover,
+  .verbar .vb-ico[aria-expanded='true'] {
+    background: var(--brand-deep);
+    color: var(--paper);
+  }
+  .verbar .vb-pct {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+  .verbar .vb-st {
+    background: var(--yolk);
+    color: var(--on-yolk);
+  }
+  /* the page of versions of a narrow screen */
+  /* the empty part of the bar is seen on the card, light and dark, and does not look filled */
+  .vcard .vb-bar {
+    background: color-mix(in srgb, var(--line) 45%, transparent) !important;
+  }
+  .vpage .rel,
+  .vcard .verbar button,
+  .pp-menu .rel {
+    border: 2px solid var(--edge);
+    background: var(--surface);
+  }
+  .vpage .rel.add {
+    border-style: dashed;
+  }
+  .opt:is([aria-pressed='true'], [aria-selected='true'], [aria-current], .on, .active),
+  #view button:is([aria-pressed='true'], [aria-selected='true'], .on) {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+  #q::placeholder {
+    color: var(--ink-soft);
+    opacity: 1;
+  }
+  #btn-create {
+    background: var(--brand) !important;
+    border: 2px solid var(--brand-deep) !important;
+    box-shadow: 0 3px 9px var(--shadow);
+    color: var(--on-brand) !important;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .btn:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  a:focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
+  }
+}

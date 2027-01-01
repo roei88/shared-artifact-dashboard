@@ -1,4 +1,4 @@
-"""Set up the home of a board and move a board into it.        (python3 on Mac/Linux)
+"""Set up a self-hosted board and move a board into it.        (python3 on Mac/Linux)
 
     py home.py run --config c.json --name n --data <folder> [--port 8811] [--program <workerd>]     this computer only
     py home.py deploy --config c.json --name n [--domain board.example.com] [--accept-terms]        Cloudflare
@@ -91,7 +91,7 @@ def load(name, ext="json", must=True):
     path = state_file(name, ext)
     if not os.path.exists(path):
         if must:
-            raise Stop(f'there is no home "{name}" on this computer')
+            raise Stop(f'there is no self-hosted board "{name}" on this computer')
         return None
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -152,9 +152,9 @@ def api(state, path, method="GET", body=None, raw=None, ctype=None, key=None):
                 why = json.loads(e.read())["message"]
             except (ValueError, KeyError):
                 why = str(e.code)
-            raise Stop(f"the home refused: {why}") from None
+            raise Stop(f"the board's server refused: {why}") from None
         except OSError as e:
-            raise Stop(f"the home at {state['address']} does not answer: {e}") from None
+            raise Stop(f"the board's server at {state['address']} does not answer: {e}") from None
     return content if path.startswith("/_blob/") else json.loads(content)
 
 
@@ -167,7 +167,7 @@ def of_kind(name, kind, cfg):
     """the state of this name, or a new one. One name is one kind of home: its key and address are not another's"""
     state = load(name, must=False) or {"kind": kind, **people_of(cfg)}
     if state["kind"] != kind:
-        raise Stop(f'"{name}" is the name of another kind of home on this computer; choose another --name')
+        raise Stop(f'"{name}" is the name of another kind of self-hosted board on this computer; choose another --name')
     return state
 
 
@@ -203,13 +203,15 @@ def mailer(a):
             raise Stop("--url is the address of the web app: https://script.google.com/.../exec")
         kept["url"] = a.url
         save(a.name, kept, "mailer")
-        say("Saved. Deploy or run the home again, then invite people by their email.")
+        say("Saved. Deploy or run the self-hosted board again, then invite people by their email.")
         return
     save(a.name, kept, "mailer")
     with open(os.path.join(build_home.HOME, "mailer.gs"), encoding="utf-8") as f:
         script = f.read().replace("{SECRET}", kept["secret"])
     path = state_dir("mailer", a.name + ".gs")
-    with open(path, "w", encoding="utf-8") as f:
+    # the script holds the secret: for this user only, also when the file of an older version is written over
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        os.chmod(path, 0o600)
         f.write(script)
     say(f"Paste {path} into a new project at script.google.com, deploy it as a web app")
     say(f"(execute as: Me; access: Anyone), then: home.py mailer --name {a.name} --url <its address>")
@@ -299,14 +301,22 @@ def answers(port):
 
 def run(a):
     cfg = load_config(a.config)
+    state = of_kind(a.name, "computer", cfg)
+    store = os.path.join(os.path.abspath(a.data), "store")
+    had = state.get("data")
+    refused = Stop(
+        f'"{a.name}" has a board already{f", in {had}" if had else ""}; there is none in {a.data}. '
+        "Give the right --data, or another --name for a new board"
+    )
+    if state.get("key") and not (os.path.isdir(store) and os.listdir(store)):
+        raise refused
     exe = program(a.program, a.yes)
     if answers(a.port):
-        raise Stop(f"port {a.port} is in use; is the home running already?")
+        raise Stop(f"port {a.port} is in use; is the board's server running already?")
     out = os.path.join(os.path.abspath(a.data), "build")
     build_home.build_home(cfg, out)
-    store = os.path.join(os.path.abspath(a.data), "store")
     os.makedirs(store, exist_ok=True)
-    state = of_kind(a.name, "computer", cfg)
+    state["data"] = os.path.abspath(a.data)
     state["address"] = f"http://127.0.0.1:{a.port}"
     # a new code each start: it is what gives the owner a key when the one kept here is lost
     state["code"], hashed = new_code()
@@ -322,12 +332,15 @@ def run(a):
                 break
             time.sleep(0.05)
         if child.poll() is not None or not answers(a.port):
-            raise Stop("the home did not start")
+            raise Stop("the board's server did not start")
         try:
             api(state, "/api/home")
             del state["code"]
             save(a.name, state)
         except Stop:
+            # a folder that was moved opens with the kept key; another folder that does not know it holds another board
+            if state.get("key") and had and had != os.path.abspath(a.data):
+                raise refused from None
             state.pop("key", None)
             set_up(a.name, state)
         say(f"The board runs at {state['address']} (this computer only). Stop with Ctrl+C.")
@@ -394,8 +407,8 @@ def deploy(a):
         except Stop:
             there = False
         if there:
-            raise Stop(f"the home still answers; if you claimed it, run: home.py claimed --name {a.name}")
-        say("The temporary home was not claimed in time and is gone. Nothing was in it; starting over.")
+            raise Stop(f"the board's server still answers; if you claimed it, run: home.py claimed --name {a.name}")
+        say("The temporary self-hosted board was not claimed in time and is gone. Nothing was in it; starting over.")
         give_up(a.name)
         state = None
     if state:
@@ -415,21 +428,23 @@ def deploy(a):
     if signed_out and not a.accept_terms:
         raise Stop(
             f"You are not signed in to Cloudflare. Going on means you accept Cloudflare's terms and privacy policy: "
-            f"{TERMS}. To go on with a temporary home, run this again with --accept-terms; "
+            f"{TERMS}. To go on with a temporary self-hosted board, run this again with --accept-terms; "
             "to sign in: npx wrangler login"
         )
     if state and signed_out and not state.get("temporary"):
-        raise Stop(f"the home {a.name} is kept in your account; sign in first: npx wrangler login")
+        raise Stop(f"the self-hosted board {a.name} is kept in your account; sign in first: npx wrangler login")
     if state and state.get("temporary") and not signed_out:
         # a deploy now would go to another account and make a second home, with no owner
-        raise Stop(f"{a.name} is a temporary home; claim it, then run: home.py claimed --name {a.name}")
+        raise Stop(f"{a.name} is a temporary self-hosted board; claim it, then run: home.py claimed --name {a.name}")
     state = state or {"kind": "cloudflare", "temporary": signed_out, **people_of(cfg)}
     code, hashed = new_code()
     args = ["deploy", "--var", f"SETUP:{hashed}"] + (["--temporary"] if signed_out else [])
     status, text = with_sender(a.name, out, lambda more: npx([*args, *more], out))
     if status:
         if signed_out and re.search(r"temporary.*(limit|too many|rate)|too many.*temporary", text, re.I | re.S):
-            raise Stop("Cloudflare gives no more temporary homes for now. Sign in instead: npx wrangler login")
+            raise Stop(
+                "Cloudflare gives no more temporary self-hosted boards for now. Sign in instead: npx wrangler login"
+            )
         raise Stop("wrangler did not deploy:\n" + hidden(text))
     version = re.search(r"Version ID: ([0-9a-f-]{36})", text)
     if version:
@@ -437,7 +452,7 @@ def deploy(a):
     if signed_out:
         link = CLAIM_URL.search(text)
         if not link:
-            raise Stop("wrangler gave no link to claim the home, so nobody could keep it; sign in instead")
+            raise Stop("wrangler gave no link to claim the board, so nobody could keep it; sign in instead")
         old = load(a.name, "claim", must=False)
         fresh = not old or old["url"] != link[0]
         save(a.name, {"url": link[0], "at": time.time() if fresh else old["at"]}, "claim")
@@ -473,7 +488,7 @@ def claim(a):
 def claimed(a):
     state = load(a.name)
     if not state.get("temporary"):
-        return say("This home is permanent already.")
+        return say("This self-hosted board is permanent already.")
     out = state_dir("build", a.name, "x")[:-2]
     if npx(["login"], out, show=True)[0]:
         raise Stop("signing in did not finish")
@@ -496,11 +511,13 @@ def claimed(a):
         state["temporary"] = False
         save(a.name, state)
         forget(a.name, "claim")
-        return say("The home is yours. Now the tasks can be copied in: home.py import")
+        return say("The self-hosted board is yours. Now the tasks can be copied in: home.py import")
     if claim_left(a.name) <= 0:
         give_up(a.name)
         raise Stop("it was not claimed in time, and nothing was in it; run deploy again")
-    raise Stop("this account does not have the home yet; finish the claim page, or sign in to that account")
+    raise Stop(
+        "this account does not have the self-hosted board yet; finish the claim page, or sign in to that account"
+    )
 
 
 # ---- a container ----
@@ -509,7 +526,7 @@ def claimed(a):
 def dockerfile():
     sums = {k: base64.b64decode(v).hex() for k, v in WORKERD_SUMS.items() if k.startswith("linux")}
     url = f"https://registry.npmjs.org/@cloudflare/workerd-$s/-/workerd-$s-{WORKERD_VERSION}.tgz"
-    return f"""# The home of a board in a container. SETUP and PUBLIC_URL come from the environment.
+    return f"""# A self-hosted board in a container. SETUP and PUBLIC_URL come from the environment.
 FROM debian:trixie-slim AS get
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl
 ARG TARGETARCH=amd64
@@ -643,7 +660,7 @@ def owner_link(a):
     state.pop("key")
     if state["kind"] == "computer":
         save(a.name, state)
-        raise Stop("the key kept here no longer works: stop the home and start it again with home.py run")
+        raise Stop("the key kept here no longer works: stop the board's server and start it again with home.py run")
     state["code"], hashed = new_code()
     save(a.name, state)
     if state["kind"] == "cloudflare":
@@ -655,18 +672,29 @@ def owner_link(a):
         set_up(a.name, state, tries=10)
         say(f"Your link, it works once: {owner_link_of(state)}")
     else:
-        say(f"Set SETUP={hashed} where the home runs, restart it, and run owner-link again.")
+        say(f"Set SETUP={hashed} where the board's server runs, restart it, and run owner-link again.")
 
 
 # ---- moving in, and a copy ----
 
 
+def read_copy(folder):
+    """board.json of a copy of a home"""
+    board = os.path.join(folder, "board.json")
+    try:
+        with open(board, encoding="utf-8") as f:
+            copy = json.load(f)
+        if not all(isinstance(d["path"], str) and isinstance(d["data"], dict) for d in copy["docs"]):
+            raise TypeError
+        return copy
+    except (ValueError, KeyError, TypeError):
+        raise Stop(f"{board}: not a copy of a self-hosted board") from None
+
+
 def read_source(folder, files):
     """-> (documents, {file id: path of the file}), from dumps of a board or from a copy of a home"""
-    board = os.path.join(folder, "board.json")
-    if os.path.exists(board):
-        with open(board, encoding="utf-8") as f:
-            docs = json.load(f)["docs"]
+    if os.path.exists(os.path.join(folder, "board.json")):
+        docs = read_copy(folder)["docs"]
         files = files or os.path.join(folder, "files")
     else:
         docs = []
@@ -709,14 +737,16 @@ def moving_docs(docs):
 def import_(a):
     state = load(a.name)
     if state.get("temporary"):
-        raise Stop("this home is temporary and can be gone within the hour: claim it first")
+        raise Stop("this self-hosted board is temporary and can be gone within the hour: claim it first")
     docs, files = read_source(a.source, a.files)
     docs = moving_docs(docs)
     there = api(state, "/api/copy")
     # what the page stores by itself, a daily backup, is nobody's work
     if [d for d in moving_docs(there["docs"]) if d["path"] != "board_state/backup"]:
         if not a.replace:
-            raise Stop("the home has data; with --replace a copy of it is saved first, and then they are replaced")
+            raise Stop(
+                "the self-hosted board has data; with --replace a copy of it is saved first, and then they are replaced"
+            )
         kept = state_dir("backups", f"{a.name}-{time.strftime('%Y%m%d-%H%M%S')}", "x")[:-2]
         write_copy(state, kept)
         say(f"A copy of what was there is in {kept}")
@@ -732,7 +762,7 @@ def import_(a):
             with open(path, "rb") as f:
                 ftype = ftype or mimetypes.guess_type(path)[0] or "application/octet-stream"
                 api(state, f"/api/files/{fid}", "PUT", raw=f.read(), ctype=ftype)
-    say(f"{len(docs)} documents and {len(attached(docs)) - len(left)} files are in the home.")
+    say(f"{len(docs)} documents and {len(attached(docs)) - len(left)} files are on the self-hosted board.")
     if left:
         say("Left out: " + ", ".join(left))
     add_people(state, people_in_copy(a.source))
@@ -741,11 +771,9 @@ def import_(a):
 
 def people_in_copy(folder):
     """who a copy of a home says was there; None for dumps of a board and for a copy made before 0.1.5"""
-    board = os.path.join(folder, "board.json")
-    if not os.path.exists(board):
+    if not os.path.exists(os.path.join(folder, "board.json")):
         return None
-    with open(board, encoding="utf-8") as f:
-        return json.load(f).get("people")
+    return read_copy(folder).get("people")
 
 
 def add_person(state, body, email):
@@ -755,7 +783,7 @@ def add_person(state, body, email):
         except Stop as e:
             if "no sender of email" not in str(e):
                 raise
-            say(f"{body['name']} signs in by email, and this home has no sender of email: a link instead")
+            say(f"{body['name']} signs in by email, and this self-hosted board has no sender of email: a link instead")
     return api(state, "/api/users", "POST", body)
 
 
@@ -786,9 +814,12 @@ def check(a):
     new = {d["path"]: d["data"] for d in there["docs"]}
     bad = [d["path"] for d in docs if new.get(d["path"]) != d["data"]]
     say(f"{len(docs) - len(bad)} of {len(docs)} documents are the same")
+    extra = {d["path"] for d in moving_docs(there["docs"])} - {d["path"] for d in docs}
+    if extra:
+        say(f"{len(extra)} documents are on the self-hosted board and not in the source")
     missing = set(attached(docs)) - {f["id"] for f in there["files"]}
     if missing:
-        say(f"{len(missing)} attached files are not in the home")
+        say(f"{len(missing)} attached files are not on the self-hosted board")
     if bad:
         raise Stop("DIFFERENT OR MISSING: " + ", ".join(bad[:20]))
 
@@ -798,7 +829,7 @@ def write_copy(state, out):
     os.makedirs(os.path.join(out, "files"), exist_ok=True)
     for f in got["files"]:
         if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", f["id"]):
-            raise Stop("the home named a file in a way that is not a name")
+            raise Stop("the board's server named a file in a way that is not a name")
         with open(os.path.join(out, "files", f["id"]), "wb") as dst:
             dst.write(api(state, "/_blob/" + f["id"]))
     board = {

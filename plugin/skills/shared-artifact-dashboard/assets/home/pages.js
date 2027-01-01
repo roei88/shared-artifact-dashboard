@@ -8,14 +8,14 @@ const escapeHtml = (s) =>
 
 const T = (key, values = {}) => (TEXTS[key] || key).replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
 
-const STYLE = `:root{color-scheme:light dark;--line:#8886;--accent:#1c5b37}
+const STYLE = `:root{color-scheme:light dark;--line:#8886;--accent:#1c5b37;background:Canvas;color:CanvasText}
 body{font:17px/1.6 system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:6vh 20px}
 h1{font-size:1.35rem}h2{font-size:1.1rem;margin-block-start:2rem}h3{font-size:1rem;margin-block-start:1.5rem}
 button,input,select{font:inherit;padding:.4rem .8rem;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
 button{cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:#fff}
 form,.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 ul{list-style:none;padding:0}li{padding:.6rem 0;border-block-end:1px solid var(--line)}
-li .name{flex:1 1 10rem}.left{opacity:.55}.note{opacity:.75}
+li .name{flex:1 1 10rem}.left{opacity:.55}.note{opacity:.75}.soon{font-weight:700}.ended{font-weight:700;color:light-dark(#a3241c,#ff9b93)}
 code{display:block;word-break:break-all;background:#8882;padding:.6rem;border-radius:8px;margin-block:.5rem}
 summary{cursor:pointer;margin-block-start:2rem}ol{padding-inline-start:1.4rem}
 @media(prefers-color-scheme:dark){:root{--accent:#2e7d52}}`;
@@ -46,7 +46,11 @@ const emailForm = () => `<form method="post" action="/signin"><label>${escapeHtm
 const needInvitePage = (mail) =>
   mail
     ? htmlPage(T('home.signin_title'), emailForm() + paragraph(T('home.invite_needed_text')), { status: 401 })
-    : htmlPage(T('home.invite_needed_title'), paragraph(T('home.invite_needed_text')), { status: 401 });
+    : htmlPage(
+        T('home.invite_needed_title'),
+        paragraph(T('home.invite_needed_text')) + paragraph(T('home.invite_needed_device')),
+        { status: 401 },
+      );
 
 const signInPage = (mail, wrong) =>
   mail
@@ -153,6 +157,39 @@ function toolLines(address, symbol, variable) {
   };
 }
 
+// runs in the browser, sent once beside the two scripts. Where the browser gives no clipboard, as over plain HTTP on a
+// network, the older way still copies
+function copyText(text) {
+  const old = () => {
+    const area = Object.assign(document.createElement('textarea'), { value: text });
+    document.body.append(area);
+    area.select();
+    const done = document.execCommand('copy');
+    area.remove();
+    if (!done) {
+      throw new Error('copy');
+    }
+  };
+  return (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(old);
+}
+
+// runs in the browser, sent once beside the two scripts: the day the key of an agent ends, in the language of the
+// page. Marked from 7 days before; null for an agent without an end
+// eslint-disable-next-line no-shadow -- the T of the script that calls it
+function keyEnd(a, T) {
+  if (!a.ends) {
+    return null;
+  }
+  const at = new Date(a.ends);
+  const left = at - Date.now();
+  const day = at.toLocaleDateString(document.documentElement.lang);
+  const soon = left < 7 * 864e5 ? 'soon' : 'note';
+  return Object.assign(document.createElement('span'), {
+    className: left <= 0 ? 'ended' : soon,
+    textContent: left <= 0 ? T('home.agent_ended') : T('home.agent_ends', { date: `\u2068${day}\u2069` }),
+  });
+}
+
 // runs in the browser: my own agents. First the tool, then the way: sign in, or a key that is shown once
 // eslint-disable-next-line max-lines-per-function -- one script of one page, sent to the browser as it is
 function agentsScript(texts, symbol, linesOf) {
@@ -187,7 +224,11 @@ function agentsScript(texts, symbol, linesOf) {
   };
   function block(title, text, more) {
     const copy = el('button', T('home.copy'), { type: 'button' });
-    copy.onclick = () => navigator.clipboard.writeText(text).then(() => (copy.textContent = T('home.copied')));
+    copy.onclick = () =>
+      copyText(text).then(
+        () => (copy.textContent = T('home.copied')),
+        () => failed(new Error(T('home.copy'))),
+      );
     return [el('p', title), el('code', text, { dir: 'ltr', style: 'white-space:pre-wrap', ...more }), copy];
   }
   function row(a) {
@@ -200,7 +241,8 @@ function agentsScript(texts, symbol, linesOf) {
         api('/api/users', 'DELETE', { id: a.id }).then(load, failed);
       }
     };
-    li.append(name, remove);
+    const end = keyEnd(a, T);
+    li.append(name, ...(end ? [end] : []), remove);
     return li;
   }
   const load = () =>
@@ -253,7 +295,8 @@ function agentsScript(texts, symbol, linesOf) {
   form.onsubmit = (e) => {
     e.preventDefault();
     const tool = select.value;
-    api('/api/users', 'POST', { name: form.elements.name.value, kind: 'agent', tool }).then((a) => {
+    const days = Number(form.elements.days.value);
+    api('/api/users', 'POST', { name: form.elements.name.value, kind: 'agent', tool, days }).then((a) => {
       form.reset();
       made(tool, a);
       load();
@@ -289,21 +332,11 @@ function usersScript(texts, me) {
   // a link or a key is shown once
   function show(text, secret) {
     const copy = el('button', T('home.copy'), { type: 'button', className: 'copy' });
-    // where the browser gives no clipboard, as over plain HTTP on a network, the older way still copies
-    const old = () => {
-      const area = el('textarea', '', { value: secret });
-      document.body.append(area);
-      area.select();
-      const done = document.execCommand('copy');
-      area.remove();
-      if (!done) {
-        throw new Error(T('home.copy'));
-      }
-    };
     copy.onclick = () =>
-      (navigator.clipboard ? navigator.clipboard.writeText(secret) : Promise.reject())
-        .catch(old)
-        .then(() => (copy.textContent = T('home.copied')), failed);
+      copyText(secret).then(
+        () => (copy.textContent = T('home.copied')),
+        () => failed(new Error(T('home.copy'))),
+      );
     out.replaceChildren(el('p', text), el('code', secret, { dir: 'ltr' }), copy);
   }
   const invite = (name, link) => show(T('home.users_link', { name: name }), link);
@@ -434,6 +467,10 @@ function agentForm() {
 <section id="agent-sign-in"></section>
 <section id="agent-key"><h3>${escapeHtml(T('home.agent_with_key'))}</h3><p>${escapeHtml(T('home.agent_key_text'))}</p>
 <form id="agent"><label>${escapeHtml(T('home.users_name'))} <input name="name" required maxlength="60" autocomplete="off"></label>
+<label>${escapeHtml(T('home.agent_ends_label'))} <select name="days">
+<option value="30">${escapeHtml(T('home.agent_days', { n: 30 }))}</option>
+<option value="90" selected>${escapeHtml(T('home.agent_days', { n: 90 }))}</option>
+<option value="0">${escapeHtml(T('home.agent_no_end'))}</option></select></label>
 <button>${escapeHtml(T('home.agent_add'))}</button></form><div id="agent-out" role="status"></div></section>
 <section id="agent-rules"></section>`;
 }
@@ -459,6 +496,6 @@ function usersPage(me, framed, mail, mailFailed) {
   const failed = mailFailed && me.role === 'owner' ? paragraph(T('home.mail_failed')) : '';
   const body = `${back}${failed}
 ${me.role === 'owner' ? inviteForm(mail) : ''}<div id="out" role="status"></div>
-${agents ? agentForm() : ''}${me.role === 'owner' ? mailSetup() : ''}<script>(${usersScript})(${data.join(',')});${agents ? mine : ''}</script>`;
+${agents ? agentForm() : ''}${me.role === 'owner' ? mailSetup() : ''}<script>${copyText}${keyEnd}(${usersScript})(${data.join(',')});${agents ? mine : ''}</script>`;
   return htmlPage(T('home.users_title'), body, { policy: "; script-src 'unsafe-inline'; connect-src 'self'", framed });
 }

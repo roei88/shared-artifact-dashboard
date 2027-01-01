@@ -104,8 +104,14 @@ function matches(item, text) {
     return true;
   }
   text = text.toLowerCase();
+  var earlier = symbolsOf(projectIdOf(item)).slice(1);
   return [
     keyOf(item),
+    earlier
+      .map(function (symbol) {
+        return symbol + '-' + item.num;
+      })
+      .join(' '),
     item.title,
     item.desc,
     item.screen,

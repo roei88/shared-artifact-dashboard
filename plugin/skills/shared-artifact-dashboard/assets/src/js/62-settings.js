@@ -76,6 +76,7 @@
     'set-look',
     LOOK,
     [
+      ['sky', T('look.sky')],
       ['fields', T('look.fields')],
       ['green', T('look.green')],
       ['editor', T('look.editor')],

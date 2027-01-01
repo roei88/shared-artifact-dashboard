@@ -50,9 +50,11 @@ You can also [build the demo on your own computer](docs/details.md#build-the-dem
 ## What you need
 
 - A Claude plan that lets artifacts store data: Pro, Max, Ultra, Team or Enterprise.
+- Chrome or Edge: the board is tested in them. Safari and Firefox were not tried.
 - An Artifact board: a Claude plan that lets artifacts store data (Pro, Max, Ultra, Team or Enterprise), and a Claude account for every person on it.
-- Outside Claude only (an Artifact board needs none of this): a board on [its own server, called a home](plugin/skills/shared-artifact-dashboard/references/homes.md) (a Cloudflare account or a container; or your computer only, to try it): people join by a link, without an account, and agents of other tools work on it too, by signing in or with a key. The free Cloudflare plan allows 100,000 requests a day; [lifting the limits](plugin/skills/shared-artifact-dashboard/references/homes.md#lifting-the-limits-cloudflares-paid-plan-optional) is Cloudflare's paid plan, from 5 dollars a month (limits and prices as of 31.12.26, the release of 0.1.3; Cloudflare can change them).
-- Python 3.9+. Node 22+ for the page tests (with Chrome, Edge or Chromium) and for a home on Cloudflare. In Claude Code on the web they are there already.
+- Outside Claude only (an Artifact board needs none of this): a [self-hosted board](plugin/skills/shared-artifact-dashboard/references/homes.md) (a Cloudflare account or a container; or your computer only, to try it): people join by a link, without an account (one link for each device or browser), and agents of other tools work on it too, by signing in or with a key. The free Cloudflare plan allows 100,000 requests a day; [lifting the limits](plugin/skills/shared-artifact-dashboard/references/homes.md#lifting-the-limits-cloudflares-paid-plan-optional) is Cloudflare's paid plan, from 5 dollars a month (limits and prices as of 31.12.26, the release of 0.1.3; Cloudflare can change them). A self-hosted board runs at its own web address, in your Cloudflare account or on your server, and opens in any browser without a Claude account.
+- A board lives in one place. A [self-hosted board](plugin/skills/shared-artifact-dashboard/references/homes.md) opens in a browser, at its own address, and is not in the list of artifacts in Claude. An Artifact board opens in Claude only, for people with a Claude account. One board that opens both ways does not exist yet.
+- Python 3.9+. Node 22+ for the page tests (with Chrome, Edge or Chromium) and for a self-hosted board on Cloudflare. In Claude Code on the web they are there already.
 
 ## Your data
 
@@ -60,7 +62,7 @@ Everything is stored in your own artifact, or on your own server if you set one 
 
 ## More
 
-[Details, limits and troubleshooting](docs/details.md) · [Working on the code](docs/development.md) · [Contributing](CONTRIBUTING.md) · [What is new, with pictures](docs/releases/0.1.3.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
+[Details, limits and troubleshooting](docs/details.md) · [Working on the code](docs/development.md) · [Contributing](CONTRIBUTING.md) · [What is new, with pictures](docs/releases/0.1.6.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
 
 ## License
 

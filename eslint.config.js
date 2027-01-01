@@ -21,7 +21,7 @@ const globals = Object.fromEntries(names.split(/\s+/).map((name) => [name, 'read
 
 module.exports = [
   {
-    ignores: ['node_modules/', 'plugin/skills/shared-artifact-dashboard/assets/src/'],
+    ignores: ['node_modules/', 'local/', 'plugin/skills/shared-artifact-dashboard/assets/src/'],
   },
   { files: ['**/*.js'], languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals }, rules },
   // the home of a board: modules for workerd, joined into one worker.js by build_home.py

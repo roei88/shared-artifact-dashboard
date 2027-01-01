@@ -3,6 +3,9 @@
     py board_write.py plan   --request request.json --items items.jsonl --log log.jsonl --releases releases.jsonl --out plan.json
     py board_write.py verify --plan plan.json --items items2.jsonl --log log2.jsonl
 
+For a project other than the main one, read `projects` too and add `--projects projects.jsonl` to `plan`. A key names its
+project by its letters; a new task is made in another one by "project": "XYZ" in the request.
+
 The board's config comes from .claude/board.json of the repository you run it in ({"url": "...", "config": "<relative path>"}), or from --config.
 A board that is built with --src needs the same --src here: the lists of statuses, types and severities are in the source.
 
@@ -29,6 +32,7 @@ import re
 import secrets
 import sys
 import time
+import unicodedata
 
 from board_config import enums, fill, find_board, load_config, load_docs, load_lang, read_json, use_source
 
@@ -54,6 +58,7 @@ TEXT = ("note", "desc", "answer")
 ENUM = ("type", "status", "owner", "pkg", "source")
 SETTABLE = set(LOGGED) | {"pkg", "source", "screen", "device"}
 OPS_MAX = 50
+KEY = re.compile(r"^([A-Z][A-Z0-9]{1,4})-(\d+)$")
 
 
 class RequestError(Exception):
@@ -100,7 +105,7 @@ def waits_for(start, goal, blocked_by):
 
 
 class Planner:
-    def __init__(self, cfg, items, log, releases, now, allow_archive=False):
+    def __init__(self, cfg, items, log, releases, now, allow_archive=False, projects=None):
         self.cfg, self.items, self.log, self.rel, self.now, self.allow_archive = (
             cfg,
             items,
@@ -112,17 +117,45 @@ class Planner:
         self.e, self.p, self.warn = enums(cfg), cfg["project"], []
         self.t = load_lang(cfg["lang"])
         self.waits = {i: blocked_ids(d["data"]) for i, d in items.items()}  # kept up to date inside one request
+        self.projects = projects or {}
 
     def mine(self, d):
-        return (d.get("project") or self.p["id"]) == self.p["id"]
+        # what names no project is of the main one, also while another project is worked on
+        return (d.get("project") or self.cfg["project"]["id"]) == self.p["id"]
 
     def key(self, d):
         return f"{self.p['symbol']}-{d.get('num')}"
 
-    def find(self, key):
+    def symbols(self):
+        return [self.p["symbol"], *(self.p.get("aliases") or [])]
+
+    def pick(self, req):
+        """the project a request means: by "project", or the letters of its keys; without either, the main one"""
+        keys = [c.get("key") for c in req["changes"] if isinstance(c, dict)]
+        said = [req.get("project")] + [m.group(1) for k in keys if (m := KEY.match(str(k or "")))]
+        found = {}
+        for symbol in filter(None, said):
+            main = self.cfg["project"]
+            if symbol == main["symbol"]:
+                found[main["id"]] = main
+                continue
+            rows = [(i, d["data"]) for i, d in self.projects.items()]
+            hit = [r for r in rows if r[1].get("symbol") == symbol] or [
+                r for r in rows if symbol in (r[1].get("aliases") or [])
+            ]
+            if not hit:
+                raise RequestError(f"there is no project {symbol!r}: read the projects and pass --projects")
+            found[hit[0][0]] = {**hit[0][1], "id": hit[0][0]}
+        if len(found) > 1:
+            raise RequestError("one request changes one project: send one for each")
+        self.p = next(iter(found.values()), self.cfg["project"])
+
+    def find(self, asked):
+        m = KEY.match(str(asked))
+        key = f"{self.p['symbol']}-{m.group(2)}" if m and m.group(1) in self.symbols() else asked
         hit = [i for i, d in self.items.items() if self.mine(d["data"]) and self.key(d["data"]) == key]
         if len(hit) != 1:
-            raise RequestError(f"{key}: {'no such task' if not hit else 'used by several tasks'}")
+            raise RequestError(f"{asked}: {'no such task' if not hit else 'used by several tasks'}")
         return hit[0]
 
     def block_ids(self, keys, where, item_id=None):
@@ -138,7 +171,8 @@ class Planner:
 
     def next_num(self):
         nums = [d["data"].get("num") or 0 for d in self.items.values() if self.mine(d["data"])]
-        rx = re.compile("^" + self.p["symbol"] + r"-(\d+)")
+        # also the letters the project had before: the number of a deleted task is not given out again
+        rx = re.compile("^(?:" + "|".join(map(re.escape, self.symbols())) + r")-(\d+)")
         nums += [int(m.group(1)) for d in self.log.values() if (m := rx.match(str(d["data"].get("key") or "")))]
         return max(nums, default=0) + 1
 
@@ -147,8 +181,11 @@ class Planner:
             raise RequestError(f"{where}: moving to the archive needs --allow-archive")
         if k not in SETTABLE:
             raise RequestError(f"{where}: field {k!r} cannot be written (allowed: {', '.join(sorted(SETTABLE))})")
-        if k in ENUM and v not in self.e[k]:
-            raise RequestError(f"{where}: {k}={v!r} is not one of {', '.join(self.e[k])}")
+        if k in TEXT + ("title", "branch", "screen", "device", "release") and not isinstance(v, str):
+            raise RequestError(f"{where}: {k} must be text")
+        if k in ENUM and (not isinstance(v, str) or v not in self.e[k]):
+            what = f"{k}={v!r}" if isinstance(v, str) else k
+            raise RequestError(f"{where}: {what} is not one of {', '.join(self.e[k])}")
         if k == "sev" and (type(v) is not int or str(v) not in self.e["sev"]):
             raise RequestError(f"{where}: sev must be a number, one of {', '.join(self.e['sev'])}")
         if k == "release" and v and (v not in self.rel or not self.mine(self.rel[v]["data"])):
@@ -159,8 +196,10 @@ class Planner:
                     raise ValueError
             except (ValueError, TypeError):
                 raise RequestError(f"{where}: due must be YYYY-MM-DD") from None
-        if k == "title" and not str(v).strip():
+        if k == "title" and not v.strip():
             raise RequestError(f"{where}: empty title")
+        if k == "title" and any(c != "\t" and unicodedata.category(c) == "Cc" for c in v):
+            raise RequestError(f"{where}: title has a line break or another control character")
         if k == "reporters" and (type(v) is not int or v < 1):
             raise RequestError(f"{where}: reporters must be a positive number")
         if k == "archived" and type(v) is not bool:
@@ -169,11 +208,11 @@ class Planner:
             raise RequestError(f"{where}: labels must be a list of texts")
         if k == "files" and not (
             isinstance(v, list)
-            and all(isinstance(x, dict) and re.match(r"^[0-9a-f]{32}$", str(x.get("id"))) for x in v)
+            and all(
+                isinstance(x, dict) and isinstance(x.get("id"), str) and re.match(r"^[0-9a-f]{32}$", x["id"]) for x in v
+            )
         ):
             raise RequestError(f"{where}: files must be a list of {{id, name, type}} with the 32-character asset id")
-        if k in TEXT + ("title", "branch", "screen", "device") and not isinstance(v, str):
-            raise RequestError(f"{where}: {k} must be text")
 
     def show(self, k, v):
         """the same wording the page writes in its own log entries"""
@@ -327,9 +366,10 @@ class Planner:
         ]
 
     def plan(self, req):
-        extra = set(req) - {"who", "changes"}
+        extra = set(req) - {"who", "changes", "project"}
         if extra or not isinstance(req.get("changes"), list) or not req["changes"]:
             raise RequestError(f'request needs "changes" and optionally "who"; unknown: {sorted(extra)}')
+        self.pick(req)
         self.who, ops, num, seen = req.get("who") or "Claude", [], self.next_num(), set()
         for ch in req["changes"]:
             extra = set(ch) - {"key", "set", "append", "create", "action"}
@@ -337,6 +377,11 @@ class Planner:
                 raise RequestError(
                     f'each change has either "key" (with set/append) or "create"; unknown: {sorted(extra)}'
                 )
+            if "key" in ch and not isinstance(ch["key"], str):
+                raise RequestError('"key" is text')
+            action = ch.get("action")
+            if "action" in ch and not (isinstance(action, str) and 1 <= len(action) <= 200):
+                raise RequestError('"action" is a text of 1 to 200 characters')
             if "create" not in ch:
                 key = ch.get("key")
                 if key in seen:
@@ -351,14 +396,19 @@ class Planner:
                 f"{len(ops)} operations, db_write takes {OPS_MAX}: split into requests of up to {OPS_MAX // 2} "
                 f"changes, each with a fresh read"
             )
-        return {"plannedAt": iso(self.now), "idempotencyKey": "bw-" + secrets.token_hex(12), "ops": ops}
+        return {
+            "plannedAt": iso(self.now),
+            "idempotencyKey": "bw-" + secrets.token_hex(12),
+            "symbol": self.p["symbol"],
+            "ops": ops,
+        }
 
 
 def uid(now):
     return format(int(now.timestamp() * 1000), "x") + secrets.token_hex(4)
 
 
-def verify(plan, items, log, symbol):
+def verify(plan, items, log, symbol, main="main"):
     bad, out = [], []
     docs = {"items": items, "log": log}
     for op in plan["ops"]:
@@ -394,7 +444,7 @@ def verify(plan, items, log, symbol):
                 for x, y in items.items()
                 if x != i
                 and y["data"].get("num") == d["data"].get("num")
-                and y["data"].get("project") == d["data"].get("project")
+                and (y["data"].get("project") or main) == (d["data"].get("project") or main)
             ]
             if twins:
                 bad.append(
@@ -412,7 +462,7 @@ def main():
     ap.add_argument("--config", help="board.config.json; without it, the one that .claude/board.json names")
     ap.add_argument("--src", help="the copy of assets/src that the board is built from, if it is not the plugin's")
     ap.add_argument("--items", required=True)
-    for a in ("log", "request", "releases", "out", "plan"):
+    for a in ("log", "request", "releases", "projects", "out", "plan"):
         ap.add_argument("--" + a)
     ap.add_argument("--allow-archive", action="store_true")
     ap.add_argument("--max-age", type=float, default=15, help="minutes; older dumps are refused")
@@ -429,7 +479,8 @@ def main():
         plan = read_json(a.plan)
         if min(os.path.getmtime(a.items), os.path.getmtime(a.log)) < os.path.getmtime(a.plan):
             sys.exit("NOT VERIFIED: these dumps are older than the plan; read again after the write")
-        keys, bad = verify(plan, load_docs(a.items), load_docs(a.log), cfg["project"]["symbol"])
+        symbol = plan.get("symbol") or cfg["project"]["symbol"]
+        keys, bad = verify(plan, load_docs(a.items), load_docs(a.log), symbol, cfg["project"]["id"])
         for b in bad:
             print("MISMATCH", b)
         print("NOT VERIFIED" if bad else "VERIFIED: " + ", ".join(keys))
@@ -440,7 +491,8 @@ def main():
             sys.exit(f"REFUSED: the {n} dump is {age:.0f} minutes old; read it again")
     now = dt.datetime.now(dt.timezone.utc)
     req = read_json(a.request)
-    pl = Planner(cfg, load_docs(a.items), load_docs(a.log), load_docs(a.releases), now, a.allow_archive)
+    projects = load_docs(a.projects) if a.projects else None
+    pl = Planner(cfg, load_docs(a.items), load_docs(a.log), load_docs(a.releases), now, a.allow_archive, projects)
     try:
         plan = pl.plan(req)
     except RequestError as e:

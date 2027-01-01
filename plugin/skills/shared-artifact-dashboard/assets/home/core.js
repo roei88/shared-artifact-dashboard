@@ -123,13 +123,13 @@ function refusalOf(e) {
     });
   }
   if (/SQLITE_FULL/.test(text)) {
-    return new Refusal('quota_exceeded', 'the home is full; delete files or old copies');
+    return new Refusal('quota_exceeded', 'the self-hosted board is full; delete files or old copies');
   }
   if (e instanceof SyntaxError) {
     return new Refusal('invalid_argument', 'send a JSON body');
   }
   console.error(text);
-  return new Refusal('unavailable', 'something went wrong in the home; try again', undefined, 500);
+  return new Refusal('unavailable', "something went wrong in the board's server; try again", undefined, 500);
 }
 
 // the lists of the board, with the people of this home as the owners of tasks
@@ -244,7 +244,7 @@ async function front(request, env) {
     return new Response('this board answers only on the computer that runs it', { status: 421 });
   }
   if (open && url.host !== open.host) {
-    throw new Refusal('invalid_argument', 'this home answers only at its public address', undefined, 421);
+    throw new Refusal('invalid_argument', 'this self-hosted board answers only at its public address', undefined, 421);
   }
   if (isPreflight(url.pathname, request)) {
     return preflight(request);
@@ -297,6 +297,25 @@ export default {
 };
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// the JSON of a request: always an object
+async function objectOf(request) {
+  const body = await request.json();
+  if (!isObject(body)) {
+    throw new Refusal('invalid_argument', 'send a JSON object');
+  }
+  return body;
+}
+
+// a request whose fields are plain values: a list or an object is refused, a null counts as not sent
+function plainFields(body) {
+  const fields = Object.entries(body).filter(([, v]) => v !== null);
+  const odd = fields.find(([, v]) => typeof v === 'object');
+  if (odd) {
+    throw new Refusal('invalid_argument', `"${odd[0].slice(0, 20)}" is not a list or an object`);
+  }
+  return Object.fromEntries(fields);
+}
 
 // objects merge, lists and values are replaced
 function merge(old, news) {
@@ -420,10 +439,14 @@ export class Board extends DurableObject {
 
   async authenticate(keys) {
     let gone = false;
+    let ended = false;
     for (const key of keys) {
       const row = this.get('select person,used,ends from keys where hash=?', await sha256(key));
       if (row && row.ends && row.ends < Date.now()) {
-        continue; // a token of OAuth that ran out
+        // a token of OAuth that ran out, or the key of an agent past its end. The row stays, to say which
+        const agent = this.who(row.person);
+        ended = ended || (!!agent && agent.kind === 'agent' && agent.tool !== 'oauth');
+        continue;
       }
       const me = row && this.who(row.person);
       if (me) {
@@ -442,7 +465,10 @@ export class Board extends DurableObject {
       refusal.person = gone;
       throw refusal;
     }
-    throw new Refusal('signed_out', 'ask the owner of the board for a link');
+    const why = ended
+      ? 'this key ended: its person makes a new one on the page of people and agents'
+      : 'ask the owner of the board for a link';
+    throw new Refusal('signed_out', why);
   }
 
   top() {
@@ -556,6 +582,25 @@ export class Board extends DurableObject {
   }
 
   // one operation inside a transaction
+  // the letters of a key mean one project: no project takes those that another has or had. A change that keeps the
+  // letters as they were is not asked
+  checkLetters(path, now, before) {
+    const fresh = lettersOf(now).filter((s) => !lettersOf(before).includes(s));
+    if (!fresh.length) {
+      return;
+    }
+    const others = Object.entries(this.collection('projects'))
+      .filter(([id]) => 'projects/' + id !== path)
+      .flatMap(([, d]) => lettersOf(d.data));
+    if (path !== 'projects/' + ABOUT.project.id) {
+      others.push(ABOUT.project.symbol);
+    }
+    const taken = fresh.find((s) => others.includes(s));
+    if (taken) {
+      throw new Refusal('invalid_argument', `another project has or had the letters "${String(taken).slice(0, 20)}"`);
+    }
+  }
+
   apply(o, seq, by) {
     const row = this.get('select data,v from docs where path=?', o.path);
     const have = !!row && row.data !== null;
@@ -574,6 +619,9 @@ export class Board extends DurableObject {
       if (new TextEncoder().encode(data).length > MAX_DOC) {
         throw new Refusal('too_large', `"${o.path}" is over ${MAX_DOC / 1024} KiB`);
       }
+    }
+    if (data !== null && colOf(o.path) === 'projects') {
+      this.checkLetters(o.path, JSON.parse(data), have ? JSON.parse(row.data) : {});
     }
     const size = (text) => (text === null || text === undefined ? 0 : new TextEncoder().encode(text).length);
     const change = size(data) - size(row && row.data);
@@ -645,8 +693,23 @@ export class Board extends DurableObject {
     };
   }
 
-  tasks(args) {
-    return readTasks(args, this.collection('items'), ABOUT.project);
+  // the project an agent means: by the letters it gave, or those of a key; without either, the main one
+  projectFor(symbol) {
+    if (!symbol || symbol === ABOUT.project.symbol) {
+      return ABOUT.project;
+    }
+    const projects = Object.entries(this.collection('projects'));
+    const hit =
+      projects.find(([, d]) => d.data.symbol === symbol) ||
+      projects.find(([, d]) => (d.data.aliases || []).includes(symbol));
+    if (!hit) {
+      throw new Refusal('invalid_argument', `there is no project "${String(symbol).slice(0, 20)}"`);
+    }
+    return { ...hit[1].data, id: hit[0], main: ABOUT.project.id };
+  }
+
+  tasks({ project, ...args }) {
+    return readTasks(args, this.collection('items'), this.projectFor(project || symbolOf(args.key)));
   }
 
   // what the MCP tools run on, for the one who asked
@@ -676,25 +739,40 @@ export class Board extends DurableObject {
   }
 
   // a change by an agent: read, planned, numbered, written and logged in one step
-  change({ requestId, ...request }, me) {
+  change({ requestId, project, ...request }, me) {
     if (me.role === 'viewer') {
       throw new Refusal('permission_denied', 'a viewer only looks');
     }
-    if (requestId !== undefined && !/^[A-Za-z0-9_.-]{1,128}$/.test(requestId)) {
+    requestId = requestId ?? undefined;
+    if (requestId !== undefined && (typeof requestId !== 'string' || !/^[A-Za-z0-9_.-]{1,128}$/.test(requestId))) {
       throw new Refusal('invalid_argument', '"requestId" is up to 128 letters, digits, _ . or -');
     }
+    if ((project ?? undefined) !== undefined && typeof project !== 'string') {
+      throw new Refusal('invalid_argument', '"project" is the letters of a project');
+    }
     const answer = this.transaction(() => {
-      const done = requestId && this.get('select result from requests where person=? and id=?', me.id, requestId);
-      if (done) {
-        return JSON.parse(done.result);
-      }
       const creates = Array.isArray(request.changes) && request.changes.some((c) => c && c.create);
       const docs = {
         items: this.collection('items'),
         log: creates ? this.collection('log') : {},
         releases: this.collection('releases'),
       };
-      const { ops, keys, notes } = planChange(request, docs, this.aboutFor(me), new Date());
+      const changes = Array.isArray(request.changes) ? request.changes : [];
+      const symbols = new Set([project, ...changes.map((c) => symbolOf(c && c.key))].filter(Boolean));
+      const named = [...symbols].map((symbol) => this.projectFor(symbol));
+      if (new Set(named.map((p) => p.id)).size > 1) {
+        throw new Refusal('invalid_argument', 'one request changes one project: send one for each');
+      }
+      const about = { ...this.aboutFor(me), project: named[0] || ABOUT.project };
+      // a request sent twice is written once; the same id on another project is another request
+      if (requestId !== undefined && about.project.id !== ABOUT.project.id) {
+        requestId = about.project.id + '/' + requestId;
+      }
+      const done = requestId && this.get('select result from requests where person=? and id=?', me.id, requestId);
+      if (done) {
+        return JSON.parse(done.result);
+      }
+      const { ops, keys, notes } = planChange(request, docs, about, new Date());
       let seq = this.top();
       const before = { ...this.stored() };
       // the plan is made from what people wrote: what it writes is held to the same shape
@@ -736,7 +814,7 @@ export class Board extends DurableObject {
         socket.close(4401, 'removed');
         return;
       }
-      if (!this.hasKey(seen.key)) {
+      if (!this.hasKey(seen.key, me)) {
         socket.close(4402, 'signed out'); // not removed: what this browser kept stays, and the next request says so
         return;
       }
@@ -784,7 +862,7 @@ export class Board extends DurableObject {
       await change;
       clearTimeout(timer);
       this.waiting.delete(wake);
-      if (!this.hasKey(me.hash)) {
+      if (!this.hasKey(me.hash, me)) {
         throw new Refusal('signed_out', 'you were signed out on this device');
       }
       const still = this.who(me.id);
@@ -834,10 +912,12 @@ export class Board extends DurableObject {
     };
   }
 
-  async newKey(person) {
+  // `days`: after how many days the key ends; 0 for one that does not
+  async newKey(person, days = 0) {
     const key = 'brd_' + random(32);
     const now = new Date().toISOString();
-    this.sql.exec('insert into keys values(?,?,?,?,null)', await sha256(key), person, now, '');
+    const ends = days ? Date.now() + days * 864e5 : null;
+    this.sql.exec('insert into keys values(?,?,?,?,?)', await sha256(key), person, now, '', ends);
     return key;
   }
 
@@ -851,7 +931,7 @@ export class Board extends DurableObject {
   async setup({ code, name, key }) {
     const hash = typeof code === 'string' && (await sha256(code));
     if (!hash || hash !== this.env.SETUP || this.about('setup') === hash) {
-      throw new Refusal('permission_denied', 'this setup code was used, or is not the one of this home');
+      throw new Refusal('permission_denied', 'this setup code was used, or is not the one of this self-hosted board');
     }
     this.sql.exec('insert or replace into about values(?,?)', 'setup', hash);
     let owner = this.get("select id from people where role='owner' and kind='person' and not left order by rowid");
@@ -912,7 +992,13 @@ export class Board extends DurableObject {
       const found = await this.invitation(code);
       return found ? joinPage(found.me.name, code) : usedPage();
     }
-    const found = await this.invitation((await request.formData()).get('code'));
+    let form;
+    try {
+      form = await request.formData();
+    } catch (e) {
+      return usedPage(); // not the form of the page
+    }
+    const found = await this.invitation(form.get('code'));
     const used =
       found && this.sql.exec('update invites set used=? where hash=? and used is null', Date.now(), found.hash);
     if (!used || !used.rowsWritten) {
@@ -1006,8 +1092,10 @@ export class Board extends DurableObject {
     return { ok: true };
   }
 
-  hasKey(hash) {
-    return !!this.get('select 1 from keys where hash=?', hash || '');
+  // a key that stands: still there, and not past its end. A token of OAuth is refused only where it is shown
+  hasKey(hash, me) {
+    const row = this.get('select ends from keys where hash=?', hash || '');
+    return !!row && !(me.tool !== 'oauth' && row.ends && row.ends < Date.now());
   }
 
   // every key of a person ends, and every link not used yet; the device that asks stays. Their agents are their own
@@ -1042,16 +1130,19 @@ export class Board extends DurableObject {
     return { link: await this.newLink(target.id, address) };
   }
 
-  async addRequest({ name, key, role, kind, tool, email }, me, address) {
+  async addRequest({ name, key, role, kind, tool, email, days = 90 }, me, address) {
     const agent = kind === 'agent';
     if (me.kind !== 'person' || me.role === 'viewer' || (!agent && me.role !== 'owner')) {
       throw new Refusal('permission_denied', 'only the owner adds people');
+    }
+    if (agent && ![30, 90, 0].includes(days)) {
+      throw new Refusal('invalid_argument', '"days" is 30, 90 or 0 (no end)');
     }
     const fallback = agent ? me.role : 'editor';
     const clean = cleanName(name);
     const member = agent ? '' : this.memberKey(key, clean);
     if (email && !agent && !this.env.MAILER) {
-      throw new Refusal('invalid_argument', 'this home has no sender of email');
+      throw new Refusal('invalid_argument', 'this self-hosted board has no sender of email');
     }
     if (email && !agent && !emailOf(email)) {
       throw new Refusal('invalid_argument', 'this is not an email address');
@@ -1069,7 +1160,8 @@ export class Board extends DurableObject {
       of: agent ? me.id : '',
     });
     if (agent) {
-      return { id, key: await this.newKey(id), variable: this.variableOf(id) };
+      const secret = await this.newKey(id, days);
+      return { id, key: secret, variable: this.variableOf(id), ends: this.endsOf().get(id) || null };
     }
     if (email) {
       this.setEmail(id, email);
@@ -1079,6 +1171,12 @@ export class Board extends DurableObject {
     const link = await this.newLink(id, address);
     this.news();
     return { id, member, link };
+  }
+
+  // person -> when their key ends; who is not here has no end
+  endsOf() {
+    const rows = this.all('select person,max(ends) ends from keys where ends is not null group by person');
+    return new Map(rows.map((r) => [r.person, new Date(r.ends).toISOString()]));
   }
 
   // the variable of the environment that holds the key of an agent: for each tool of a person its own, also after one was
@@ -1248,6 +1346,12 @@ export class Board extends DurableObject {
       throw new Refusal('invalid_argument', '"docs" is a list');
     }
     docs.forEach((d) => checkOps([{ op: 'set', path: d && d.path, data: d && d.data }]));
+    // the same size as any other write, and all of them before anything is deleted
+    const large = docs.find((d) => new TextEncoder().encode(JSON.stringify(d.data)).length > MAX_DOC);
+    if (large) {
+      throw new Refusal('too_large', `"${large.path}" is over ${MAX_DOC / 1024} KiB`);
+    }
+    checkCopiedLetters(docs);
     this.transaction(() => {
       // what a copy does not carry stays: each person's own documents and the stored backups
       const carried = "path not like 'data/users/%' and path not like 'backups/%' and path not like 'backup_parts/%'";
@@ -1316,7 +1420,7 @@ export class Board extends DurableObject {
       request = await within(request, MAX_OPEN_BODY);
     }
     if (path === '/api/setup' && method === 'POST') {
-      return json(await this.setup(await request.json()));
+      return json(await this.setup(plainFields(await objectOf(request))));
     }
     if (path === '/join') {
       return this.join(request, url, address);
@@ -1372,10 +1476,11 @@ export class Board extends DurableObject {
     const address = request.headers.get('x-address');
     const path = url.pathname;
     const method = request.method;
-    const body = () => request.json();
+    const body = () => objectOf(request);
+    const fields = async () => plainFields(await objectOf(request));
     if (path === '/api/write' && method === 'POST') {
       const { ops, key } = await body();
-      if (key !== undefined && !/^[A-Za-z0-9_-]{16,128}$/.test(key)) {
+      if (key !== undefined && (typeof key !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(key))) {
         throw new Refusal('invalid_argument', '"key" is 16 to 128 letters, digits, _ or -');
       }
       return json({ seq: this.write(ops, me, key) });
@@ -1390,16 +1495,16 @@ export class Board extends DurableObject {
       return json(await this.upload(request, me, random(24)));
     }
     if (path === '/api/users') {
-      return this.users(method, body, me, url, address);
+      return this.users(method, fields, me, url, address);
     }
     if (path === '/api/email' && method === 'POST') {
-      return json(this.emailRequest(await body(), me));
+      return json(this.emailRequest(await fields(), me));
     }
     if (path === '/api/signout' && method === 'POST') {
-      return json(this.signOut(await body(), me));
+      return json(this.signOut(await fields(), me));
     }
     if (path === '/api/invites' && method === 'POST') {
-      return json(await this.inviteRequest(await body(), me, address));
+      return json(await this.inviteRequest(await fields(), me, address));
     }
     if (method === 'DELETE' && /^\/api\/files\/[A-Za-z0-9_-]{8,64}$/.test(path)) {
       return json(this.deleteFile(path.slice(11), me));
@@ -1432,7 +1537,15 @@ export class Board extends DurableObject {
       rows = rows.filter((p) => p.kind === 'agent' && p.of === me.id && !p.left);
     }
     const emails = new Map(this.all('select person,email from emails').map((r) => [r.person, r.email]));
-    return json(rows.map((p) => ({ ...p, left: !!p.left, ...(emails.has(p.id) && { email: emails.get(p.id) }) })));
+    const ends = this.endsOf();
+    const shown = (p) => ({
+      ...p,
+      left: !!p.left,
+      ...(emails.has(p.id) && { email: emails.get(p.id) }),
+      // an agent with a key of its own; the tokens of a tool that signed in renew themselves
+      ...(p.kind === 'agent' && p.tool !== 'oauth' && { ends: ends.get(p.id) || null }),
+    });
+    return json(rows.map(shown));
   }
 
   async copies(request, path, me) {
@@ -1443,7 +1556,7 @@ export class Board extends DurableObject {
       return json(this.copy(me));
     }
     if (path === '/api/copy' && request.method === 'POST') {
-      return json(this.restore(await request.json(), me));
+      return json(this.restore(await objectOf(request), me));
     }
     if (request.method === 'PUT' && /^\/api\/files\/[A-Za-z0-9_-]{8,64}$/.test(path)) {
       return json(await this.upload(request, me, path.slice(11)));
@@ -1478,6 +1591,27 @@ export class Board extends DurableObject {
       socket.close();
     } catch (e) {
       // closed already
+    }
+  }
+}
+
+// the letters of a key: "PRJ" of "PRJ-3"
+const symbolOf = (key) => (/^([A-Z][A-Z0-9]{1,4})-\d+$/.exec(typeof key === 'string' ? key : '') || [])[1];
+
+// all the letters a project has or had
+const lettersOf = (d) => [d.symbol, ...(Array.isArray(d.aliases) ? d.aliases : [])].filter(Boolean);
+
+// a copy is held to the rule of checkLetters, over all its projects together
+function checkCopiedLetters(docs) {
+  const owner = new Map([[ABOUT.project.symbol, ABOUT.project.id]]);
+  for (const d of docs.filter((other) => colOf(other.path) === 'projects')) {
+    const id = d.path.slice('projects/'.length);
+    for (const letters of lettersOf(d.data)) {
+      if (owner.has(letters) && owner.get(letters) !== id) {
+        const both = `"${String(letters).slice(0, 20)}": "${owner.get(letters)}" and "${id}"`;
+        throw new Refusal('invalid_argument', `two projects of the copy have or had the letters ${both}`);
+      }
+      owner.set(letters, id);
     }
   }
 }

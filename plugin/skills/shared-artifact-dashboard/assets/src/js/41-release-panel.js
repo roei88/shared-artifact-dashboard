@@ -10,6 +10,15 @@ function progressOf(rid) {
 }
 var newRel = null;
 var mgrOpenId = '';
+var showArchived = false; // the archived versions are open on the page of versions
+var narrowScreen = window.matchMedia('(max-width: 1179px)');
+narrowScreen.addEventListener('change', function () {
+  closeProjectMenu();
+  closeReleaseManager();
+  renderReleasePanel();
+});
+// the button that makes a new version: in the bar, or under the list on the page of versions
+var ADD_VERSION = '#relpanel .vb-add, #relpanel .vpage .rel.add';
 function placeReleaseManager() {
   var d = document.querySelector('#relpanel details.mgr[open]');
   var g = document.querySelector('#relpanel .mgr-btn');
@@ -37,7 +46,7 @@ function closeNewRelease() {
   if (np) {
     np.remove();
   }
-  var ab = document.querySelector('#relpanel .vb-add');
+  var ab = document.querySelector(ADD_VERSION);
   if (ab) {
     ab.focus();
   }
@@ -47,7 +56,7 @@ function placeNewRelease() {
   if (!np) {
     return;
   }
-  var a = document.querySelector('#relpanel .vb-add') || document.querySelector('#relpanel .vb-pick');
+  var a = document.querySelector(ADD_VERSION) || document.querySelector('#relpanel .vb-pick');
   if (!a) {
     return;
   }
@@ -187,10 +196,15 @@ function releaseMenuEntry(release, classes) {
   button.setAttribute('role', 'menuitemradio');
   button.setAttribute('aria-checked', selectedRelease === release.id ? 'true' : 'false');
   onClick(button, function () {
+    var onPage = !!button.closest('#relpanel .vpage');
     closeReleaseMenu();
     newRel = null;
     selectedRelease = release.id;
     renderAll();
+    var card = onPage && document.querySelector('#relpanel .vcard');
+    if (card) {
+      card.focus({ preventScroll: true });
+    }
   });
   return button;
 }
@@ -199,7 +213,12 @@ function openReleaseEntry(release) {
   var chosen = selectedRelease === release.id ? ' on' : '';
   var button = releaseMenuEntry(release, chosen + (release.status ? ' ' + release.status : ''));
   var none = release.id === NO_RELEASE;
-  button.appendChild(el('b', null, none ? T('rel.none') : release.name));
+  if (none) {
+    button.classList.add('norel');
+  }
+  var name = el('b', null, none ? T('rel.none') : release.name);
+  name.dir = 'auto'; // a long name is cut at its own end
+  button.appendChild(name);
   var said = none
     ? T('rel.items', { n: progress.total })
     : RELEASE_STATUS_LABELS[release.status] + ' · ' + progress.done + '/' + progress.total;
@@ -344,7 +363,9 @@ function placeReleaseMenu() {
 window.addEventListener('resize', placeReleaseMenu);
 function renderReleasePanel() {
   var reopen = !!$('vb-menu');
+  var held = pageFocus();
   drawReleasePanel();
+  restorePageFocus(held);
   setTimeout(placeReleaseManager, 0);
   if (reopen && !$('vb-menu')) {
     var opener = document.querySelector('#relpanel .vb-pick');
@@ -353,19 +374,21 @@ function renderReleasePanel() {
     }
   }
 }
-// the bar that is shown for the tasks that belong to no version
-function noReleaseBar() {
+// the bar that is shown for the tasks that belong to no version; `card`: as a card of the page of versions
+function noReleaseBar(card) {
   var bar = el('div', 'title-row verbar st-none');
-  bar.appendChild(createReleaseButton(T('rel.none')));
+  bar.appendChild(card ? el('h3', 'vb-name', T('rel.none')) : createReleaseButton(T('rel.none')));
   var count = itemsOf(NO_RELEASE).filter(function (item) {
     return !item.archived;
   }).length;
   bar.appendChild(el('span', 'vb-f', T('rel.none_note', { n: count, norel_ex: T('hint.no_release_example') })));
-  bar.appendChild(createAddReleaseButton());
+  if (!card) {
+    bar.appendChild(createAddReleaseButton());
+  }
   return bar;
 }
 // name, status, dates and progress of a version
-function releaseFacts(release) {
+function releaseFacts(release, card) {
   var progress = progressOf(release.id);
   var percent = progress.total ? Math.round((100 * progress.done) / progress.total) : 0;
   var bar = el('div', 'title-row verbar st-' + release.status);
@@ -379,7 +402,8 @@ function releaseFacts(release) {
     'aria-label',
     T('rel.summary', { name: name, status: status, done: done, total: total, percent: percent }),
   );
-  bar.appendChild(createReleaseButton(T('rel.name', { name: release.name })));
+  var title = T('rel.name', { name: release.name });
+  bar.appendChild(card ? el('h3', 'vb-name', title) : createReleaseButton(title));
   bar.appendChild(el('span', 'vb-st', status));
   if (release.targetDate) {
     bar.appendChild(el('span', 'vb-f', T('rel.due', { date: formatDate(release.targetDate) })));
@@ -390,17 +414,27 @@ function releaseFacts(release) {
   if (release.build) {
     bar.appendChild(el('span', 'vb-f', T('rel.build', { build: release.build })));
   }
+  if (card) {
+    var line = el('span', 'vb-bar');
+    line.appendChild(el('i'));
+    line.firstChild.style.width = percent + '%';
+    bar.appendChild(line);
+  }
   bar.appendChild(el('span', 'vb-f vb-prog', T('rel.progress', { done: progress.done, total: progress.total })));
   bar.appendChild(el('b', 'vb-pct', percent + '%'));
   bar.title = T('rel.progress_label', { name: name, done: done, total: total, percent: percent });
   return bar;
 }
-// the buttons of the bar: manage, a new version, archive and delete
-function addReleaseButtons(bar, release, manager) {
-  var manage = el('button', 'vb-ico mgr-btn');
+// the buttons of the bar: manage, a new version, archive and delete. On a card they are three, with words
+function addReleaseButtons(bar, release, manager, card) {
+  var manage = el('button', 'vb-ico mgr-btn', card ? T('rel.do_manage') : null);
   manage.title = T('rel.manage_tip', { name: release.name });
-  manage.appendChild(document.createTextNode('⚙'));
-  manage.appendChild(el('span', 'sr', ' ' + T('rel.manage', { name: release.name })));
+  if (card) {
+    manage.setAttribute('aria-label', T('rel.manage', { name: release.name }));
+  } else {
+    manage.appendChild(document.createTextNode('⚙'));
+    manage.appendChild(el('span', 'sr', ' ' + T('rel.manage', { name: release.name })));
+  }
   manage.setAttribute('aria-expanded', 'false');
   onClick(manage, function () {
     closeReleaseMenu();
@@ -408,13 +442,19 @@ function addReleaseButtons(bar, release, manager) {
     manage.setAttribute('aria-expanded', manager.box.open ? 'true' : 'false');
   });
   bar.appendChild(manage);
-  bar.appendChild(createAddReleaseButton());
+  if (!card) {
+    bar.appendChild(createAddReleaseButton());
+  }
   var archived = release.status === 'archived';
   var archive = el('button', 'vb-ico vb-arc');
   var name = release.name;
   archive.title = archived ? T('rel.bring_back_label', { name: name }) : T('rel.archive_label', { name: name });
   archive.setAttribute('aria-label', archive.title);
-  archive.innerHTML = ICON_ARC;
+  if (card) {
+    archive.textContent = archived ? T('rel.do_back') : T('rel.do_archive');
+  } else {
+    archive.innerHTML = ICON_ARC;
+  }
   if (archived) {
     archive.classList.add('on');
   }
@@ -426,7 +466,11 @@ function addReleaseButtons(bar, release, manager) {
   var remove = el('button', 'vb-ico vb-del');
   remove.title = T('rel.delete_tip', { name: release.name });
   remove.setAttribute('aria-label', T('rel.delete_label', { name: release.name }));
-  remove.innerHTML = ICON_DEL;
+  if (card) {
+    remove.textContent = T('common.delete');
+  } else {
+    remove.innerHTML = ICON_DEL;
+  }
   onClick(remove, function () {
     closeReleaseMenu();
     manager.box.open = true;
@@ -661,6 +705,135 @@ function releaseManager(release) {
   box.appendChild(confirmDelete);
   return { box: box, deleteButton: deleteButton, confirmDelete: confirmDelete };
 }
+/* the page of versions. A wide screen has the list in a tab of its own, the chosen one marked. A narrow one has the row of
+   the project, then the list; the chosen version is not a row: its card stands in its place */
+function versionList() {
+  var list = el('div', 'vb-menu vpage');
+  list.setAttribute('role', 'group');
+  list.setAttribute('aria-label', T('rel.all'));
+  return list;
+}
+function versionsOf(archived) {
+  return sortedReleases().filter(function (release) {
+    return (release.status === 'archived') === archived;
+  });
+}
+function versionsTab(panel) {
+  var list = versionList();
+  versionsOf(false)
+    .concat([{ id: NO_RELEASE, name: T('rel.none'), status: '' }])
+    .forEach(function (release) {
+      list.appendChild(openReleaseEntry(release));
+    });
+  asList(list);
+  panel.appendChild(list);
+}
+function versionCard(release) {
+  var card = el('div', 'vcard');
+  card.tabIndex = -1;
+  if (release.id === NO_RELEASE) {
+    card.appendChild(noReleaseBar(true));
+    return card;
+  }
+  var bar = releaseFacts(release, true);
+  var manager = releaseManager(release);
+  addReleaseButtons(bar, release, manager, true);
+  card.append(bar, manager.box);
+  return card;
+}
+// "Archived (n)" opens and closes them in place; a chosen one is shown also when they are closed
+function addArchived(list) {
+  var archived = versionsOf(true);
+  if (!archived.length) {
+    return;
+  }
+  var chosen = archived.some(function (release) {
+    return release.id === selectedRelease;
+  });
+  var open = showArchived || chosen;
+  var toggle = el('button', 'rel vb-arch-toggle', T('rel.archived_n', { n: archived.length }));
+  toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  onClick(toggle, function () {
+    showArchived = !open;
+    renderReleasePanel();
+  });
+  list.appendChild(toggle);
+  if (!open) {
+    return;
+  }
+  archived.forEach(function (release) {
+    if (release.id === selectedRelease) {
+      list.appendChild(versionCard(release));
+    } else {
+      addArchivedEntry(list, release);
+    }
+  });
+}
+function narrowVersions(panel) {
+  var list = versionList();
+  versionsOf(false)
+    .concat([{ id: NO_RELEASE, name: T('rel.none'), status: '' }])
+    .forEach(function (release) {
+      list.appendChild(release.id === selectedRelease ? versionCard(release) : openReleaseEntry(release));
+    });
+  var add = el('button', 'rel add', T('rel.add'));
+  onClick(add, function () {
+    closeReleaseMenu();
+    showNewRelease();
+  });
+  list.appendChild(add);
+  addArchived(list);
+  asList(list);
+  panel.append(projectRow(), list);
+}
+// the entries are those of the menus; on a page they are buttons that Tab reaches, and the chosen one is marked
+function asList(list) {
+  Array.prototype.forEach.call(list.children, function (entry) {
+    if (entry.getAttribute('aria-checked') === 'true') {
+      entry.setAttribute('aria-current', 'true');
+    }
+    entry.removeAttribute('role');
+    entry.removeAttribute('aria-checked');
+  });
+}
+var PAGE_LISTS = '#relpanel .vpage > button, #lp-vers .vpage > button';
+function entryName(entry) {
+  return (entry.querySelector('b') || entry).textContent;
+}
+// what of the page of versions has the focus: found again after the page is drawn anew
+function pageFocus() {
+  var at = document.activeElement;
+  if (!at || !at.closest) {
+    return null;
+  }
+  if (at.id === 'pp-row') {
+    return { selector: '#pp-row' };
+  }
+  if (at.closest('.vcard')) {
+    if (at.classList.contains('vcard')) {
+      return { selector: '#relpanel .vcard' };
+    }
+    var own = ['mgr-btn', 'vb-arc', 'vb-del'].filter(function (name) {
+      return at.classList.contains(name);
+    })[0];
+    return own ? { selector: '#relpanel .vcard .' + own } : null;
+  }
+  var box = at.closest('.vpage');
+  return box ? { box: box.parentElement.id, name: entryName(at) } : null;
+}
+function restorePageFocus(held) {
+  if (!held) {
+    return;
+  }
+  var again = held.selector
+    ? document.querySelector(held.selector)
+    : Array.prototype.filter.call(document.querySelectorAll(PAGE_LISTS), function (entry) {
+        return entry.closest('.vpage').parentElement.id === held.box && entryName(entry) === held.name;
+      })[0];
+  if (again) {
+    again.focus({ preventScroll: true });
+  }
+}
 function drawReleasePanel() {
   if (isTypingIn('relpanel')) {
     pendingPanel.relpanel = true;
@@ -670,8 +843,14 @@ function drawReleasePanel() {
   var panel = $('relpanel');
   panel.textContent = '';
   closeReleaseMenu();
+  $('lp-vers').textContent = '';
+  versionsTab($('lp-vers'));
   if (newRel && !$('nr-pop')) {
     setTimeout(showNewRelease, 0);
+  }
+  if (narrowScreen.matches) {
+    narrowVersions(panel);
+    return;
   }
   if (selectedRelease === NO_RELEASE) {
     panel.appendChild(noReleaseBar());

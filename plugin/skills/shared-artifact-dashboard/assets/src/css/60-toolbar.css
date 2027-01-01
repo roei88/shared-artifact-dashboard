@@ -633,3 +633,12 @@
     inset-inline-end: 7px;
   }
 }
+/* one tab more than before: the row of tabs and filters stays one line */
+@media (min-width: 1180px) {
+  .thead .ltabs {
+    gap: 0;
+  }
+  .thead .ltab {
+    padding-inline: 4px;
+  }
+}
